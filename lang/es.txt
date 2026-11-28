@@ -403,6 +403,32 @@ w	1d31bbca	Fn+Q incluye Personalizado
 w	de32aeba	En ciclo: Silencioso → Equilibrado → Rendimiento → Personalizado → Silencioso
 w	1b6b946f	Frecuencia mínima
 w	f244c01e	El procesador no baja de esta frecuencia
+w	9b68a895	Método
+w	a9d59f7e	Simple
+w	5b48ab01	Simple: según cómo se apaga el sonido, sin red neuronal
+w	a0ce8077	Red Tune: nuestra propia red — distingue la voz del eco de la sala; 20 ms más tarde si el supresor de ruido usa otro modelo
+w	d7b48c2d	El efecto es de una compilación anterior: el quitarreverberación con la red de Red Tune funcionará tras reiniciar el sonido de Windows
+w	e4b2301d	Timbre
+w	498d91d2	Acerca el sonido del micrófono al de uno de estudio: devuelve graves y agudos, quita resonancias; la red propia de Red Tune
+w	30a24efc	Cuánto se corrige el timbre: menos queda más cerca del sonido propio del micrófono
+w	247c9fbd	El efecto es de una compilación anterior: el timbre funcionará tras reiniciar el sonido de Windows
+w	6a6e511d	 · escuchando la voz…
+w	ae193165	 · ahora: graves 
+w	5308e692	 dB, agudos 
+w	73ea02f5	Pódcast
+w	41a47982	Para mi voz
+w	ac65d110	Medición interrumpida
+w	829557c2	El preajuste «Pódcast» con umbrales y volumen ajustados a este micrófono y a tu voz: 2 segundos de silencio y después 8 segundos de habla
+w	248c1570	Primero activa «Procesamiento de sonido» para este micrófono
+w	4f0e2bc6	El micrófono no responde: el efecto no está funcionando
+w	2b90cf56	No se oyó la voz: habla más cerca o más fuerte y empieza de nuevo
+w	44f24669	Silencio: no hables… 
+w	a4176efe	Habla con tu voz normal… 
+w	4ecafec2	Listo: voz 
+w	120b3d07	 dB, fondo 
+w	6d2bc073	 dB. Los ajustes están aplicados; Ctrl+Z devuelve los anteriores
+w	90e895ad	Después del procesamiento Windows añade otros 
+w	5dd2d1fe	 dB (el volumen del micrófono): el limitador ya no es la última etapa
 w	c983bc18	Reverberación
 w	183562a5	Precompresor
 w	9c07f315	Carácter del precompresor

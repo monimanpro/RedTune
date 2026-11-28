@@ -403,6 +403,32 @@ w	1d31bbca	Fn+Q termasuk Kustom
 w	de32aeba	Bergilir: Senyap → Seimbang → Performa → Kustom → Senyap
 w	1b6b946f	Frekuensi minimum
 w	f244c01e	Prosesor tidak turun di bawah frekuensi ini
+w	9b68a895	Cara
+w	a9d59f7e	Sederhana
+w	5b48ab01	Sederhana: dari meredanya suara, tanpa jaringan saraf
+w	a0ce8077	Red Tune: jaringan kami sendiri — membedakan suara dari gema ruangan; 20 ms lebih lambat bila peredam derau memakai model lain
+w	d7b48c2d	Efek masih versi lama: penghapus gema dengan jaringan Red Tune bekerja setelah suara Windows dimulai ulang
+w	e4b2301d	Timbre
+w	498d91d2	Mendekatkan suara mikrofon ke mikrofon studio: mengembalikan nada rendah dan tinggi, membuang dengung; jaringan Red Tune sendiri
+w	30a24efc	Seberapa banyak timbre diperbaiki: makin kecil makin dekat dengan suara asli mikrofon
+w	247c9fbd	Efek masih versi lama: perbaikan timbre bekerja setelah suara Windows dimulai ulang
+w	6a6e511d	 · mendengarkan suara…
+w	ae193165	 · sekarang: rendah 
+w	5308e692	 dB, tinggi 
+w	73ea02f5	Podcast
+w	41a47982	Sesuai suara saya
+w	ac65d110	Pengukuran dihentikan
+w	829557c2	Preset «Podcast» dengan ambang dan kenyaringan yang disetel untuk mikrofon dan suara ini: diam 2 detik, lalu bicara 8 detik
+w	248c1570	Nyalakan dulu «Pemrosesan suara» untuk mikrofon ini
+w	4f0e2bc6	Mikrofon tidak merespons: efek tidak berjalan
+w	2b90cf56	Suara tidak terdengar: bicaralah lebih dekat atau lebih keras, lalu mulai lagi
+w	44f24669	Diam: jangan bicara… 
+w	a4176efe	Bicaralah dengan suara biasa… 
+w	4ecafec2	Selesai: suara 
+w	120b3d07	 dB, latar 
+w	6d2bc073	 dB. Setelan sudah diterapkan; Ctrl+Z mengembalikan yang lama
+w	90e895ad	Setelah pemrosesan, Windows masih menambah 
+w	5dd2d1fe	 dB (volume mikrofon): limiter bukan lagi tahap terakhir
 w	c983bc18	Gema
 w	183562a5	Pra-kompresor
 w	9c07f315	Karakter pra-kompresor

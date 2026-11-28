@@ -403,6 +403,32 @@ w	1d31bbca	Fn+Q inclui Personalizado
 w	de32aeba	Em ciclo: Silencioso → Equilibrado → Desempenho → Personalizado → Silencioso
 w	1b6b946f	Frequência mínima
 w	f244c01e	O processador não fica abaixo desta frequência
+w	9b68a895	Método
+w	a9d59f7e	Simples
+w	5b48ab01	Simples: pelo decaimento do som, sem rede neural
+w	a0ce8077	Red Tune: nossa própria rede — distingue a voz do eco da sala; 20 ms depois se o supressor de ruído usar outro modelo
+w	d7b48c2d	O efeito é de uma versão anterior: o removedor de reverberação com a rede do Red Tune funciona depois que o som do Windows reiniciar
+w	e4b2301d	Timbre
+w	498d91d2	Aproxima o som do microfone ao de um de estúdio: devolve graves e agudos, tira ressonâncias; a rede própria do Red Tune
+w	30a24efc	Quanto o timbre é corrigido: menos fica mais perto do som do próprio microfone
+w	247c9fbd	O efeito é de uma versão anterior: o timbre funciona depois que o som do Windows reiniciar
+w	6a6e511d	 · ouvindo a voz…
+w	ae193165	 · agora: graves 
+w	5308e692	 dB, agudos 
+w	73ea02f5	Podcast
+w	41a47982	Para a minha voz
+w	ac65d110	Medição interrompida
+w	829557c2	A predefinição «Podcast» com limiares e volume ajustados a este microfone e à sua voz: 2 segundos de silêncio e depois 8 segundos de fala
+w	248c1570	Primeiro ative «Processamento de som» para este microfone
+w	4f0e2bc6	O microfone não responde: o efeito não está funcionando
+w	2b90cf56	Não ouvi a voz: fale mais perto ou mais alto e comece de novo
+w	44f24669	Silêncio: não fale… 
+w	a4176efe	Fale com a sua voz normal… 
+w	4ecafec2	Pronto: voz 
+w	120b3d07	 dB, fundo 
+w	6d2bc073	 dB. As configurações foram aplicadas; Ctrl+Z traz as anteriores de volta
+w	90e895ad	Depois do processamento o Windows acrescenta mais 
+w	5dd2d1fe	 dB (o volume do microfone): o limitador já não é a última etapa
 w	c983bc18	Reverberação
 w	183562a5	Pré-compressor
 w	9c07f315	Caráter do pré-compressor

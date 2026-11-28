@@ -65,6 +65,19 @@ namespace RedTune
         readonly Slider drAmt = new Slider(0, 100, 70, "%") { WarpToKnob = true, Step = 5 };
         Row drRow, drAmtRow;
         const string DrSub = "Убирает гулкий хвост комнаты после слов; сколько звучит комната, слышит сам";
+        // 27.11 (the user: «добавить удаление реверба»): who takes the room off, the plain remover or Red Tune's own
+        // network (its second answer, RTA_ROOMNET)
+        readonly Segmented drModel = new Segmented("Простой", "Red Tune");
+        Row drModelRow;
+        static readonly string[] DrModelSubs = {
+            "Простой: по затуханию звука, без нейросети",
+            "Red Tune: своя сеть — отличает голос от отзвука; с шумодавом другой модели на 20 мс позже" };
+        // 28.11 (the user: «чтобы был не гул, а как будто качественная запись»): the microphone's tone mended by the own
+        // network's third answer (RTA_TONE), after the reverb remover
+        readonly Toggle tnT = new Toggle();
+        readonly Slider tnAmt = new Slider(0, 100, 100, "%") { WarpToKnob = true, Step = 5 };
+        Row tnRow, tnAmtRow;
+        const string TnSub = "Выравнивает звучание микрофона под студийный: возвращает низ и верх, убирает призвуки; своя сеть Red Tune";
         // 21.11 (the user): the de-esser, its own section after the equalizer
         readonly Toggle dsT = new Toggle();
         // 21.11 (the user): the band from both sides, one track with two knobs
@@ -111,6 +124,18 @@ namespace RedTune
         List<SoundPreset> Shown() { return AudioFx.Presets.Where(x => x.Mic == mic).ToList(); }
         const string GateSub = "Пропускает звук, только когда он громче порога: в паузах шум не слышен";
         uint lastBeat; int quiet = 100, ticks;
+        // 28.11 (the user: a «Подкаст» preset for any microphone, set to the voice by one button): the levels of the preset
+        // worked out from a short take, 2.5 s of silence and 8 s of speech, heard through the effect while it runs the
+        // measuring settings (PodcastFit). Those go to the effect only, never to the disk; the settings of the device
+        // come back if the take is broken off or finds no voice.
+        readonly FlatButton fitBtn = new FlatButton("Начать"), zeroDb = new FlatButton("0 дБ");
+        Row fitRow;
+        const string FitSub = "Пресет «Подкаст» с порогами и громкостью под этот микрофон и голос: 2 секунды тишины, потом 8 секунд речи";
+        bool fitOn; long fitStart; Guid fitDev; string fitSaid;   // fitSaid: how the last take ended (shown until the next one)
+        readonly List<double> fitSil = new List<double>(), fitOut = new List<double>(), fitLv = new List<double>(), fitHeard = new List<double>();
+        // what Windows adds after the effect on the microphone shown, dB: a running mean of what a program gets (MicListen.Peak)
+        // less the effect's own output, over the moments with sound; afterN: how many of them so far
+        double afterDb; int afterN; string volSub;
 
         // 19.11 (the user's wish): Ctrl+Z / Ctrl+Y on «Звук», as «Видеокарта» has for its curve. A step is everything of
         // the sound settings of the device shown (the equalizer, the compressor and its bands, the limiter, a preset
@@ -202,12 +227,15 @@ namespace RedTune
             flowTabs.Picked += i =>
             {
                 if ((i == 1) == mic) return;
+                FitEnd(null);
                 flowTabs.Selected = i; mic = i == 1; dev = null;
                 MonitorOff(); MicListen.Stop(); Reload(); ShowFlow();
             };
             Section("Устройство");
             devRow = Row("Устройство вывода", null, makeDefault, devBtn);
-            volRow = Row("Громкость", null, muteT, vol);
+            volRow = Row("Громкость", null, zeroDb, muteT, vol);
+            zeroDb.Visible = false;
+            zeroDb.Click += (o, e) => { if (dev == null || !mic) return; AudioFx.SetVolumeDb(dev.Id, 0); afterDb = 0; afterN = 0; int v = AudioFx.GetVolume(dev.Id); loading = true; if (v >= 0) vol.Value = v; loading = false; ShowAfter(); };
             onRow = Row("Обработка звука", null, onT);
             monRow = Row("Слушать себя", MonSub, monT);
             monT.CheckedChanged += (o, e) => { if (!loading) SwitchMonitor(monT.Checked); };
@@ -215,6 +243,8 @@ namespace RedTune
             // 21.11 (the user's wish): the preset is all of the processing at once, so it stands before the effects, not in
             // the equalizer's section; the output and the microphone have lists of their own (Shown)
             presetRow = Row("Пресет", PresetSubOut, resetAll, dropPreset, savePreset, presetBtn);
+            fitRow = Row("Под мой голос", FitSub, fitBtn);
+            fitBtn.Click += (o, e) => { if (fitOn) FitEnd("Замер прерван"); else FitStart(); };
             gateLabel = Section("Шум");
             dnRow = Row("Шумодав", DnSub, dnT);
             dnModelRow = Row("Модель", DnModelSubs[0], dnModel);    // the words of the chosen model (ShowDenoise): all three in one line did not fit beside three buttons
@@ -223,9 +253,15 @@ namespace RedTune
             dnT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.Denoise = dnT.Checked; Push(); ShowFlow(); };
             dnAmt.Changed += (o, e) => { if (loading || dev == null) return; p.DenoiseAmount = dnAmt.Value; Push(); };
             drRow = Row("Реверб", DrSub, drT);
+            drModelRow = Row("Способ", DrModelSubs[0], drModel);
+            drModel.Changed += (o, e) => { if (loading || dev == null || drModel.Selected < 0) return; p.DereverbModel = drModel.Selected; Push(); ShowDereverb(); };
             drAmtRow = Row("Сила", "Насколько тише станет хвост комнаты: больше — суше, но голос может стать «водянистым»", drAmt);
             drT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.Dereverb = drT.Checked; Push(); ShowFlow(); };
             drAmt.Changed += (o, e) => { if (loading || dev == null) return; p.DereverbAmount = drAmt.Value; Push(); };
+            tnRow = Row("Тембр", TnSub, tnT);
+            tnAmtRow = Row("Сила", "Насколько сильно править тембр: меньше — ближе к звуку самого микрофона", tnAmt);
+            tnT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.Tone = tnT.Checked; Push(); ShowFlow(); };
+            tnAmt.Changed += (o, e) => { if (loading || dev == null) return; p.ToneAmount = tnAmt.Value; Push(); };
             gateRow = Row("Гейт", GateSub, gateT);
             gThrRow = Row("Порог", "Тише этого звук глушится", gThr);
             gRangeRow = Row("Глубина", "Насколько тише становится звук под порогом", gRange);
@@ -322,7 +358,7 @@ namespace RedTune
             nahimicT.CheckedChanged += (o, e) => { if (!loading) SwitchNahimic(nahimicT.Checked); };
             removeRow = Row("Убрать обработку с устройства", "Red Tune уберёт свой обработчик из цепочки эффектов этого устройства; настройки останутся", remove);
 
-            devBtn.Changed += (o, e) => { if (loading || devBtn.Index < 0 || devBtn.Index >= devices.Count) return; EndListen(); MonitorOff(); dev = devices[devBtn.Index]; LoadDevice(); };
+            devBtn.Changed += (o, e) => { if (loading || devBtn.Index < 0 || devBtn.Index >= devices.Count) return; FitEnd(null); EndListen(); MonitorOff(); dev = devices[devBtn.Index]; LoadDevice(); };
             makeDefault.Click += (o, e) =>
             {
                 if (dev == null) return;
@@ -399,10 +435,10 @@ namespace RedTune
             remove.Click += (o, e) => RemoveFromDevice();
             saver.Tick += (o, e) => { saver.Stop(); AudioFx.Save(); };
             tick.Tick += (o, e) => Tick();
-            VisibleChanged += (o, e) => { if (Visible) { Reload(); tick.Start(); } else { tick.Stop(); EndListen(); MonitorOff(); MicListen.Stop(); } };
+            VisibleChanged += (o, e) => { if (Visible) { Reload(); tick.Start(); } else { tick.Stop(); FitEnd(null); EndListen(); MonitorOff(); MicListen.Stop(); } };
             // a run of changes ends half a second after the last one, but not while the mouse still holds something
             gestureEnd.Tick += (o, e) => { if (Control.MouseButtons != MouseButtons.None) return; gestureEnd.Stop(); gesture = false; };
-            Disposed += (o, e) => { try { EndListen(); MonitorOff(); MicListen.Stop(); } catch { } tick.Dispose(); saver.Dispose(); gestureEnd.Dispose(); };
+            Disposed += (o, e) => { try { FitEnd(null); EndListen(); MonitorOff(); MicListen.Stop(); } catch { } tick.Dispose(); saver.Dispose(); gestureEnd.Dispose(); };
         }
 
         // the microphone into the output: asked once each time, since through speakers the microphone hears itself and howls
@@ -466,6 +502,14 @@ namespace RedTune
             if (dnModelRow.Sub != ms) dnModelRow.SetSub(ms);
         }
 
+        // the reverb remover's way in words
+        void ShowDereverb()
+        {
+            if (drModelRow == null || p == null) return;
+            string ms = DrModelSubs[p.DereverbModel == 1 ? 1 : 0];
+            if (drModelRow.Sub != ms) drModelRow.SetSub(ms);
+        }
+
         // off, and the switch shows it (another tab, the page left, another microphone)
         void MonitorOff()
         {
@@ -483,7 +527,7 @@ namespace RedTune
         void ShowFlow()
         {
             if (gateRow == null) return;
-            bool g = mic, sliders = mic && gateT.Checked, dn = mic && dnT.Checked, dr = mic && drT.Checked, ds = mic && dsT.Checked;
+            bool g = mic, sliders = mic && gateT.Checked, dn = mic && dnT.Checked, dr = mic && drT.Checked, ds = mic && dsT.Checked, tn = mic && tnT.Checked;
             if (c2Row != null)
             {
                 bool c2 = mic && c2T.Checked;
@@ -494,8 +538,9 @@ namespace RedTune
             if (dsHzRow != null && (dsLabel.Visible != mic || dsRow.Visible != mic || dsHzRow.Visible != ds || dsThrRow.Visible != ds || dsRangeRow.Visible != ds))
             { dsLabel.Visible = dsRow.Visible = mic; dsHzRow.Visible = dsThrRow.Visible = dsRangeRow.Visible = ds; Relayout(); }
             if (gateLabel.Visible != g || gateRow.Visible != g || gThrRow.Visible != sliders || gRangeRow.Visible != sliders || gRelRow.Visible != sliders || monRow.Visible != g
-                || dnRow.Visible != g || dnAmtRow.Visible != dn || dnModelRow.Visible != dn || drRow.Visible != g || drAmtRow.Visible != dr)
-            { gateLabel.Visible = gateRow.Visible = monRow.Visible = dnRow.Visible = drRow.Visible = g; gThrRow.Visible = gRangeRow.Visible = gRelRow.Visible = sliders; dnAmtRow.Visible = dnModelRow.Visible = dn; drAmtRow.Visible = dr; Relayout(); }
+                || dnRow.Visible != g || dnAmtRow.Visible != dn || dnModelRow.Visible != dn || drRow.Visible != g || drAmtRow.Visible != dr || drModelRow.Visible != dr || tnRow.Visible != g || tnAmtRow.Visible != tn)
+            { gateLabel.Visible = gateRow.Visible = monRow.Visible = dnRow.Visible = drRow.Visible = g; gThrRow.Visible = gRangeRow.Visible = gRelRow.Visible = sliders; dnAmtRow.Visible = dnModelRow.Visible = dn; drAmtRow.Visible = drModelRow.Visible = dr; tnRow.Visible = g; tnAmtRow.Visible = tn; Relayout(); }
+            if (fitRow != null && fitRow.Visible != mic) { fitRow.Visible = mic; Relayout(); }
             string title = mic ? "Микрофон" : "Устройство вывода";
             if (devRow.Title != title) { devRow.Title = title; devRow.Invalidate(); }
         }
@@ -549,6 +594,7 @@ namespace RedTune
             var mute = AudioFx.GetMute(dev.Id); muteT.Set(mute != true);
             loading = false;
             lastBeat = 0; quiet = 100;
+            afterDb = 0; afterN = 0; fitSaid = null; ShowAfter(); ShowFit();
             Baseline();
             Show(p); Status(AudioFx.Meters(dev.Id));
             UpdateListen();
@@ -561,7 +607,8 @@ namespace RedTune
             onT.Set(sp.On && state.Attached); eqT.Set(sp.Eq); compT.Set(sp.Comp); limT.Set(sp.Limit);
             gateT.Set(sp.Gate); gThr.Value = (int)Math.Round(sp.GateThr); gRange.Value = (int)Math.Round(sp.GateRange); gRel.Value = (int)Math.Round(sp.GateRelease);
             dnT.Set(sp.Denoise); dnAmt.Value = (int)Math.Round(sp.DenoiseAmount); dnModel.Selected = sp.DenoiseModel; ShowDenoise();
-            drT.Set(sp.Dereverb); drAmt.Value = (int)Math.Round(sp.DereverbAmount);
+            drT.Set(sp.Dereverb); drAmt.Value = (int)Math.Round(sp.DereverbAmount); drModel.Selected = sp.DereverbModel == 1 ? 1 : 0; ShowDereverb();
+            tnT.Set(sp.Tone); tnAmt.Value = (int)Math.Round(sp.ToneAmount);
             chrSeg.Selected = sp.CompChar; colAmt.Value = (int)Math.Round(sp.ColorAmt); ShowColor();
             mixS.Value = (int)Math.Round(sp.Mix);
             c2T.Set(sp.Comp2); c2Seg.Selected = sp.C2Char; c2Mix.Value = (int)Math.Round(sp.C2Mix); ShowComp2();
@@ -660,6 +707,28 @@ namespace RedTune
             AutoScrollPosition = new Point(0, dnRow.Top - AutoScrollPosition.Y - Theme.S(60));
         }
 
+        // the same for the tone (RT_TN_DEMO=1): shown switched on
+        public void DemoTone()
+        {
+            if (tnRow == null || p == null) return;
+            bool was = loading; loading = true;
+            tnT.Set(true); p.Tone = true;
+            loading = was;
+            ShowFlow();
+            AutoScrollPosition = new Point(0, dnRow.Top - AutoScrollPosition.Y - Theme.S(60));
+        }
+
+        // the same for the reverb remover (RT_DR_DEMO=<0|1>): shown switched on with that way of working
+        public void DemoDereverb(int model)
+        {
+            if (drRow == null || p == null) return;
+            bool was = loading; loading = true;
+            drT.Set(true); drModel.Selected = model == 1 ? 1 : 0; p.DereverbModel = drModel.Selected;
+            loading = was;
+            ShowFlow(); ShowDereverb();
+            AutoScrollPosition = new Point(0, dnRow.Top - AutoScrollPosition.Y - Theme.S(60));
+        }
+
         public void DemoComp() { var v = Environment.GetEnvironmentVariable("RT_COMP_VIEW"); if (v != null) cgraph.ByFreq = v == "freq"; cgraph.Demo(); AutoScrollPosition = new Point(0, cgraph.Top - AutoScrollPosition.Y - Theme.S(150)); }
 
         static bool Same(SoundParams a, SoundParams b)
@@ -668,6 +737,90 @@ namespace RedTune
             // the settings of a band that is not at work do not make two sets differ
             foreach (var z in new[] { x, y }) { var act = z.ActiveParts; for (int i = 1; i < 3; i++) if (!act.Contains(i)) z.Parts[i] = z.Parts[0].Clone(); }
             return x.ToString() == y.ToString();
+        }
+
+        // ---- 28.11: «Под мой голос» ----
+        static double Db(float v) { return 20 * Math.Log10(Math.Max(v, 1e-7f)); }
+
+        void ShowFit()
+        {
+            if (fitRow == null) return;
+            if (!fitOn) { var sub = fitSaid ?? FitSub; if (fitRow.Sub != sub) fitRow.SetSub(sub); }
+            var word = fitOn ? "Отмена" : "Начать";
+            if (fitBtn.Text != word) { fitBtn.Text = word; fitRow.PerformLayout(); }
+        }
+
+        void FitStart()
+        {
+            if (dev == null || !mic || busy) return;
+            if (!state.Attached || !p.On) { fitSaid = "Сначала включи «Обработка звука» для этого микрофона"; ShowFit(); return; }
+            fitSil.Clear(); fitOut.Clear(); fitLv.Clear(); fitHeard.Clear();
+            var ms = SoundParams.Parse(PodcastFit.MeasureSettings); ms.On = true;
+            if (!Dry && !AudioFx.Write(dev.Id, ms)) { fitSaid = "Микрофон не отвечает: обработчик не работает"; ShowFit(); return; }
+            fitOn = true; fitDev = dev.Id; fitStart = clock.ElapsedMilliseconds; fitSaid = null;
+            ShowFit(); UpdateListen();
+        }
+
+        // the take is over: said = what the row tells (null: nothing new); back: the device's own settings go to the
+        // effect again (not when a change of the settings ended the take: Push sends them itself)
+        void FitEnd(string said, bool back = true)
+        {
+            if (!fitOn) return;
+            fitOn = false;
+            if (back && !Dry && dev != null && dev.Id == fitDev && state.Attached) AudioFx.Write(dev.Id, p);
+            if (said != null) fitSaid = said;
+            ShowFit();
+        }
+
+        void FitTick(SoundMeters m, bool alive)
+        {
+            double t = (clock.ElapsedMilliseconds - fitStart) / 1000.0;
+            if (dev == null || dev.Id != fitDev) { FitEnd(null); return; }
+            if (!alive) { if (t > 1.5) FitEnd("Микрофон не отвечает: обработчик не работает"); return; }
+            if (t < PodcastFit.QuietSec)
+            {
+                if (t > 0.8 && t < PodcastFit.QuietSec - 0.2) fitSil.Add(Db(m.OutPeak));
+                var s = L.T("Тишина: помолчи… ") + Math.Max(1, (int)Math.Ceiling(PodcastFit.QuietSec - t));
+                if (fitRow.Sub != s) fitRow.SetSub(s);
+                return;
+            }
+            if (t < PodcastFit.QuietSec + PodcastFit.TalkSec)
+            {
+                if (t > PodcastFit.QuietSec + 0.3) { fitOut.Add(Db(m.OutPeak)); fitLv.Add(m.PartLv[0]); fitHeard.Add(Db(MicListen.Peak)); }
+                var s = L.T("Говори обычным голосом… ") + Math.Max(1, (int)Math.Ceiling(PodcastFit.QuietSec + PodcastFit.TalkSec - t));
+                if (fitRow.Sub != s) fitRow.SetSub(s);
+                return;
+            }
+            var h = PodcastFit.Fit(fitSil, fitOut, fitLv, MicListen.Device == fitDev ? fitHeard : null, AudioFx.GetVolumeDb(fitDev));
+            if (!h.Ok) { FitEnd("Не расслышал голос: говори ближе или громче и начни ещё раз"); return; }
+            fitOn = false;
+            bool keepOn = p.On;
+            p = SoundParams.Parse(h.Text); p.On = keepOn; AudioFx.ByDevice[dev.Id] = p;
+            fitSaid = L.T("Готово: речь ") + Math.Round(h.Speech).ToString(CultureInfo.InvariantCulture) + L.T(" дБ, фон ") + Math.Round(h.Floor).ToString(CultureInfo.InvariantCulture)
+                + L.T(" дБ. Настройки поставлены; Ctrl+Z вернёт прежние");
+            if (h.After != 0) { afterDb = h.After; afterN = 1000; ShowAfter(); }
+            Show(p); Push(); ShowFit();
+        }
+
+        // what a program gets against what the effect puts out, while there is sound: a steady difference is gain added
+        // after the effect (the microphone's own volume in Windows on the user's laptop: +20 dB at 100 %)
+        void After(SoundMeters m)
+        {
+            if (MicListen.Device != dev.Id || MicListen.Monitor) return;
+            double o = Db(m.OutPeak), h = Db(MicListen.Peak);
+            if (o < -60 || h < -80) return;
+            afterN++; afterDb += (h - o - afterDb) / Math.Min(afterN, 150);
+            if (afterN % 30 == 0) ShowAfter();
+        }
+
+        void ShowAfter()
+        {
+            double vdb = dev == null || !mic ? double.NaN : AudioFx.GetVolumeDb(dev.Id);
+            bool show = mic && dev != null && afterN >= 90 && afterDb >= 4 && !double.IsNaN(vdb) && Math.Abs(vdb) >= 1;
+            double d = show && Math.Abs(afterDb - vdb) < 4 ? vdb : afterDb;
+            string sub = show ? L.T("Windows добавляет после обработки ещё ") + "+" + Math.Round(d).ToString(CultureInfo.InvariantCulture) + L.T(" дБ (громкость микрофона): лимитер уже не последний") : null;
+            if (volSub != sub) { volSub = sub; volRow.SetSub(sub); }
+            if (zeroDb.Visible != show) { zeroDb.Visible = show; volRow.PerformLayout(); }
         }
 
         void ShowPreset()
@@ -703,6 +856,7 @@ namespace RedTune
         void Push()
         {
             if (dev == null) return;
+            if (fitOn) FitEnd("Замер прерван", false);
             Record();
             p.Mute = cgraph.Silent; // listening to the bands: what is silent now (not a setting, see EndListen)
             if (Dry) return;
@@ -828,9 +982,17 @@ namespace RedTune
                 // the reverb remover: an older effect has none; otherwise the room's time once it has heard a few words
                 string rsub = !alive || !p.Dereverb || !p.On || !state.Attached ? DrSub
                     : m.Version < 4 ? "Обработчик старой сборки: реверб заработает после перезапуска звука Windows"
+                    : p.DereverbModel == 1 && m.Version < 10 ? "Обработчик старой сборки: реверб сетью Red Tune заработает после перезапуска звука Windows"
                     : m.Room > 0 ? L.T(DrSub) + L.T(" · комната звучит ") + m.Room.ToString("0.0", CultureInfo.InvariantCulture) + L.T(" с")
                     : L.T(DrSub) + L.T(" · слушает комнату…");
                 if (drRow.Sub != rsub) drRow.SetSub(rsub);
+                // the tone: an older effect has none; otherwise what the answer does now at the bottom and at the top
+                // (nothing to say until it has heard the voice: both stay 0)
+                string tsub = !alive || !p.Tone || !p.On || !state.Attached ? TnSub
+                    : m.Version < 11 ? "Обработчик старой сборки: тембр заработает после перезапуска звука Windows"
+                    : Math.Abs(m.ToneLo) < 0.05f && Math.Abs(m.ToneHi) < 0.05f ? L.T(TnSub) + L.T(" · слушает голос…")
+                    : L.T(TnSub) + L.T(" · сейчас: низ ") + m.ToneLo.ToString("+0;−0;0", CultureInfo.InvariantCulture) + L.T(" дБ, верх ") + m.ToneHi.ToString("+0;−0;0", CultureInfo.InvariantCulture) + L.T(" дБ");
+                if (tnRow.Sub != tsub) tnRow.SetSub(tsub);
                 // the output went away or would not open: the switch goes off and says why
                 var err = MicListen.MonitorError;
                 if (monT.Checked && !MicListen.Monitor && !monAsking) { loading = true; monT.Set(false); loading = false; monRow.SetSub(err != null ? L.T("Не слышно: ") + err : MonSub); }
@@ -901,6 +1063,8 @@ namespace RedTune
                 cgraph2.FeedBands(on2 ? m.C2Gr : null, on2 ? m.C2Lv : null);
                 cgraph2.Feed(on2 && lv2 > -139, in2, out2, gr2, 0, lv2);
             }
+            if (fitOn) FitTick(m, alive);
+            else if (mic && alive && p.On) After(m);
             if (ticks % 8 == 0) Status(m);
             if (ticks % 30 == 0 && !vol.Capture)
             {

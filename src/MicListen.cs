@@ -53,6 +53,10 @@ namespace RedTune
         public static volatile bool Monitor;
         public static volatile string MonitorError; // the last reason the sound could not go out, or null
         public static long Frames; public static string Format = ""; // what was recorded, for --mic-listen-check
+        // 28.11: the highest sample of what Windows hands over, lately (it falls by half every 0.1 s; 0 while nothing is
+        // recorded). Against the effect's own output meter it tells whether something is added after the effect: on the
+        // user's laptop the microphone's volume in Windows, +20 dB at 100 %, came after it and its limiter.
+        public static volatile float Peak;
 
         // starts recording from this input (and stops another one); nothing when it already records from it
         public static void Start(Guid id)
@@ -117,6 +121,13 @@ namespace RedTune
                     {
                         IntPtr data; uint frames, flags; ulong dp, qp;
                         if (cc.GetBuffer(out data, out frames, out flags, out dp, out qp) != 0) break;
+                        if (inf.Float && inf.Channels >= 1 && frames > 0)
+                        {
+                            float pk = 0;
+                            if ((flags & 2) == 0) unsafe { float* s = (float*)data; int cnt = (int)frames * inf.Channels; for (int i = 0; i < cnt; i++) { float av = Math.Abs(s[i]); if (av > pk) pk = av; } }
+                            float was = Peak * (float)Math.Pow(0.5, frames / (0.1 * inf.Rate));
+                            Peak = pk > was ? pk : was;
+                        }
                         if (o != null && frames > 0)
                         {
                             int k = (int)Math.Min(frames, (uint)mono.Length);
@@ -137,6 +148,7 @@ namespace RedTune
             catch (Exception ex) { Store.Quiet("микрофон: прослушивание", ex); }
             finally
             {
+                Peak = 0;
                 if (o != null) o.Dispose();
                 try { if (started && ac != null) ac.Stop(); } catch { }
                 if (fmt != IntPtr.Zero) Marshal.FreeCoTaskMem(fmt);

@@ -27,6 +27,12 @@
 #define RTA_COMP2   512u        /* 21.11: the second compressor, first in the chain (before the equalizer), c2b/c2Split */
 #define RTA_OWN     1024u       /* 27.11: the denoiser is Red Tune's own network (rtnet.h); its strength is a mix as RNNoise's. An
                                    effect without it (older, or built without the weights) runs RNNoise: no RTA_DFN goes with it */
+#define RTA_ROOMNET 2048u       /* 27.11: the reverb remover (RTA_DEREVERB, its strength as before) is the own network's second
+                                   answer instead of the plain one. An effect without it (older, or weights without the room's
+                                   answer) runs the plain one */
+#define RTA_TONE    4096u       /* 28.11: the microphone's tone mended by the own network's third answer (the voice of a poor
+                                   microphone brought towards a studio one's); its strength (0..100 %) in bits 24..31 of
+                                   mute. An effect without it (older, or weights without that answer) leaves the tone alone */
 
 /* band types */
 enum { RTA_OFF = 0, RTA_BELL = 1, RTA_LOWSHELF = 2, RTA_HIGHSHELF = 3, RTA_HIGHPASS = 4, RTA_LOWPASS = 5, RTA_NOTCH = 6 };
@@ -53,7 +59,7 @@ typedef struct RtaParams                                                        
     /* 19.11, listening to the parts (solo and mute on the page): bit b set = part b of the compressor ([0] the bass,
        [1] the middle, [2] the top) does not go out. Only while the sound is in parts; the program never saves it.
        21.11: bits 8..15 = the denoiser's strength, 0..100 % (an older effect masks them away); bits 16..23 = the
-       strength of the reverb remover, 0..100 % */
+       strength of the reverb remover, 0..100 %; 28.11: bits 24..31 = the strength of the tone (RTA_TONE), 0..100 % */
     uint32_t mute;
     /* 21.11, the noise gate (in the three words that were reserved, so the layout stays 2 and an older effect simply
        ignores them): it lets the sound through only while it is above gateThrDb; under it the sound is turned down by
@@ -98,7 +104,8 @@ typedef struct RtaMeters                                                        
     float dsDb;                 /* 21.11 (layout 3): what the de-esser takes off the top, dB (<= 0, the deepest of the last ~0.3 s) */
     float c2Gr[3];              /* 21.11 (layout 5): what each part of the second compressor takes off, dB (<= 0, the deepest of ~0.3 s) */
     float c2Lv[3];              /* ...and the level each part reads, dB (-140 while off or not in parts) */
-    float spareM[2];
+    float toneLo, toneHi;       /* 28.11 (version 11, in the two words that were spare): what the tone's answer does at its
+                                   strength now, dB: the mean under 280 Hz and the mean from 5 to 12 kHz (0 while it is off) */
 } RtaMeters;
 
 typedef struct RtaSlot

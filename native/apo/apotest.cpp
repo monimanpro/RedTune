@@ -912,10 +912,11 @@ struct Room
 };
 
 // the whole effect with only the path on: the mono output; fills lat with the path's delay at that rate
-static std::vector<float> PathRun(double rate, const std::vector<float>& x, uint32_t flags, int dn, int dr, bool noNet, int* lat, double* t60, double* cpu)
+static float g_toneLo, g_toneHi;     /* 28.11: the tone's meters at the end of the last PathRun */
+static std::vector<float> PathRun(double rate, const std::vector<float>& x, uint32_t flags, int dn, int dr, bool noNet, int* lat, double* t60, double* cpu, int tn = 0)
 {
     RtDsp d; d.Init(rate, 2); d.ns = rnnoise_create(NULL); d.nsNoNet = noNet;
-    RtaParams p = Blank(); p.flags = RTA_ON | flags; p.mute = ((uint32_t)dn << 8) | ((uint32_t)dr << 16); d.Set(&p);
+    RtaParams p = Blank(); p.flags = RTA_ON | flags; p.mute = ((uint32_t)dn << 8) | ((uint32_t)dr << 16) | ((uint32_t)tn << 24); d.Set(&p);
     int N = (int)x.size(); std::vector<float> y(N), buf(2 * 480);
     LARGE_INTEGER f0, t0, t1; QueryPerformanceFrequency(&f0); QueryPerformanceCounter(&t0);
     for (int t = 0; t < N; t += 480)
@@ -929,6 +930,7 @@ static std::vector<float> PathRun(double rate, const std::vector<float>& x, uint
     if (cpu) *cpu = (double)(t1.QuadPart - t0.QuadPart) / f0.QuadPart / (N / rate);
     if (lat) *lat = d.nsLat + d.Latency();   /* the path, then the look-aheads of the compressor and the limiter */
     if (t60) *t60 = d.drTn >= 3 ? d.drT60 : 0;
+    g_toneLo = d.toneLoNow; g_toneHi = d.toneHiNow;
     rnnoise_destroy(d.ns);
     return y;
 }
@@ -1026,6 +1028,166 @@ static void TestDereverb()
     DrMeasure(44100, 0.6, false, &tail, &word, &heard, NULL);
     Check(tail < -6 && word > -3, "dereverb: works at 44.1 kHz", "tail %.1f dB, words %.1f dB, heard %.2f s", tail, word, heard);
 }
+
+#ifdef RTD_ROOMNET
+// 27.11, the reverb remover by the own network (RTA_ROOMNET: its second answer). A real voice (testvoice.f32: the
+// made-up one is noise to the network) in a room; the output at full strength against the output at strength 0, where
+// the dry voice is quiet (the room's tail: 20 ms pieces 40 dB under the voice's loudest, from 60 ms after it fell
+// there) and where it is loud (within 10 dB of its loudest piece).
+static bool RoomNetMeasure(double rate, uint32_t flags, int dn, double t60, double* tailDb, double* wordDb, double* heard, double* cpu)
+{
+    std::string path = __FILE__; path = path.substr(0, path.find_last_of("\\/") + 1) + "testvoice.f32";
+    std::vector<float> v;
+    if (FILE* f = fopen(path.c_str(), "rb")) { v.resize(5 * 48000); v.resize(fread(v.data(), 4, v.size(), f)); fclose(f); }
+    if (v.size() < 3 * 48000) return false;
+    /* the voice twice over (10 s: the room's time is heard from decays after words), with half a second of quiet between */
+    const int one = (int)v.size(), N = (2 * one + 24000) / 480 * 480;
+    std::vector<float> dry(N, 0.f), x(N); Room room; room.Init(rate, t60 > 0 ? t60 : 0.3); g_rng = 31;
+    for (int i = 0; i < N; i++) { int j = i < one ? i : i - one - 24000; dry[i] = j >= 0 && j < one ? v[j] : 0.f; }
+    for (int i = 0; i < N; i++) x[i] = (float)(dry[i] + (t60 > 0 ? 1.2 * room.Run(dry[i]) : 0) + 0.0001 * Noise());
+    int lat; double t;
+    std::vector<float> y1 = PathRun(rate, x, flags, dn, 100, false, &lat, &t, cpu);
+    std::vector<float> y0 = PathRun(rate, x, flags, dn, 0, false, NULL, NULL, NULL);
+    const int k = (int)(rate * 0.020), pieces = N / k; std::vector<double> pw(pieces); double top = 0;
+    for (int p = 0; p < pieces; p++) { double e = 0; for (int i = 0; i < k; i++) e += (double)dry[p * k + i] * dry[p * k + i]; pw[p] = e; if (e > top) top = e; }
+    double tw0 = 0, tw1 = 0, ww0 = 0, ww1 = 0; int quiet = 0;
+    for (int p = (int)(1.0 * rate) / k; p < pieces; p++)
+    {
+        quiet = pw[p] < top * 1e-4 ? quiet + 1 : 0;
+        const bool tail = quiet > 3, word = pw[p] > top * 0.1;
+        if (!tail && !word) continue;
+        for (int i = 0; i < k; i++)
+        {
+            int o = p * k + i + lat; if (o >= N) break;
+            if (tail) { tw0 += (double)y0[o] * y0[o]; tw1 += (double)y1[o] * y1[o]; } else { ww0 += (double)y0[o] * y0[o]; ww1 += (double)y1[o] * y1[o]; }
+        }
+    }
+    *tailDb = 10 * log10((tw1 + 1e-20) / (tw0 + 1e-20)); *wordDb = 10 * log10((ww1 + 1e-20) / (ww0 + 1e-20)); if (heard) *heard = t;
+    return true;
+}
+
+static void TestRoomNet()
+{
+    /* at strength 0 of both answers the path on the own network is exactly its delay, with the network itself in it */
+    {
+        int N = 48000 * 2; std::vector<float> x(N); g_rng = 5;
+        for (int i = 0; i < N; i++) x[i] = (float)(Voice(i / 48000.0, false) + 0.01 * Noise());
+        int lat; std::vector<float> y = PathRun(48000, x, RTA_DENOISE | RTA_OWN | RTA_DEREVERB | RTA_ROOMNET, 0, 0, false, &lat, NULL, NULL);
+        double e = DiffDb(x, y, lat, 24000);
+        Check(e < -90, "room by the network: at strength 0 of both the sound comes back as it was", "%d samples late, the rest %.0f dB", lat, e);
+        /* after RNNoise it is a stage of its own, two blocks more: the delay the path counts on is the real one */
+        int lat0; PathRun(48000, x, RTA_DENOISE | RTA_DEREVERB, 50, 0, true, &lat0, NULL, NULL);
+        y = PathRun(48000, x, RTA_DENOISE | RTA_DEREVERB | RTA_ROOMNET, 50, 50, true, &lat, NULL, NULL);
+        e = DiffDb(x, y, lat, 24000);
+        Check(lat == lat0 + 960 && e < -90, "room by the network: after another denoiser it is a stage of its own, two blocks later, exactly", "%d samples (%d without it), the rest %.0f dB", lat, lat0, e);
+    }
+    double tail, word, heard, cpu;
+    if (!RoomNetMeasure(48000, RTA_DENOISE | RTA_OWN | RTA_DEREVERB | RTA_ROOMNET, 100, 0.6, &tail, &word, &heard, &cpu))
+    { printf("skip  room by the network: no testvoice.f32\n"); return; }
+    printf("      room 0.6 s, with the own denoiser: tail %.1f dB, words %.1f dB, heard %.2f s\n", tail, word, heard);
+    Check(tail < -6, "room by the network: the room's tail after words goes down (0.6 s room)", "%.1f dB", tail);
+    Check(word > -3, "room by the network: the words themselves stay", "%.1f dB", word);
+    Check(heard > 0.3 && heard < 1.0, "room by the network: the room's time is still heard", "%.2f s for 0.6 s", heard);
+    CheckCost(cpu < 0.10, "room by the network: one pass for both answers costs little", "%.1f %% of one core, the whole effect", cpu * 100);
+    RoomNetMeasure(48000, RTA_DEREVERB | RTA_ROOMNET, 0, 0.6, &tail, &word, NULL, NULL);
+    Check(tail < -6 && word > -3, "room by the network: works with the denoiser off", "tail %.1f dB, words %.1f dB", tail, word);
+    RoomNetMeasure(48000, RTA_DENOISE | RTA_DEREVERB | RTA_ROOMNET, 100, 0.6, &tail, &word, NULL, NULL);
+    Check(tail < -5 && word > -3, "room by the network: works after RNNoise", "tail %.1f dB, words %.1f dB", tail, word);
+    RoomNetMeasure(48000, RTA_DEREVERB | RTA_ROOMNET, 0, 0, &tail, &word, NULL, NULL);
+    printf("      dry: words %.1f dB\n", word);
+    Check(word > -1.5, "room by the network: a dry voice is left almost alone", "%.1f dB", word);
+    RoomNetMeasure(44100, RTA_DENOISE | RTA_OWN | RTA_DEREVERB | RTA_ROOMNET, 100, 0.6, &tail, &word, NULL, NULL);
+    Check(tail < -6 && word > -3, "room by the network: works at 44.1 kHz", "tail %.1f dB, words %.1f dB", tail, word);
+}
+#endif
+
+#ifdef RTD_TONE
+// 28.11, the microphone's tone mended by the own network (RTA_TONE: its third answer). The real voice (testvoice.f32)
+// through a poor microphone (everything under 250 Hz and everything above 3 kHz 12 dB down); the output with the tone
+// at full strength against the output at strength 0: where the bottom (under 250 Hz) and the top (above 4 kHz) stand
+// against the middle (500 Hz .. 2 kHz).
+/* by what the weights of r19 do (28.11): the poor microphone below gets its top lifted by 6.1 dB and its bottom by
+   1.9 dB against the middle; the same voice as it was recorded, 4.5 and 1.5 dB (the network finds it dull too) */
+#define TONE_HI_MIN 4.0
+#define TONE_LO_MIN 1.0
+#define TONE_GOOD_MAX 7.0
+#define TONE_MORE_MIN 1.0
+static void Bands3(const std::vector<float>& y, int from, double rate, double* lo, double* mid, double* hi)
+{
+    auto pole = [&](double hz) { return 1.0 - exp(-2 * 3.14159265358979 * hz / rate); };
+    const double a250 = pole(250), a500 = pole(500), a2k = pole(2000), a4k = pole(4000);
+    double l1 = 0, l2 = 0, m1 = 0, m2 = 0, m3 = 0, m4 = 0, h1 = 0, h2 = 0, el = 0, em = 0, eh = 0;
+    for (int i = 0; i < (int)y.size(); i++)
+    {
+        const double x = y[i];
+        l1 += a250 * (x - l1); l2 += a250 * (l1 - l2);
+        h1 += a4k * (x - h1); double hp = x - h1; h2 += a4k * (hp - h2); hp -= h2;
+        m1 += a500 * (x - m1); double b = x - m1; m2 += a500 * (b - m2); b -= m2; m3 += a2k * (b - m3); m4 += a2k * (m3 - m4);
+        if (i >= from) { el += l2 * l2; eh += hp * hp; em += m4 * m4; }
+    }
+    *lo = 10 * log10(el + 1e-20); *mid = 10 * log10(em + 1e-20); *hi = 10 * log10(eh + 1e-20);
+}
+
+static bool ToneMeasure(double rate, uint32_t flags, int dn, bool poor, double* loDb, double* hiDb, double* cpu)
+{
+    std::string path = __FILE__; path = path.substr(0, path.find_last_of("\\/") + 1) + "testvoice.f32";
+    std::vector<float> v;
+    if (FILE* f = fopen(path.c_str(), "rb")) { v.resize(5 * 48000); v.resize(fread(v.data(), 4, v.size(), f)); fclose(f); }
+    if (v.size() < 3 * 48000) return false;
+    const int one = (int)v.size(), N = (2 * one + 24000) / 480 * 480;
+    std::vector<float> x(N); g_rng = 31;
+    const double a250 = 1.0 - exp(-2 * 3.14159265358979 * 250 / 48000.0), a3k = 1.0 - exp(-2 * 3.14159265358979 * 3000 / 48000.0), cut = 1.0 - pow(10.0, -12 / 20.0);
+    double l = 0, h = 0;
+    for (int i = 0; i < N; i++)
+    {
+        int j = i < one ? i : i - one - 24000; double s = j >= 0 && j < one ? v[j] : 0.0;
+        if (poor) { l += a250 * (s - l); s -= cut * l; h += a3k * (s - h); s -= cut * (s - h); }
+        x[i] = (float)(s + 0.0001 * Noise());
+    }
+    int lat;
+    std::vector<float> y1 = PathRun(rate, x, flags | RTA_TONE, dn, 100, false, &lat, NULL, cpu, 100);
+    const float mlo = g_toneLo, mhi = g_toneHi;
+    std::vector<float> y0 = PathRun(rate, x, flags | RTA_TONE, dn, 100, false, NULL, NULL, NULL, 0);
+    g_toneLo = mlo; g_toneHi = mhi;
+    double lo1, mid1, hi1, lo0, mid0, hi0;
+    Bands3(y1, (int)(2 * rate), rate, &lo1, &mid1, &hi1); Bands3(y0, (int)(2 * rate), rate, &lo0, &mid0, &hi0);
+    *loDb = (lo1 - mid1) - (lo0 - mid0); *hiDb = (hi1 - mid1) - (hi0 - mid0);
+    return true;
+}
+
+static void TestTone()
+{
+    {
+        /* at strength 0 the path is exactly its delay; after RNNoise the tone is mended in a stage of its own, two blocks later */
+        int N = 48000 * 2; std::vector<float> x(N); g_rng = 5;
+        for (int i = 0; i < N; i++) x[i] = (float)(Voice(i / 48000.0, false) + 0.01 * Noise());
+        int lat; std::vector<float> y = PathRun(48000, x, RTA_TONE, 0, 0, false, &lat, NULL, NULL, 0);
+        double e = DiffDb(x, y, lat, 24000);
+        Check(e < -90, "tone: at strength 0 the sound comes back as it was", "%d samples late, the rest %.0f dB", lat, e);
+        int lat0; PathRun(48000, x, RTA_DENOISE, 50, 0, true, &lat0, NULL, NULL);
+        y = PathRun(48000, x, RTA_DENOISE | RTA_TONE, 50, 0, true, &lat, NULL, NULL, 50);
+        e = DiffDb(x, y, lat, 24000);
+        Check(lat == lat0 + 960 && e < -90, "tone: after another denoiser it is a stage of its own, two blocks later, exactly", "%d samples (%d without it), the rest %.0f dB", lat, lat0, e);
+    }
+    double lo, hi, cpu;
+    if (!ToneMeasure(48000, RTA_DENOISE | RTA_OWN, 100, true, &lo, &hi, &cpu)) { printf("skip  tone: no testvoice.f32\n"); return; }
+    printf("      a poor microphone (-12 dB under 250 Hz and above 3 kHz), with the own denoiser: the bottom %+.1f dB, the top %+.1f dB against the middle; the meters %+.1f / %+.1f dB\n", lo, hi, g_toneLo, g_toneHi);
+    Check(hi > TONE_HI_MIN, "tone: a dull top is lifted", "%+.1f dB against the middle", hi);
+    Check(lo > TONE_LO_MIN, "tone: a thin bottom is lifted", "%+.1f dB against the middle", lo);
+    const double hiPoor = hi;
+    Check(g_toneHi > 1, "tone: the meters say what it does", "the bottom %+.1f dB, the top %+.1f dB", g_toneLo, g_toneHi);
+    CheckCost(cpu < 0.10, "tone: one pass for all the answers costs little", "%.1f %% of one core, the whole effect", cpu * 100);
+    ToneMeasure(48000, 0, 0, true, &lo, &hi, NULL);
+    Check(hi > TONE_HI_MIN, "tone: works with the denoiser off", "the bottom %+.1f dB, the top %+.1f dB", lo, hi);
+    ToneMeasure(48000, RTA_DENOISE, 100, true, &lo, &hi, NULL);
+    Check(hi > TONE_HI_MIN - 1, "tone: works after RNNoise", "the bottom %+.1f dB, the top %+.1f dB", lo, hi);
+    ToneMeasure(48000, RTA_DENOISE | RTA_OWN, 100, false, &lo, &hi, NULL);
+    printf("      the voice as it was recorded: the bottom %+.1f dB, the top %+.1f dB\n", lo, hi);
+    Check(fabs(lo) < TONE_GOOD_MAX && fabs(hi) < TONE_GOOD_MAX && hiPoor - hi > TONE_MORE_MIN, "tone: the voice as it was recorded is mended less than through the poor microphone", "the bottom %+.1f dB, the top %+.1f dB (%.1f dB less)", lo, hi, hiPoor - hi);
+    ToneMeasure(44100, RTA_DENOISE | RTA_OWN, 100, true, &lo, &hi, NULL);
+    Check(hi > TONE_HI_MIN - 1, "tone: works at 44.1 kHz", "the bottom %+.1f dB, the top %+.1f dB", lo, hi);
+}
+#endif
 
 #ifdef RTD_DFN
 // 21.11, DeepFilterNet as the denoiser's other model: the path with it is still exactly its delay, the model takes steady
@@ -1393,7 +1555,7 @@ static void CostRun()
     /* the microphone: 44.1 kHz, 448 frames (as the user's) */
     auto mic = [&](uint32_t extra) {
         RtaParams q = Blank(); q.flags = RTA_ON | RTA_GATE | RTA_DENOISE | RTA_DEREVERB | RTA_EQ | RTA_DEESS | RTA_COMP2 | RTA_COMP | RTA_LIMIT | extra;
-        q.mute = (100u << 8) | (60u << 16); q.gateThrDb = -50; q.gateRangeDb = -20; q.gateReleaseMs = 150;
+        q.mute = (100u << 8) | (60u << 16) | (100u << 24); q.gateThrDb = -50; q.gateRangeDb = -20; q.gateReleaseMs = 150;
         eq(q); q.dsHz = 5500; q.dsHz2 = 10000; q.dsThrDb = -20; q.dsRangeDb = -8; comp3(q, 3, 3);
         for (int i = 0; i < 3; i++) { RtaCompBand b = { -20, 3, 5, 200, 6, 0 }; q.c2b[i] = b; }
         q.c2Split = 250; q.c2Split2 = 4000; q.c2Mix = 100; q.c2Char = 1;
@@ -1402,6 +1564,13 @@ static void CostRun()
     rows.push_back({ "mic: everything, RNNoise", mic(0), 44100, 448, false });
 #ifdef RTD_OWN
     rows.push_back({ "mic: everything, the own network", mic(RTA_OWN), 44100, 448, false });
+#endif
+#ifdef RTD_ROOMNET
+    rows.push_back({ "mic: everything, the own network, room by it too", mic(RTA_OWN | RTA_ROOMNET), 44100, 448, false });
+    rows.push_back({ "mic: everything, RNNoise, room by the own network", mic(RTA_ROOMNET), 44100, 448, false });
+#endif
+#ifdef RTD_TONE
+    rows.push_back({ "mic: everything, the own network, room and tone by it", mic(RTA_OWN | RTA_ROOMNET | RTA_TONE), 44100, 448, false });
 #endif
 #ifdef RTD_DFN
     rows.push_back({ "mic: everything, DeepFilterNet 3", mic(RTA_DFN), 44100, 448, true });
@@ -1424,6 +1593,17 @@ int wmain(int argc, wchar_t** argv)
 #endif
     TestPath();
     TestDereverb();
+#ifdef RTD_TONE
+    TestTone();
+#else
+    printf("skip  tone: the weights have no tone answer\n");
+#endif
+#ifdef RTD_ROOMNET
+    TestRoomNet();
+#else
+    printf("skip  room by the network: the weights have no room answer
+");
+#endif
     TestDeEss();
     TestCharacter();
     TestComp2();

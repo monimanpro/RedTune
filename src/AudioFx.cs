@@ -91,6 +91,13 @@ namespace RedTune
         // 21.11, the reverb remover (RTA_DEREVERB, the strength in bits 16..23 of mute): how deep the room's tail is taken off
         public bool Dereverb;
         public float DereverbAmount = 70;
+        // 27.11 (the user: «добавить удаление реверба»): who takes the room off: 0 the plain remover (by the sound's decay),
+        // 1 Red Tune's own network, its second answer (RTA_ROOMNET; an effect without it runs the plain one)
+        public int DereverbModel;
+        // 28.11 (the user: «чтобы был не гул, а как будто качественная запись»): the microphone's tone mended by the own
+        // network's third answer (RTA_TONE, the strength in bits 24..31 of mute); microphones only
+        public bool Tone;
+        public float ToneAmount = 100;
         // 21.11 (the user): the de-esser after the equalizer (RTA_DEESS): the top above DeEssHz turned down while it stands
         // out of the whole sound by more than DeEssThr, by at most DeEssRange (<= 0)
         public bool DeEss;
@@ -156,7 +163,7 @@ namespace RedTune
         public static SoundParams Defaults(bool on)
         {
             var p = Start();
-            p.On = on; p.Eq = false; p.Comp = false; p.Limit = false; p.Gate = false; p.Denoise = false; p.Dereverb = false;
+            p.On = on; p.Eq = false; p.Comp = false; p.Limit = false; p.Gate = false; p.Denoise = false; p.Dereverb = false; p.Tone = false;
             return p;
         }
 
@@ -191,7 +198,8 @@ namespace RedTune
             if (Split > 0 && Split2 > 0) sb.Append(" xo2=").Append(F(Split2));
             sb.Append(" gate=").Append(Gate ? 1 : 0).Append(" gthr=").Append(F(GateThr)).Append(" grange=").Append(F(GateRange)).Append(" grel=").Append(F(GateRelease));
             sb.Append(" dn=").Append(Denoise ? 1 : 0).Append(" dns=").Append(F(DenoiseAmount)).Append(" dnm=").Append(DenoiseModel);
-            sb.Append(" dr=").Append(Dereverb ? 1 : 0).Append(" drs=").Append(F(DereverbAmount));
+            sb.Append(" dr=").Append(Dereverb ? 1 : 0).Append(" drs=").Append(F(DereverbAmount)).Append(" drm=").Append(DereverbModel);
+            sb.Append(" tn=").Append(Tone ? 1 : 0).Append(" tns=").Append(F(ToneAmount));
             sb.Append(" ds=").Append(DeEss ? 1 : 0).Append(" dshz=").Append(F(DeEssHz)).Append(" dsthr=").Append(F(DeEssThr)).Append(" dsrange=").Append(F(DeEssRange)).Append(" dshz2=").Append(F(DeEssHz2));
             sb.Append(" cch=").Append(CompChar).Append(" cauto=").Append(ColorAuto ? 1 : 0).Append(" ctype=").Append(ColorType).Append(" camt=").Append(F(ColorAmt));
             sb.Append(" c2=").Append(Comp2 ? 1 : 0).Append(" c2thr=").Append(F(C2Thr)).Append(" c2ratio=").Append(F(C2Ratio)).Append(" c2att=").Append(F(C2Att)).Append(" c2rel=").Append(F(C2Rel))
@@ -246,7 +254,8 @@ namespace RedTune
                     case "knee": p.Knee = f; break; case "mk": p.Makeup = f; break; case "mix": p.Mix = f; break; case "ceil": p.Ceil = f; break; case "xo": p.Split = f; break; case "xo2": p.Split2 = f; break;
                     case "gate": p.Gate = f != 0; break; case "gthr": p.GateThr = f; break; case "grange": p.GateRange = f; break; case "grel": p.GateRelease = f; break;
                     case "dn": p.Denoise = f != 0; break; case "dns": p.DenoiseAmount = f; break; case "dnm": p.DenoiseModel = f >= 2 ? 2 : f >= 1 ? 1 : 0; break;
-                    case "dr": p.Dereverb = f != 0; break; case "drs": p.DereverbAmount = f; break;
+                    case "dr": p.Dereverb = f != 0; break; case "drs": p.DereverbAmount = f; break; case "drm": p.DereverbModel = f >= 1 ? 1 : 0; break;
+                    case "tn": p.Tone = f != 0; break; case "tns": p.ToneAmount = f; break;
                     case "ds": p.DeEss = f != 0; break; case "dshz": p.DeEssHz = f; break; case "dsthr": p.DeEssThr = f; break; case "dsrange": p.DeEssRange = f; break; case "dshz2": p.DeEssHz2 = f; break;
                     case "cch": p.CompChar = (int)f; break; case "cauto": p.ColorAuto = f != 0; break; case "ctype": p.ColorType = (int)f; break; case "camt": p.ColorAmt = f; break;
                     case "c2": p.Comp2 = f != 0; break; case "c2thr": p.C2Thr = f; break; case "c2ratio": p.C2Ratio = f; break; case "c2att": p.C2Att = f; break;
@@ -277,7 +286,7 @@ namespace RedTune
             Split = float.IsNaN(Split) || Split < 40 ? 0 : Clamp(Split, 60, 1000);
             Split2 = Split <= 0 || float.IsNaN(Split2) || Split2 < 200 ? 0 : Clamp(Split2, Math.Max(400, Split * 2), 12000);
             GateThr = Clamp(GateThr, -90, 0); GateRange = Clamp(GateRange, -90, 0); GateRelease = Clamp(GateRelease, 10, 2000);
-            DenoiseAmount = Clamp(DenoiseAmount, 0, 100); DereverbAmount = Clamp(DereverbAmount, 0, 100);
+            DenoiseAmount = Clamp(DenoiseAmount, 0, 100); DereverbAmount = Clamp(DereverbAmount, 0, 100); ToneAmount = Clamp(ToneAmount, 0, 100);
             DeEssHz = Clamp(DeEssHz, 2000, 16000); DeEssThr = Clamp(DeEssThr, -40, 0); DeEssRange = Clamp(DeEssRange, -24, 0);
             DeEssHz2 = Clamp(DeEssHz2, DeEssHz * 1.25f, 20000);
             CompChar = Math.Max(0, Math.Min(3, CompChar)); ColorType = Math.Max(0, Math.Min(4, ColorType)); ColorAmt = Clamp(ColorAmt, 0, 100);
@@ -306,6 +315,7 @@ namespace RedTune
         public uint Beat, Rate, Channels, Pid, Faults, RingPos, Version; public float InPeak, OutPeak, GrDb, LimDb;
         public float GateDb; // 21.11: what the gate takes off, dB (<= 0); an effect older than version 2 has no gate and leaves 0
         public float Vad;    // 21.11: the denoiser's voice probability 0..1 (version 3 and newer)
+        public float ToneLo, ToneHi; // 28.11: what the tone's answer does now, dB: under 280 Hz, 5..12 kHz (version 11; 0 while off)
         public float Room;   // 21.11: the room's reverb time the reverb remover hears, s (version 4; 0 while off or not heard yet)
         public float DsDb;   // 21.11: what the de-esser takes off the top, dB (<= 0; version 6, layout 3)
         public float[] C2Gr = new float[3], C2Lv = { -140, -140, -140 };   // 21.11: the second compressor's parts: what each takes off and reads, dB (version 8, layout 5)
@@ -463,7 +473,7 @@ namespace RedTune
                 byte* s = Slot(id, create); if (s == null) return false;
                 Interlocked.Increment(ref *(int*)(s + OffSeq)); // odd: being written
                 byte* p = s + OffParams;
-                *(uint*)p = (sp.On ? 1u : 0) | (sp.Eq ? 2u : 0) | (sp.Comp ? 4u : 0) | (sp.Limit ? 8u : 0) | (sp.Gate ? 16u : 0) | (sp.Denoise ? 32u : 0) | (sp.Dereverb ? 64u : 0) | (sp.Denoise && sp.DenoiseModel == 1 ? 128u : 0) | (sp.Denoise && sp.DenoiseModel == 2 ? 1024u : 0) | (sp.DeEss && IsCapture(id) ? 256u : 0) | (sp.Comp2 && IsCapture(id) ? 512u : 0);   // 21.11 (the user): the de-esser is the microphone's only
+                *(uint*)p = (sp.On ? 1u : 0) | (sp.Eq ? 2u : 0) | (sp.Comp ? 4u : 0) | (sp.Limit ? 8u : 0) | (sp.Gate ? 16u : 0) | (sp.Denoise ? 32u : 0) | (sp.Dereverb ? 64u : 0) | (sp.Denoise && sp.DenoiseModel == 1 ? 128u : 0) | (sp.Denoise && sp.DenoiseModel == 2 ? 1024u : 0) | (sp.Dereverb && sp.DereverbModel == 1 ? 2048u : 0) | (sp.Tone && IsCapture(id) ? 4096u : 0) | (sp.DeEss && IsCapture(id) ? 256u : 0) | (sp.Comp2 && IsCapture(id) ? 512u : 0);   // 21.11 (the user): the de-esser is the microphone's only
                 *(float*)(p + 4) = sp.Preamp;
                 for (int i = 0; i < MaxBands; i++)
                 {
@@ -476,7 +486,7 @@ namespace RedTune
                 c[9] = sp.Split > 0 ? sp.Split2 : 0;
                 c[11] = sp.GateThr; c[12] = sp.GateRange; c[13] = sp.GateRelease; // 21.11: the gate (the words that were reserved)
                 *(uint*)(c + 10) = (uint)(sp.Mute & 7) | ((uint)Math.Round(Math.Max(0, Math.Min(100, sp.DenoiseAmount))) << 8)
-                    | ((uint)Math.Round(Math.Max(0, Math.Min(100, sp.DereverbAmount))) << 16); // RtaParams.mute (21.11: the denoiser's strength in bits 8..15, the reverb remover's in 16..23)
+                    | ((uint)Math.Round(Math.Max(0, Math.Min(100, sp.DereverbAmount))) << 16) | ((uint)Math.Round(Math.Max(0, Math.Min(100, sp.ToneAmount))) << 24); // RtaParams.mute (21.11: the denoiser's strength in bits 8..15, the reverb remover's in 16..23)
                 for (int k = 1; k <= 2; k++)
                 {
                     var q = sp.Parts[k]; float* b = c + 14 + (k - 1) * 6;
@@ -512,7 +522,7 @@ namespace RedTune
                 {
                     Beat = *(uint*)m, Rate = *(uint*)(m + 4), Channels = *(uint*)(m + 8), InPeak = *(float*)(m + 16), OutPeak = *(float*)(m + 20),
                     GrDb = *(float*)(m + 24), LimDb = *(float*)(m + 28), Pid = *(uint*)(m + 32), Version = *(uint*)(m + 36), Faults = *(uint*)(m + 40), RingPos = *(uint*)(m + 44),
-                    GateDb = *(float*)(m + 72), Vad = *(float*)(m + 76),
+                    GateDb = *(float*)(m + 72), Vad = *(float*)(m + 76), ToneLo = *(float*)(m + 108), ToneHi = *(float*)(m + 112),
                     Room = (*(uint*)(m + 12) >> 16) / 1000f, // RtaMeters.frames, high 16 bits (an older effect leaves them 0)
                     DsDb = *(float*)(m + 80), C2Gr = new[] { *(float*)(m + 84), *(float*)(m + 88), *(float*)(m + 92) }, C2Lv = new[] { *(float*)(m + 96), *(float*)(m + 100), *(float*)(m + 104) },
                 };
@@ -824,6 +834,18 @@ namespace RedTune
         public static void SetVolume(Guid id, int percent)
         {
             try { var v = Volume(id); var ctx = Guid.Empty; if (v != null) v.SetMasterVolumeLevelScalar(Math.Max(0, Math.Min(100, percent)) / 100f, ref ctx); } catch (Exception ex) { Store.Quiet("звук: громкость", ex); }
+        }
+
+        // 28.11: the device's volume in dB as Windows counts it (a microphone's may go above 0: on the user's laptop
+        // 100 % is +20 dB, added after the effect), or NaN when the device does not answer
+        public static double GetVolumeDb(Guid id)
+        {
+            try { var v = Volume(id); float f; if (v == null) return double.NaN; v.GetMasterVolumeLevel(out f); return f; } catch { return double.NaN; }
+        }
+
+        public static void SetVolumeDb(Guid id, float db)
+        {
+            try { var v = Volume(id); var ctx = Guid.Empty; if (v != null) v.SetMasterVolumeLevel(db, ref ctx); } catch (Exception ex) { Store.Quiet("звук: громкость", ex); }
         }
 
         public static bool? GetMute(Guid id)
@@ -1254,6 +1276,9 @@ namespace RedTune
                 Built("Голос", "eq=1 comp=1 lim=1 ceil=-1 thr=-24 ratio=3 att=5 rel=120 knee=8 mk=6 gate=1 gthr=-50 grange=-30 grel=150 dn=1 dns=80 ds=1 dshz=6500 dsthr=-15 dsrange=-6 b=4,90,0,0.7 b=1,300,-2,1 b=1,1000,0,1 b=1,3000,3,1 b=3,10000,1.5,0.7", true),
                 Built("Тихая комната", "eq=1 comp=1 lim=1 ceil=-1 thr=-26 ratio=2.5 att=8 rel=150 knee=8 mk=4 gate=1 gthr=-55 grange=-20 grel=250 b=4,70,0,0.7 b=1,250,-1,1 b=1,1000,0,1 b=1,3500,2,1 b=3,10000,1,0.7", true),
                 Built("Шумно вокруг", "eq=1 comp=1 lim=1 ceil=-1 thr=-22 ratio=4 att=4 rel=100 knee=6 mk=5 gate=1 gthr=-40 grange=-40 grel=100 dn=1 dns=100 b=4,120,0,0.7 b=1,400,-3,1 b=1,1000,0,1 b=1,3000,3.5,1 b=3,8000,-2,0.7", true),
+                // 28.11: the voice of a podcast (PodcastFit): as it comes it suits a quiet laptop microphone at arm's
+                // length; «Под мой голос» on the page sets its levels to the microphone and the voice at hand
+                Built("Подкаст", PodcastFit.Nominal, true),
             };
         }
 

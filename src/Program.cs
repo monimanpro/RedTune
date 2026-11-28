@@ -368,6 +368,9 @@ namespace RedTune
                 System.IO.File.WriteAllText(args[args.Length - 1], AudioFx.Cli(cmd, args[i + 1], cmd == "--audio-set" || cmd == "--audio-nahimic" ? args[i + 2] : null), new System.Text.UTF8Encoding(true));
                 return 0;
             }
+            // --podcast-fit <tsv> <file>: «Под мой голос» over the meters of a measuring take (PodcastFit.Check), a check; reads only
+            i = at("--podcast-fit");
+            if (i >= 0 && i + 2 < args.Length) { System.IO.File.WriteAllText(args[i + 2], PodcastFit.Check(args[i + 1]), new System.Text.UTF8Encoding(true)); return 0; }
             i = at("--audio-response");
             if (i >= 0 && i + 1 < args.Length) { System.IO.File.WriteAllText(args[i + 1], AudioFx.ResponseCheck(), new System.Text.UTF8Encoding(true)); return 0; }
             i = at("--whea-scan");

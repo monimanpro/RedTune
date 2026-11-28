@@ -17,8 +17,13 @@
 #include <new>
 #include "rtdsp.h"
 
-/* 27.11: 9 = the own network is in this build (RTD_OWN, see rtdsp.h); a build without its weights stays 8 */
-#ifdef RTD_OWN
+/* 27.11: 9 = the own network is in this build (RTD_OWN, see rtdsp.h); a build without its weights stays 8;
+   10 = its weights have the room's answer too (RTD_ROOMNET: the reverb remover by the network, RTA_ROOMNET) */
+#if defined(RTD_TONE)
+#define RTA_VERSION 11u     /* 28.11: the microphone's tone mended by the own network's third answer (RTA_TONE), meters toneLo / toneHi */
+#elif defined(RTD_ROOMNET)
+#define RTA_VERSION 10u
+#elif defined(RTD_OWN)
 #define RTA_VERSION 9u
 #else
 #define RTA_VERSION 8u
@@ -410,6 +415,7 @@ private:
         m->vad = dsp->vadMeter;
         m->dsDb = dsp->dsMin;
         for (int i = 0; i < 3; i++) { m->c2Gr[i] = dsp->c2Min[i]; m->c2Lv[i] = dsp->c2LvNow[i]; }
+        m->toneLo = dsp->toneLoNow; m->toneHi = dsp->toneHiNow;
         m->pid = GetCurrentProcessId(); m->version = RTA_VERSION; m->faults = dsp->faults; m->ringPos = ringPos;
         m->beat++;
     }

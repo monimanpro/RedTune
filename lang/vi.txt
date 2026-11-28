@@ -403,6 +403,32 @@ w	1d31bbca	Fn+Q gồm cả Tùy chỉnh
 w	de32aeba	Theo vòng: Yên tĩnh → Cân bằng → Hiệu năng → Tùy chỉnh → Yên tĩnh
 w	1b6b946f	Xung nhịp tối thiểu
 w	f244c01e	Bộ xử lý không xuống dưới xung nhịp này
+w	9b68a895	Cách
+w	a9d59f7e	Đơn giản
+w	5b48ab01	Đơn giản: dựa vào độ tắt dần của âm thanh, không dùng mạng nơ-ron
+w	a0ce8077	Red Tune: mạng của riêng chúng tôi — phân biệt giọng nói với tiếng vọng của phòng; trễ hơn 20 ms khi khử ồn dùng mô hình khác
+w	d7b48c2d	Bộ xử lý là bản cũ: khử vang bằng mạng Red Tune sẽ hoạt động sau khi khởi động lại âm thanh Windows
+w	e4b2301d	Âm sắc
+w	498d91d2	Đưa âm thanh micro gần với micro phòng thu: trả lại dải trầm và dải cao, bỏ tiếng ù hộp; mạng riêng của Red Tune
+w	30a24efc	Chỉnh âm sắc nhiều đến đâu: càng ít càng gần âm thanh gốc của micro
+w	247c9fbd	Bộ xử lý là bản cũ: chỉnh âm sắc sẽ hoạt động sau khi khởi động lại âm thanh Windows
+w	6a6e511d	 · đang nghe giọng nói…
+w	ae193165	 · hiện tại: trầm 
+w	5308e692	 dB, cao 
+w	73ea02f5	Podcast
+w	41a47982	Theo giọng của tôi
+w	ac65d110	Đã dừng đo
+w	829557c2	Preset «Podcast» với ngưỡng và độ lớn đặt theo micro và giọng nói này: im lặng 2 giây, rồi nói 8 giây
+w	248c1570	Trước hết hãy bật «Xử lý âm thanh» cho micro này
+w	4f0e2bc6	Micro không phản hồi: bộ xử lý không hoạt động
+w	2b90cf56	Không nghe thấy giọng nói: hãy nói gần hơn hoặc to hơn rồi bắt đầu lại
+w	44f24669	Im lặng: đừng nói… 
+w	a4176efe	Hãy nói bằng giọng bình thường… 
+w	4ecafec2	Xong: giọng nói 
+w	120b3d07	 dB, nền 
+w	6d2bc073	 dB. Đã áp dụng cài đặt; Ctrl+Z sẽ trả lại cài đặt cũ
+w	90e895ad	Sau khi xử lý, Windows còn cộng thêm 
+w	5dd2d1fe	 dB (âm lượng micro): bộ giới hạn không còn là tầng cuối
 w	c983bc18	Tiếng vang
 w	183562a5	Bộ nén trước
 w	9c07f315	Tính chất bộ nén trước
