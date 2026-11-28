@@ -7,22 +7,39 @@ namespace RedTune
 {
     // 28.11 (the user: «сделать пресет для микрофона ноута … чтобы получить эффект подкаста», then «мб этот пресет
     // подойдёт и для других ноутов?»): the microphone preset «Подкаст» for any microphone and voice. Its chain is fixed
-    // (the own network: noise, room, tone; a first compressor that levels the voice, with the hum under 100 Hz turned
-    // down before the gate; the gate; a plain equalizer; the de-esser; the main compressor with the tape's colour; the
-    // limiter at -1 dB), and the numbers that depend on how loud this microphone gives this voice are worked out from
+    // (the own network: noise, room, tone; the low cut; the gate; a plain equalizer whose pre-gain brings the voice to one
+    // level; the de-esser; a second compressor that levels the voice; the main compressor with the tape's colour; the
+    // limiter at -1 dB — the microphone's order of 29.11, see native\apo\rtdsp.h), and the numbers that depend on how
+    // loud this microphone gives this voice are worked out from
     // a short measuring take («Под мой голос» on the page): 2.5 s of silence, then 8 s of speech, heard through the
-    // effect itself while it runs MeasureSettings (the network alone and a low cut), from its own meters.
+    // effect itself while it runs MeasureSettings (the network alone and the low cut), from its own meters.
     // The formulas were found on the user's laptop take and tried on 30 other voices through microphones the network
-    // never heard, at levels 38 dB apart: -15.8 LUFS on average, 0.7 apart (RedTune-devtools\denoiser\fitproto.py holds
-    // the same formulas over the effect's test chain: change both together).
+    // never heard, at levels 38 dB apart: -15.8 LUFS on average, 0.6 apart; the user's take with its level moved from
+    // -18 to +20 dB comes out within 0.6 dB (RedTune-devtools\denoiser\fitproto.py holds the same formulas over the
+    // effect's test chain: change both together).
     static class PodcastFit
     {
         public const string Net = "dn=1 dns=100 dnm=2 dr=1 drs=100 drm=1 tn=1 tns=100";
         // what the effect runs while the voice is measured: its output is the voice after the network, without the hum
-        public const string MeasureSettings = "eq=1 comp=0 lim=0 gate=0 c2=0 " + Net + " b=4,100,0,0.7,4";
+        public const string MeasureSettings = "eq=0 comp=0 lim=0 gate=0 c2=0 " + Net + " " + LowCut;
+        const double Level = -34, After2 = -23.5;   // where the pre-gain puts the typical speech, and where the second compressor leaves it
         public const double QuietSec = 2.5, TalkSec = 8.0;
-        // the built-in preset: a microphone that gives a voice as the user's laptop does at arm's length
-        public static string Nominal { get { return Settings(-52, -98, 0); } }
+        // 28.11 evening (the user: «удалим пресеты, которые есть в микрофоне, и создай новый под актуальные настройки,
+        // как для подкаста под мой ноут и его микрофон»): the fixed part made anew on the chain as it stands (the low
+        // cut ahead of everything, the resonance suppressor that takes single lines) over two takes of the laptop's
+        // microphone, a quiet room and one with the fans (D:\RedTune-denoiser\own\chain30): the low cut at 100 Hz
+        // 36 dB/oct, the suppressor at half depth and full sharpness (it moves the long-time spectrum by under 1 dB),
+        // and an equalizer that brings the voice to the studio voices' with the compressors off: the boom at 125 Hz
+        // down, the hole at 200-250 filled, 330 down, 950 up, the hiss of 6-10 kHz down, nothing above 16 kHz.
+        // Measured through it: -15.7 / -15.4 LUFS, peaks -4.3 dB, the microphone 8 dB quieter / louder -17.0 / -14.5;
+        // 30 other voices -15.9 on average, 0.5 apart.
+        const string LowCut = "lc=1 lchz=100 lcs=3";
+        const string Reso = "rs=1 rsd=50 rss=100 rsa=10 rsr=120";
+        const string Tone = "b=1,42,0,1 b=1,84,0,1 b=1,125,-8,3.5 b=1,235,4.5,2 b=1,330,-3.5,2 b=1,600,0,1 b=1,950,2.5,1.2 b=1,1800,0,1 b=1,3300,0,0.8 b=1,5300,0,1 b=1,8500,-5,1 b=5,16000,0,0.7";
+        // the built-in preset: the user's laptop at arm's length (the main compressor reads -53 / -52 dB in the speech
+        // of the two takes), its microphone's volume in Windows at 0 dB: at 100 % Windows adds +20 dB AFTER the effect,
+        // where the limiter cannot hold them («Под мой голос» takes that out of the gain, the page offers «0 дБ»)
+        public static string Nominal { get { return Settings(-53, -98, 0); } }
 
         public class Heard
         {
@@ -36,31 +53,30 @@ namespace RedTune
         static string R0(double v) { return Math.Round(v).ToString("0", CultureInfo.InvariantCulture); }
         static double Clamp(double v, double lo, double hi) { return Math.Max(lo, Math.Min(hi, v)); }
 
-        // speech: the level the main compressor reads in typical speech after the network (dB); floor: the peaks the
-        // silence leaves after the network and the low cut (dB); after: dB something adds after the effect (Windows'
+        // speech: the level the main compressor reads in typical speech after the network and the low cut (dB);
+        // floor: the peaks the silence leaves there (dB); after: dB something adds after the effect (Windows'
         // own microphone volume on some devices), taken out of the gain
         public static string Settings(double speech, double floor, double after)
         {
-            // the first compressor's part above 100 Hz: its threshold 8 dB under the typical speech, as deep as the effect lets it
-            double c2thr = Clamp(speech - 8, -60, -20);
-            double gr = Math.Max(0, 6.3 - 0.667 * Math.Max(0, c2thr - (speech - 8)));   // what it takes off the typical speech
-            double c2mk = Clamp(-34 - speech + gr, -12, 24);
-            double n = speech - gr + c2mk;                    // the typical speech after it: -34 when nothing ran into its limits
+            // the gate reads the microphone itself (after the network and the low cut): 20 dB under the typical speech
+            // and above what the pauses leave; a floor too close to the speech gets a shallow gate instead of one
+            // that cuts into words
+            double need = floor + 6, gthr; int grange;
+            if (need > speech - 13) { gthr = speech - 13; grange = -10; } else { gthr = Math.Max(speech - 20, need); grange = -18; }
+            gthr = Clamp(gthr, -90, 0);
+            // the pre-gain brings the typical speech to one level, so everything after it is the same for any microphone
+            double pre = Clamp(Level - speech, -24, 24), s2 = speech + pre;
+            // the second compressor: its threshold 8 dB under the typical speech, as deep as the effect lets it
+            double c2thr = Clamp(s2 - 8, -60, -20);
+            double gr = Math.Max(0, 6.3 - 0.667 * Math.Max(0, c2thr - (s2 - 8)));   // what it takes off the typical speech
+            double c2mk = Clamp(After2 - s2 + gr, -12, 24);
+            double n = s2 - gr + c2mk;                        // the typical speech after it: After2 when nothing ran into its limits
             double thr = Clamp(n - 3, -60, 0);
-            // the gate stands 14 dB under the speech, and above what the pauses leave; a floor too close to the speech
-            // gets a shallow gate instead of one that cuts into words
-            double need = floor + c2mk + 6, gthr; int grange;
-            if (need > n - 8) { gthr = n - 8; grange = -10; } else { gthr = Math.Max(n - 14, need); grange = -18; }
-            double total = 29.5 + (-34 - n) - after;          // the gain after the gate: the pre-gain and the compressor's
-            double mk = 19, pre = total - mk;
-            if (pre > 24) { mk += pre - 24; pre = 24; }
-            if (pre < -24) { mk += pre + 24; pre = -24; }
-            mk = Clamp(mk, -12, 24);
-            string top = R(c2thr) + ",3,10,150,10," + R(c2mk);
+            double mk = Clamp(18 + (After2 - n) - after, -12, 24);
             return "eq=1 comp=1 lim=1 ceil=-1 pre=" + R(pre) + " thr=" + R0(thr) + " ratio=3.5 att=5 rel=80 knee=6 mk=" + R0(mk) + " cch=0 cauto=0 ctype=3 camt=30 "
                 + "gate=1 gthr=" + R0(gthr) + " grange=" + grange + " grel=250 " + Net + " ds=1 dshz=5500 dsthr=-7 dsrange=-8 dshz2=11000 "
-                + "c2=1 c2xo=100 c2thr=-60 c2ratio=1 c2att=10 c2rel=150 c2knee=0 c2mk=" + R(Math.Max(-12, c2mk - 36)) + " c2p2=" + top + " c2p3=" + top + " c2mix=100 c2ch=2 "
-                + "b=4,90,0,0.7,3 b=1,350,-3,1.4 b=1,3300,3,0.8 b=5,16000,0,0.7";
+                + "c2=1 c2thr=" + R(c2thr) + " c2ratio=3 c2att=10 c2rel=150 c2knee=10 c2mk=" + R(c2mk) + " c2mix=100 c2ch=2 " + LowCut + " " + Reso + " "
+                + Tone;
         }
 
         static double Pct(IEnumerable<double> v, double p)

@@ -104,10 +104,13 @@ namespace RedTune
         // deeper there, a cut = left alone beyond it); depth and sharpness 0..100; ResoLearn: the part that learns what
         // stands out all the time. ResoListen: what is cut goes out instead (to find a resonance by ear) - not a
         // setting, never saved, the page sets it before a write.
-        public bool Reso, ResoLearn = true, ResoListen;
+        public bool Reso, ResoListen;
+        // 29.11 (the user: «я вообще не планировал какие-то там постоянные резонансы … она нахуй не нужна тут»): the
+        // learned part is gone from the program: never on, whatever a settings line of 28.11 says (rsl=)
+        public bool ResoLearn { get { return false; } set { } }
         public float ResoDepth = 50, ResoSharp = 50, ResoAttack = 10, ResoRelease = 120;
         public List<EqBand> ResoPts = ResoStart();
-        public const int ResoCount = 6, ResoCells = 64;
+        public const int ResoCount = 6, ResoBins = 512;   // 29.11: the cut comes bin by bin (the effect's RTA_RSBINS: 47 Hz apart, the 48 kHz path's frame)
         public static List<EqBand> ResoStart()
         {
             return new List<EqBand> {
@@ -132,6 +135,9 @@ namespace RedTune
         // 21.11 (the user): the de-esser after the equalizer (RTA_DEESS): the top above DeEssHz turned down while it stands
         // out of the whole sound by more than DeEssThr, by at most DeEssRange (<= 0)
         public bool DeEss;
+        // 29.11 (the user: «слушать срезанное» for the de-esser too): what it takes off goes out instead (RTA_DSLISTEN);
+        // not a setting, never saved, the page sets it before a write
+        public bool DeEssListen;
         public float DeEssHz = 6500, DeEssThr = -15, DeEssRange = -8;
         public float DeEssHz2 = 10000;   // 21.11 (the user): the band's top edge; 20000 = none (all of the top)
         // 21.11 (the user): the compressor's character (0 clean, 1 FET, 2 optical, 3 vari-mu tube) and its colour: by the
@@ -157,6 +163,47 @@ namespace RedTune
         public float C2Knee { get { return C2.Knee; } set { C2.Knee = value; } }
         public float C2Mk { get { return C2.Makeup; } set { C2.Makeup = value; } }
         public int C2Char = 2;
+        // 29.11 (the user: «перед гейтом срезать низы … мб в самом начале?»): the low cut (RTA_LOWCUT, 24 dB/oct at
+        // LowCutHz), microphones only, the first thing after the 48 kHz path: the fans' rumble reaches neither the gate
+        // nor a compressor's level. It stands after the network, not before it: the denoiser's answer is the same
+        // either way, the tone's is not (measured 28.11, see native\apo\rtdsp.h)
+        public bool LowCut;
+        public float LowCutHz = 80;
+        public int LowCutSlope = 2;   // 29.11 (the user: «какой уровень среза… давай добавим несколько настроек»): 1..4 = 12..48 dB/oct
+
+        // 29.11 (the user: «давай определимся с цепочкой»): microphones run in the order low cut -> gate -> equalizer ->
+        // de-esser -> second compressor -> compressor -> limiter (RTA_MICCHAIN). Settings written for the order of
+        // before (second compressor -> gate -> equalizer -> de-esser -> compressor, both compressors reading the sound
+        // before the equalizer) are turned into it once, when sound.txt without the «micorder» line is read:
+        //   - the gate read what the second compressor let out: its threshold goes back through that compressor's curve;
+        //   - both compressors now read the sound after the pre-gain: their thresholds move with it.
+        // What the equalizer's own shape does to the level is not known here (it depends on the voice), so a chain with
+        // deep cuts squeezes a little less than it did; the limiter stands after it as before.
+        public void ToMicOrder()
+        {
+            if (Comp2 && Gate)
+            {
+                var q = C2Parts[C2Split <= 0 ? 0 : C2Split2 > 0 ? 1 : 2];   // the part the voice is in
+                double lo = -120, hi = 0;
+                for (int i = 0; i < 40; i++) { double m = (lo + hi) / 2; if (C2Out(q, m) < GateThr) lo = m; else hi = m; }
+                GateThr = (float)Math.Round((lo + hi) / 2);
+            }
+            if (Eq && Preamp != 0) { foreach (var q in C2Parts) q.Thr += Preamp; foreach (var q in Parts) q.Thr += Preamp; }
+            Fit();
+        }
+        // a steady level through the second compressor's part, dB (the effect's formulas: rtd_want, the mix)
+        double C2Out(CompPart q, double x)
+        {
+            double over = x - q.Thr, slope = 1.0 / Math.Max(1, q.Ratio) - 1, knee = q.Knee, gr;
+            if (C2Char == 3) { double o = over + 6, t = o / 24; gr = o <= 0 ? 0 : slope * 24 * (t < 1 ? t * t * t - t * t * t * t / 2 : 0.5 + (t - 1)); }
+            else
+            {
+                if (C2Char == 1) knee = Math.Min(knee, 1.5); else if (C2Char == 2) knee = Math.Max(knee, 10);
+                if (2 * over < -knee) gr = 0; else if (knee > 0 && 2 * over <= knee) { double t = over + knee * 0.5; gr = slope * t * t / (2 * knee); } else gr = slope * over;
+            }
+            double g = 1 + (Math.Pow(10, (gr + q.Makeup) / 20) - 1) * C2Mix * 0.01;
+            return x + 20 * Math.Log10(Math.Max(1e-9, g));
+        }
 
         public SoundParams Clone()
         {
@@ -241,6 +288,7 @@ namespace RedTune
             sb.Append(" c2p2=").Append(C2Parts[1]).Append(" c2p3=").Append(C2Parts[2]);
             if (C2Split > 0) sb.Append(" c2xo=").Append(F(C2Split));
             if (C2Split > 0 && C2Split2 > 0) sb.Append(" c2xo2=").Append(F(C2Split2));
+            sb.Append(" lc=").Append(LowCut ? 1 : 0).Append(" lchz=").Append(F(LowCutHz)).Append(" lcs=").Append(LowCutSlope);
             // the settings of the upper parts: kept also while they are not at work, so a choice of three parts is not lost by trying one
             sb.Append(" p2=").Append(Parts[1]).Append(" p3=").Append(Parts[2]);
             foreach (var b in Bands)
@@ -302,6 +350,7 @@ namespace RedTune
                     case "cch": p.CompChar = (int)f; break; case "cauto": p.ColorAuto = f != 0; break; case "ctype": p.ColorType = (int)f; break; case "camt": p.ColorAmt = f; break;
                     case "c2": p.Comp2 = f != 0; break; case "c2thr": p.C2Thr = f; break; case "c2ratio": p.C2Ratio = f; break; case "c2att": p.C2Att = f; break;
                     case "c2rel": p.C2Rel = f; break; case "c2knee": p.C2Knee = f; break; case "c2mk": p.C2Mk = f; break; case "c2mix": p.C2Mix = f; break; case "c2xo": p.C2Split = f; break; case "c2xo2": p.C2Split2 = f; break; case "c2ch": p.C2Char = (int)f; break;
+                    case "lc": p.LowCut = f != 0; break; case "lchz": p.LowCutHz = f; break; case "lcs": p.LowCutSlope = (int)f; break;
                 }
             }
             // settings written before the parts had their own (19.11): every part as the first, which is what they did then
@@ -341,6 +390,8 @@ namespace RedTune
             C2Split = float.IsNaN(C2Split) || C2Split < 40 ? 0 : Clamp(C2Split, 60, 1000);
             C2Split2 = C2Split <= 0 || float.IsNaN(C2Split2) || C2Split2 < 200 ? 0 : Clamp(C2Split2, Math.Max(400, C2Split * 2), 12000);
             C2Mix = Clamp(C2Mix, 0, 100); C2Char = Math.Max(0, Math.Min(3, C2Char));
+            LowCutHz = LowCutHz > 0 ? Clamp(LowCutHz, 20, 400) : 80;
+            if (LowCutSlope < 1 || LowCutSlope > 4) LowCutSlope = 2;
             ResoDepth = Clamp(ResoDepth, 0, 100); ResoSharp = Clamp(ResoSharp, 0, 100); ResoAttack = Clamp(ResoAttack, 0, 200); ResoRelease = Clamp(ResoRelease, 10, 1000);
             foreach (var b in ResoPts) { b.Freq = Clamp(b.Freq, 100, 20000); b.Gain = b.HasGain ? Clamp(b.Gain, -24, 24) : 0; b.Q = Clamp(b.Q, 0.2f, 12); }
         }
@@ -362,8 +413,8 @@ namespace RedTune
         public float Vad;    // 21.11: the denoiser's voice probability 0..1 (version 3 and newer)
         // 28.11 (version 12, layout 6): what the resonance suppressor takes off by cell (200 Hz .. 16 kHz, even on a log
         // scale), dB >= 0: all of it (the deepest lately) and the learned part of it
-        public float[] RsCut = new float[SoundParams.ResoCells], RsLearn = new float[SoundParams.ResoCells];
-        public static double RsCellHz(double cell) { return 200.0 * Math.Pow(80.0, cell / SoundParams.ResoCells); }
+        public float[] RsCut = new float[SoundParams.ResoBins];
+        public static double RsBinHz(double bin) { return bin * 48000.0 / 1024; }
         public float ToneLo, ToneHi; // 28.11: what the tone's answer does now, dB: under 280 Hz, 5..12 kHz (version 11; 0 while off)
         public float Room;   // 21.11: the room's reverb time the reverb remover hears, s (version 4; 0 while off or not heard yet)
         public float DsDb;   // 21.11: what the de-esser takes off the top, dB (<= 0; version 6, layout 3)
@@ -396,11 +447,11 @@ namespace RedTune
         const string OwnKey = @"SOFTWARE\RedTune\Audio"; // what Attach created, to take exactly that away again
 
         // ---- the shared file (native\apo\shared.h) ----
-        const uint Magic = 0x55415452, Layout = 6;   // 3 (21.11): the de-esser, spare words; 4, 5: the second compressor; 6 (28.11): the resonance suppressor (native\apo\shared.h)
+        const uint Magic = 0x55415452, Layout = 7;   // 3 (21.11): the de-esser, spare words; 4, 5: the second compressor; 6 (28.11): the resonance suppressor; 7 (29.11): its cut bin by bin in the meters (native\apo\shared.h)
         const int Slots = 16, MaxBands = 12, Ring = 4096;
         // layout 2 (19.11): the settings 304 bytes (the compressor's parts), the meters 80 (per part)
         // layout 6 (28.11): the settings 600 bytes, the meters 256
-        const int Header = 64, SlotSize = 17264, OffSeq = 16, OffParams = 24, OffMeters = 624, OffRing = 880, Total = Header + Slots * SlotSize;
+        const int Header = 64, SlotSize = 17648, OffSeq = 16, OffParams = 24, OffMeters = 624, OffRing = 1264, Total = Header + Slots * SlotSize;
 
         public static string SharedPath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "RedTune", "audio.bin"); } }
         public static string SettingsPath { get { return Path.Combine(Store.DataDir, "sound.txt"); } }
@@ -530,7 +581,9 @@ namespace RedTune
                 Interlocked.Increment(ref *(int*)(s + OffSeq)); // odd: being written
                 byte* p = s + OffParams;
                 *(uint*)p = (sp.On ? 1u : 0) | (sp.Eq ? 2u : 0) | (sp.Comp ? 4u : 0) | (sp.Limit ? 8u : 0) | (sp.Gate ? 16u : 0) | (sp.Denoise ? 32u : 0) | (sp.Dereverb ? 64u : 0) | (sp.Denoise && sp.DenoiseModel == 1 ? 128u : 0) | (sp.Denoise && sp.DenoiseModel == 2 ? 1024u : 0) | (sp.Dereverb && sp.DereverbModel == 1 ? 2048u : 0) | (sp.Tone && IsCapture(id) ? 4096u : 0) | (sp.DeEss && IsCapture(id) ? 256u : 0) | (sp.Comp2 && IsCapture(id) ? 512u : 0)
-                    | (sp.Reso && IsCapture(id) ? 8192u : 0) | (sp.Reso && sp.ResoListen && IsCapture(id) ? 16384u : 0);   // 21.11 (the user): the de-esser is the microphone's only; 28.11: the resonance suppressor too
+                    | (sp.Reso && IsCapture(id) ? 8192u : 0) | (sp.Reso && sp.ResoListen && IsCapture(id) ? 16384u : 0)
+                    | (sp.LowCut && IsCapture(id) ? 32768u : 0) | (IsCapture(id) ? 65536u : 0) | (sp.DeEss && sp.DeEssListen && IsCapture(id) ? 131072u : 0);   // 29.11: the low cut; every microphone runs in the microphone's order (RTA_MICCHAIN)
+                  // 21.11 (the user): the de-esser is the microphone's only; 28.11: the resonance suppressor too
                 *(float*)(p + 4) = sp.Preamp;
                 for (int i = 0; i < MaxBands; i++)
                 {
@@ -549,14 +602,15 @@ namespace RedTune
                     var q = sp.Parts[k]; float* b = c + 14 + (k - 1) * 6;
                     b[0] = q.Thr; b[1] = q.Ratio; b[2] = q.Attack; b[3] = q.Release; b[4] = q.Knee; b[5] = q.Makeup;
                 }
-                c[26] = sp.DeEssHz; c[27] = sp.DeEssThr; c[28] = sp.DeEssRange; c[29] = sp.DeEssHz2; c[30] = sp.CompChar; c[31] = sp.ColorNow; c[32] = sp.ColorAmt; c[33] = 0;   // 21.11: the de-esser, the character and colour, a spare word
+                c[26] = sp.DeEssHz; c[27] = sp.DeEssThr; c[28] = sp.DeEssRange; c[29] = sp.DeEssHz2; c[30] = sp.CompChar; c[31] = sp.ColorNow; c[32] = sp.ColorAmt; c[33] = sp.LowCutHz;   // 21.11: the de-esser, the character and colour, a spare word
                 for (int k = 0; k < 3; k++)   // the second compressor's parts (RtaParams.c2b), its splits, mix and character
                 {
                     var q = sp.C2Parts[k]; float* b = c + 34 + k * 6;
                     b[0] = q.Thr; b[1] = q.Ratio; b[2] = q.Attack; b[3] = q.Release; b[4] = q.Knee; b[5] = q.Makeup;
                 }
                 c[52] = sp.C2Split; c[53] = sp.C2Split2; c[54] = sp.C2Mix; c[55] = sp.C2Char;
-                for (int k = 56; k < 64; k++) c[k] = 0;
+                c[56] = sp.LowCutSlope;   // RtaParams.lowCutSlope
+                for (int k = 57; k < 64; k++) c[k] = 0;
                 for (int i = 0; i < SoundParams.ResoCount; i++)   // 28.11 (layout 6): the resonance suppressor's curve (RtaParams.rsPts) and its five numbers
                 {
                     byte* b = (byte*)(c + 64) + i * 16; var pt = i < sp.ResoPts.Count ? sp.ResoPts[i] : null;
@@ -592,7 +646,7 @@ namespace RedTune
                     DsDb = *(float*)(m + 80), C2Gr = new[] { *(float*)(m + 84), *(float*)(m + 88), *(float*)(m + 92) }, C2Lv = new[] { *(float*)(m + 96), *(float*)(m + 100), *(float*)(m + 104) },
                 };
                 for (int k = 0; k < 3; k++) { sm.PartGr[k] = *(float*)(m + 48 + k * 4); sm.PartLv[k] = *(float*)(m + 60 + k * 4); }
-                for (int k = 0; k < SoundParams.ResoCells; k++) { sm.RsCut[k] = m[116 + k] * 0.1f; sm.RsLearn[k] = m[116 + SoundParams.ResoCells + k] * 0.1f; }
+                for (int k = 0; k < SoundParams.ResoBins; k++) sm.RsCut[k] = m[116 + k] * 0.1f;
                 return sm;
             }
         }
@@ -1325,6 +1379,7 @@ namespace RedTune
         // Called when the page shows, before it takes a device's settings.
         public static void Refresh() { if (loaded && FileStamp() != stamp) { loaded = false; ByDevice.Clear(); } Load(); }
 
+        const string MicStart = "eq=1 comp=0 lim=1 ceil=-1 gate=0 gthr=-50 grange=-40 grel=150 b=4,80,0,0.7 b=1,250,0,1 b=1,1000,0,1 b=1,4000,0,1 b=3,10000,0,0.7";
         static SoundPreset Built(string name, string text, bool mic = false) { return new SoundPreset { Name = name, P = SoundParams.Parse(text), BuiltIn = true, Mic = mic }; }
 
         public static List<SoundPreset> BuiltIn()
@@ -1336,14 +1391,11 @@ namespace RedTune
                 Built("Голос", "eq=1 comp=1 lim=1 thr=-22 ratio=3 att=8 rel=120 knee=8 mk=4 b=4,90,0,0.7 b=1,300,-2.5,1 b=1,2500,3.5,1 b=1,5000,2,1.4 b=3,10000,1.5,0.7"),
                 Built("Динамики ноутбука", "eq=1 comp=1 lim=1 pre=-4 thr=-20 ratio=2.5 att=10 rel=160 knee=8 mk=3 b=4,70,0,0.7 b=2,180,6,0.7 b=1,450,-3,1.2 b=1,3000,2.5,1 b=3,9000,3.5,0.7"),
                 Built("Ночной режим", "eq=1 comp=1 lim=1 thr=-30 ratio=5 att=5 rel=250 knee=10 mk=10 b=2,100,-4,0.7 b=1,250,0,1 b=1,1000,0,1 b=1,3000,2,1 b=3,10000,0,0.7"),
-                // 21.11, the microphone's own: a low cut against rumble and breath, presence for clarity, an even level, and
-                // the gate (its threshold depends on the microphone and the room: a start to move with the level in sight)
-                Built("Ровно", "eq=1 comp=0 lim=1 ceil=-1 gate=0 gthr=-50 grange=-40 grel=150 b=4,80,0,0.7 b=1,250,0,1 b=1,1000,0,1 b=1,4000,0,1 b=3,10000,0,0.7", true),
-                Built("Голос", "eq=1 comp=1 lim=1 ceil=-1 thr=-24 ratio=3 att=5 rel=120 knee=8 mk=6 gate=1 gthr=-50 grange=-30 grel=150 dn=1 dns=80 ds=1 dshz=6500 dsthr=-15 dsrange=-6 b=4,90,0,0.7 b=1,300,-2,1 b=1,1000,0,1 b=1,3000,3,1 b=3,10000,1.5,0.7", true),
-                Built("Тихая комната", "eq=1 comp=1 lim=1 ceil=-1 thr=-26 ratio=2.5 att=8 rel=150 knee=8 mk=4 gate=1 gthr=-55 grange=-20 grel=250 b=4,70,0,0.7 b=1,250,-1,1 b=1,1000,0,1 b=1,3500,2,1 b=3,10000,1,0.7", true),
-                Built("Шумно вокруг", "eq=1 comp=1 lim=1 ceil=-1 thr=-22 ratio=4 att=4 rel=100 knee=6 mk=5 gate=1 gthr=-40 grange=-40 grel=100 dn=1 dns=100 b=4,120,0,0.7 b=1,400,-3,1 b=1,1000,0,1 b=1,3000,3.5,1 b=3,8000,-2,0.7", true),
-                // 28.11: the voice of a podcast (PodcastFit): as it comes it suits a quiet laptop microphone at arm's
-                // length; «Под мой голос» on the page sets its levels to the microphone and the voice at hand
+                // 28.11 evening (the user: «удалим пресеты, которые есть в микрофоне»): the four of 21.11 («Ровно»,
+                // «Голос», «Тихая комната», «Шумно вокруг») are gone: written by guess for the order of before, never
+                // measured. The microphone's list holds one: the voice of a podcast (PodcastFit), fitted to the
+                // laptop's own microphone at arm's length on the chain as it is now; «Под мой голос» on the page
+                // sets its levels to the microphone and the voice at hand
                 Built("Подкаст", PodcastFit.Nominal, true),
             };
         }
@@ -1355,25 +1407,51 @@ namespace RedTune
             try
             {
                 if (!File.Exists(SettingsPath)) return;
+                bool micOrder = false;   // 29.11: the file was written by a program that runs microphones in their own order
                 foreach (var line in File.ReadAllLines(SettingsPath, Encoding.UTF8))
                 {
                     var x = line.Split('\t'); Guid g;
-                    if (x.Length >= 3 && x[0] == "device" && Guid.TryParse(x[1], out g)) ByDevice[g] = SoundParams.Parse(x[2]);
+                    if (x.Length >= 2 && x[0] == "micorder") micOrder = true;
+                    else if (x.Length >= 3 && x[0] == "device" && Guid.TryParse(x[1], out g)) ByDevice[g] = SoundParams.Parse(x[2]);
                     else if (x.Length >= 3 && (x[0] == "preset" || x[0] == "micpreset"))
                     {
                         bool mic = x[0] == "micpreset"; // 21.11: the microphone's presets on lines of their own
                         if (!Presets.Any(p => p.Name == x[1] && p.Mic == mic)) Presets.Add(new SoundPreset { Name = x[1], P = SoundParams.Parse(x[2]), Mic = mic });
                     }
                 }
+                // written for the order of before: the microphones' settings and presets are turned into the new one
+                // (SoundParams.ToMicOrder); they are saved that way with the next change on the page
+                if (!micOrder)
+                {
+                    foreach (var kv in ByDevice) if (IsCapture(kv.Key)) kv.Value.ToMicOrder();
+                    foreach (var p in Presets) if (p.Mic && !p.BuiltIn) p.P.ToMicOrder();
+                }
             }
             catch (Exception ex) { Store.Log("звук: настройки: " + ex.Message); }
+        }
+
+        // --sound-migrate: a settings file of the order of before, line by line as Load would take it and Save write it.
+        // A file that already has the «micorder» line comes back as it is.
+        public static string MigrateCheck(string file)
+        {
+            var lines = File.ReadAllLines(file, Encoding.UTF8);
+            if (lines.Any(l => l.StartsWith("micorder\t"))) return string.Join("\r\n", lines) + "\r\n";
+            var sb = new StringBuilder("micorder\t2\r\n");
+            foreach (var line in lines)
+            {
+                var x = line.Split('\t'); Guid g; bool dev = x.Length >= 3 && x[0] == "device" && Guid.TryParse(x[1], out g), mic = x.Length >= 3 && x[0] == "micpreset";
+                if (!(dev && IsCapture(Guid.Parse(x[1]))) && !mic) { sb.Append(line).Append("\r\n"); continue; }
+                var p = SoundParams.Parse(x[2]); p.ToMicOrder();
+                sb.Append(x[0]).Append('\t').Append(x[1]).Append('\t').Append(p).Append("\r\n");
+            }
+            return sb.ToString();
         }
 
         public static void Save()
         {
             try
             {
-                var lines = ByDevice.Select(kv => "device\t" + kv.Key.ToString("B") + "\t" + kv.Value).Concat(Presets.Where(p => !p.BuiltIn).Select(p => (p.Mic ? "micpreset\t" : "preset\t") + p.Name.Replace('\t', ' ') + "\t" + p.P));
+                var lines = new[] { "micorder\t2" }.Concat(ByDevice.Select(kv => "device\t" + kv.Key.ToString("B") + "\t" + kv.Value)).Concat(Presets.Where(p => !p.BuiltIn).Select(p => (p.Mic ? "micpreset\t" : "preset\t") + p.Name.Replace('\t', ' ') + "\t" + p.P));
                 Directory.CreateDirectory(Store.DataDir);
                 File.WriteAllLines(SettingsPath, lines, new UTF8Encoding(true)); stamp = FileStamp();
             }
@@ -1386,9 +1464,9 @@ namespace RedTune
             SoundParams p;
             if (!ByDevice.TryGetValue(id, out p))
             {
-                // 21.11: a microphone starts from its own «Ровно» (a low cut, the gate ready but off)
-                var start = IsCapture(id) ? Presets.FirstOrDefault(x => x.Mic && x.BuiltIn) : null;
-                p = start != null ? start.P.Clone() : SoundParams.Start(); ByDevice[id] = p;
+                // 21.11: a microphone starts from its own even settings (a low cut in the equalizer, the gate ready
+                // but off); they were the list's «Ровно» until the list was emptied 28.11
+                p = IsCapture(id) ? SoundParams.Parse(MicStart) : SoundParams.Start(); ByDevice[id] = p;
             }
             return p;
         }

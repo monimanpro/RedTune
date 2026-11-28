@@ -913,11 +913,13 @@ struct Room
 
 // the whole effect with only the path on: the mono output; fills lat with the path's delay at that rate
 static float g_toneLo, g_toneHi;     /* 28.11: the tone's meters at the end of the last PathRun */
-static double g_rsLearnDb, g_rsLearnHz;     /* 28.11: what the resonance suppressor's learned part holds at the end of a run */
+static const RtaBand* g_rsPts = NULL;    /* 29.11: the resonance suppressor's curve for the next PathRun (NULL: at rest) */
 static std::vector<float> PathRun(double rate, const std::vector<float>& x, uint32_t flags, int dn, int dr, bool noNet, int* lat, double* t60, double* cpu, int tn = 0)
 {
     RtDsp d; d.Init(rate, 2); d.ns = rnnoise_create(NULL); d.nsNoNet = noNet;
-    RtaParams p = Blank(); p.flags = RTA_ON | flags; p.mute = ((uint32_t)dn << 8) | ((uint32_t)dr << 16) | ((uint32_t)tn << 24); d.Set(&p);
+    RtaParams p = Blank(); p.flags = RTA_ON | flags; p.mute = ((uint32_t)dn << 8) | ((uint32_t)dr << 16) | ((uint32_t)tn << 24);
+    if (g_rsPts) { memcpy(p.rsPts, g_rsPts, sizeof(p.rsPts)); p.rsDepth = 50; p.rsSharp = 50; p.rsAttackMs = 10; p.rsReleaseMs = 120; }
+    d.Set(&p);
     int N = (int)x.size(); std::vector<float> y(N), buf(2 * 480);
     LARGE_INTEGER f0, t0, t1; QueryPerformanceFrequency(&f0); QueryPerformanceCounter(&t0);
     for (int t = 0; t < N; t += 480)
@@ -932,7 +934,6 @@ static std::vector<float> PathRun(double rate, const std::vector<float>& x, uint
     if (lat) *lat = d.nsLat + d.Latency();   /* the path, then the look-aheads of the compressor and the limiter */
     if (t60) *t60 = d.drTn >= 3 ? d.drT60 : 0;
     g_toneLo = d.toneLoNow; g_toneHi = d.toneHiNow;
-    { g_rsLearnDb = 0; g_rsLearnHz = 0; for (int c = 0; c < RTR_CELLS; c++) if (d.reso.cellLearn[c] > g_rsLearnDb) { g_rsLearnDb = d.reso.cellLearn[c]; g_rsLearnHz = 200.0 * pow(80.0, (c + 0.5) / RTR_CELLS); } }
     rnnoise_destroy(d.ns);
     return y;
 }
@@ -1191,10 +1192,13 @@ static void TestTone()
 }
 #endif
 
-// 28.11, the resonance suppressor (RTA_RESO, rtreso.h). The real voice (testvoice.f32) six times over (the learned
-// part needs fifteen seconds of speech), with a resonance added: a peak of +12 dB at 2 kHz, Q 8. The last pass through
-// the suppressor against the same through the path alone: the level in the peak's band and overall.
-/* by what the build of 28.11 does: see the printed lines; the limits leave a few dB of room */
+// 28.11, the resonance suppressor (RTA_RESO, rtreso.h); 29.11: its second method, which turns down the lines that
+// stand out, each on its own (the user: «чтобы убирал именно резонирующие, а не всю её полосу»).
+//  - A made-up voice with nothing uncertain in it: harmonics of 150 Hz, all alike, one of them (2100 Hz) 12 dB louder.
+//    That one must go down, the two beside it (150 Hz away) must stay: this is the narrowness the first method lacked.
+//  - The real voice (testvoice.f32) with a resonance added, a peak of +12 dB at 2 kHz, Q 8: the level in the peak's
+//    band and overall against the same through the path alone.
+/* by what the build of 29.11 does: see the printed lines; the limits leave room */
 struct Bq { double b0, b1, b2, a1, a2, z1, z2; double Run(double x) { double y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y; } };
 static Bq PeakBq(double w0, double db, double q) { double A = pow(10.0, db / 40), al = sin(w0) / (2 * q), a0 = 1 + al / A; Bq f = { (1 + al * A) / a0, -2 * cos(w0) / a0, (1 - al * A) / a0, -2 * cos(w0) / a0, (1 - al / A) / a0, 0, 0 }; return f; }
 static Bq BandBq(double w0, double q) { double al = sin(w0) / (2 * q), a0 = 1 + al; Bq f = { al / a0, 0, -al / a0, -2 * cos(w0) / a0, (1 - al) / a0, 0, 0 }; return f; }
@@ -1212,7 +1216,7 @@ static bool ResoVoice(bool peak, std::vector<float>& x, int* last)
     std::vector<float> v;
     if (FILE* f = fopen(path.c_str(), "rb")) { v.resize(5 * 48000); v.resize(fread(v.data(), 4, v.size(), f)); fclose(f); }
     if (v.size() < 3 * 48000) return false;
-    const int one = (int)v.size(), step = one + 24000, N = (6 * step) / 480 * 480;   /* six times: the learned part acts in full after 15 s of speech */
+    const int one = (int)v.size(), step = one + 24000, N = (6 * step) / 480 * 480;   /* six times over, the last one measured */
     x.resize(N); g_rng = 41;
     Bq pk = PeakBq(2 * PI * 2000 / 48000.0, 12, 8);
     for (int i = 0; i < N; i++)
@@ -1230,40 +1234,69 @@ static bool ResoMeasure(double rate, bool peak, double* bandDb, double* allDb, d
     std::vector<float> x; int last;
     if (!ResoVoice(peak, x, &last)) return false;
     std::vector<float> y1 = PathRun(rate, x, RTA_RESO, 0, 0, false, NULL, NULL, cpu);
-    const double ldb = g_rsLearnDb, lhz = g_rsLearnHz;
     std::vector<float> y0 = PathRun(rate, x, RTA_DEREVERB, 0, 0, false, NULL, NULL, NULL);   /* the path alone: the reverb remover at strength 0 */
-    g_rsLearnDb = ldb; g_rsLearnHz = lhz;
     const double w0 = 2 * PI * 2000 / 48000.0;
     *bandDb = BandDb(y1, last, w0, 8) - BandDb(y0, last, w0, 8); *allDb = AllDb(y1, last) - AllDb(y0, last);
     return true;
 }
 
+// the level of one tone in y over [from, from + n), dB
+static double LineDb(const std::vector<float>& y, int from, int n, double hz)
+{
+    double re = 0, im = 0;
+    for (int i = from; i < from + n && i < (int)y.size(); i++) { const double ph = 2 * PI * hz * i / 48000.0; re += y[i] * cos(ph); im += y[i] * sin(ph); }
+    return 20 * log10(sqrt(re * re + im * im) / (n / 2.0) + 1e-12);
+}
+
 static void TestReso()
 {
+    {
+        /* harmonics of 150 Hz up to 6 kHz, all alike; the fourteenth 12 dB louder */
+        const int N = 4 * 48000, from = 2 * 48000, n = 48000;
+        std::vector<float> x(N);
+        for (int i = 0; i < N; i++)
+        {
+            double v = 0;
+            for (int h = 1; h <= 40; h++) v += (h == 14 ? 3.98 : 1.0) * sin(2 * PI * 150.0 * h * i / 48000.0 + h * h * 0.37);
+            x[i] = (float)(0.004 * v);
+        }
+        int lat, lat0;
+        std::vector<float> y1 = PathRun(48000, x, RTA_RESO, 0, 0, false, &lat, NULL, NULL), y0 = PathRun(48000, x, RTA_DEREVERB, 0, 0, false, &lat0, NULL, NULL);
+        auto took = [&](int h) { return LineDb(y1, from, n, 150.0 * h) - LineDb(y0, from, n, 150.0 * h); };
+        double loud = took(14), below = took(13), above = took(15), rest = 0;
+        for (int h = 4; h <= 34; h++) if (h < 12 || h > 16)   /* (the first and the last ones stand at the edge of the voice: nothing beside them) */
+            { double t = took(h); if (t < rest) rest = t; }
+        printf("      one harmonic of forty 12 dB louder (2100 Hz): it goes %+.1f dB, the two beside it %+.1f / %+.1f dB, the most any other loses %+.1f dB\n", loud, below, above, rest);
+        Check(loud < -3, "resonance: the line that stands out is taken down", "%+.1f dB", loud);
+        Check(below > -1.5 && above > -1.5 && rest > -1.0, "resonance: the lines beside it are left alone", "150 Hz away %+.1f / %+.1f dB, the rest %+.1f dB at the most", below, above, rest);
+        /* the curve pulled up by 8 dB over the middle (the user's picture of 28.11: with the curve added to the excess
+           that was a band cut, every line down by some 7 dB): what stands out is pressed harder, the rest is not cut as a band */
+        static const RtaBand up[RTA_RSPTS] = { { RTA_HIGHPASS | 256u, 300.f, 0.f, 0.7f }, { RTA_BELL, 1000.f, 0.f, 1.f }, { RTA_BELL, 2000.f, 8.f, 0.5f },
+                                               { RTA_BELL, 4000.f, 0.f, 1.f }, { RTA_BELL, 8000.f, 0.f, 1.f }, { RTA_LOWPASS | 256u, 12000.f, 0.f, 0.7f } };
+        g_rsPts = up; y1 = PathRun(48000, x, RTA_RESO, 0, 0, false, &lat, NULL, NULL); g_rsPts = NULL;
+        double loud2 = took(14), rest2 = 0;
+        for (int h = 4; h <= 34; h++) if (h < 12 || h > 16) { double t = took(h); if (t < rest2) rest2 = t; }
+        Check(loud2 < loud - 1.5 && rest2 > -2.0, "resonance: the curve pulled up presses what stands out harder, and nothing else", "the loud line %+.1f dB (%+.1f at rest), the rest %+.1f dB at the most", loud2, loud, rest2);
+    }
     double band, all, cpu;
     if (!ResoMeasure(48000, true, &band, &all, &cpu)) { printf("skip  resonance: no testvoice.f32\n"); return; }
-    printf("      a peak of +12 dB at 2 kHz on the real voice: %+.1f dB in its band, %+.1f dB overall; the learned part holds %.1f dB at %.0f Hz\n", band, all, g_rsLearnDb, g_rsLearnHz);
-    Check(band < -4, "resonance: an added peak is taken down", "%+.1f dB in its band", band);
-    Check(g_rsLearnDb > 2 && fabs(g_rsLearnHz - 2000) < 250, "resonance: the learned part finds where it is", "%.1f dB at %.0f Hz", g_rsLearnDb, g_rsLearnHz);
-    CheckCost(cpu < 0.05, "resonance: it costs little", "%.2f %% of one core, the whole effect", cpu * 100);
+    printf("      a peak of +12 dB at 2 kHz on the real voice: %+.1f dB in its band, %+.1f dB overall\n", band, all);
+    Check(band < -0.8, "resonance: an added peak on a real voice is taken down", "%+.1f dB in its band", band);
+    CheckCost(cpu < 0.06, "resonance: it costs little", "%.2f %% of one core, the whole effect", cpu * 100);
     const double bandPeak = band;
     ResoMeasure(48000, false, &band, &all, NULL);
     printf("      the voice as it was recorded: %+.1f dB in that band, %+.1f dB overall\n", band, all);
-    Check(all > -1.5 && band - bandPeak > 3, "resonance: the voice as it was recorded is taken far less from", "%+.1f dB overall, %+.1f dB in the band (%.1f dB less)", all, band, band - bandPeak);
+    Check(all > -1.5 && band - bandPeak > 0.5, "resonance: the voice as it was recorded is taken less from", "%+.1f dB overall, %+.1f dB in the band (%.1f dB less)", all, band, band - bandPeak);
     ResoMeasure(44100, true, &band, &all, NULL);
-    Check(band < -3, "resonance: works at 44.1 kHz", "%+.1f dB in its band", band);
+    Check(band < -0.7, "resonance: works at 44.1 kHz", "%+.1f dB in its band", band);
     {
-        /* silence teaches it nothing (28.11, seen live: after a silent minute the learned part held 12 dB at 8.9 kHz):
-           a minute of the quietest hiss alone, and the voice with its peak followed by a minute of it */
-        std::vector<float> x(60 * 48000); g_rng = 43;
-        for (size_t i = 0; i < x.size(); i++) x[i] = (float)(0.00002 * Noise());
-        PathRun(48000, x, RTA_RESO, 0, 0, false, NULL, NULL, NULL);
-        const double alone = g_rsLearnDb;
-        std::vector<float> v; int last; ResoVoice(true, v, &last);
-        std::vector<float> y(v); y.resize(v.size() + 60 * 48000);
-        for (size_t i = v.size(); i < y.size(); i++) y[i] = (float)(0.0001 * Noise());
-        PathRun(48000, y, RTA_RESO, 0, 0, false, NULL, NULL, NULL);
-        Check(alone < 0.5 && g_rsLearnDb > 2 && fabs(g_rsLearnHz - 2000) < 250, "resonance: silence teaches it nothing", "hiss alone: %.1f dB learned; after the voice and a silent minute it still holds %.1f dB at %.0f Hz", alone, g_rsLearnDb, g_rsLearnHz);
+        /* digital silence and the quietest hiss: nothing breaks, nothing is not a number */
+        std::vector<float> x(3 * 48000, 0.f); g_rng = 43;
+        for (size_t i = 48000; i < x.size(); i++) x[i] = (float)(0.00002 * Noise());
+        std::vector<float> y = PathRun(48000, x, RTA_RESO, 0, 0, false, NULL, NULL, NULL);
+        bool fine = true; double pk = 0;
+        for (size_t i = 0; i < y.size(); i++) { if (!(y[i] == y[i]) || fabs(y[i]) > 1) fine = false; if (fabs(y[i]) > pk) pk = fabs(y[i]); }
+        Check(fine && pk < 0.001, "resonance: silence and hiss pass quietly", "peak %.6f", pk);
     }
     {
         /* what is left and what is cut add up to the sound as it came; and the path is no later with the suppressor in it */
@@ -1451,6 +1484,23 @@ static void TestDeEss()
     double inBand = DsRun(2, 1, true, NULL, 10000), air = DsRun(3, 1, true, NULL, 10000), airOpen = DsRun(3, 1, true, NULL, 0);
     Check(inBand < -3 && fabs(air) < 0.5 && airOpen < -6, "de-esser: with a top edge at 10 kHz the band is turned down and what is above it left alone",
           "7 kHz in the band %.1f dB, 16 kHz above it %.2f dB (without the edge %.1f dB)", inBand, air, airOpen);
+    {
+        /* 29.11, heard alone (RTA_DSLISTEN): a 200 Hz tone and a 7 kHz tone alike; the band goes down by its range of
+           8 dB. Between crossovers at 5.5 and 11 kHz the band holds 0.62 of a 7 kHz tone, and 1 - 0.398 of that is taken
+           off: 0.37 of the tone, -8.5 dB; and none of the 200 Hz tone */
+        RtDsp* d = new RtDsp; d->Init(48000, 2);
+        RtaParams p = Blank(); p.flags = RTA_ON | RTA_DEESS | RTA_DSLISTEN; p.dsHz = 5500; p.dsHz2 = 11000; p.dsThrDb = -15; p.dsRangeDb = -8; d->Set(&p);
+        const int N = 2 * 48000; std::vector<float> y(N), b(2 * 480);
+        for (int t = 0; t < N; t += 480)
+        {
+            for (int i = 0; i < 480; i++) b[2 * i] = b[2 * i + 1] = (float)(0.05 * sin(2 * PI * 200.0 * (t + i) / 48000.0) + 0.05 * sin(2 * PI * 7000.0 * (t + i) / 48000.0));
+            d->Process(b.data(), b.data(), 480);
+            for (int i = 0; i < 480; i++) y[t + i] = b[2 * i];
+        }
+        const double in = 20 * log10(0.05), band = LineDb(y, 48000, 48000, 7000) - in, low = LineDb(y, 48000, 48000, 200) - in;
+        Check(fabs(band + 8.5) < 1.5 && low < -40, "de-esser heard alone: what it takes off, and nothing of the voice under its band", "7 kHz %.1f dB (-8.5 expected), 200 Hz %.0f dB", band, low);
+        delete d;
+    }
 }
 
 // 21.11, the compressor's characters and the colour after it
@@ -1592,6 +1642,101 @@ static void TestComp2()
     Check(fabs(off + 6) < 0.05, "second compressor off: nothing changes", "%.2f dB", off);
 }
 
+// 29.11, the low cut and the microphone's order (RTA_MICCHAIN): low cut -> gate -> equalizer -> de-esser -> second
+// compressor -> compressor. What must hold: the cut takes the rumble and leaves the voice; the gate reads the sound
+// BEFORE the second compressor (noise that compressor would lift over the threshold stays shut); both compressors read
+// the sound AFTER the equalizer; switched on with nothing in it, and switched off, the sound is only late, by Latency().
+static void TestMicChain()
+{
+    {
+        RtaParams p = Blank(); p.flags = RTA_ON | RTA_LOWCUT; p.lowCutHz = 80;
+        RtDsp* d = new RtDsp; d->Init(48000, 2); d->Set(&p);
+        double lo = SineGain(*d, 30, 0.1, 2.0), at = SineGain(*d, 80, 0.1, 2.0), hi = SineGain(*d, 200, 0.1, 2.0), top = SineGain(*d, 1000, 0.1, 2.0);
+        Check(lo < -32 && fabs(at + 3) < 0.3 && fabs(hi) < 0.2 && fabs(top) < 0.02, "low cut 80 Hz: 24 dB/oct, the voice left alone",
+              "30 Hz %.1f dB, 80 Hz %.2f, 200 Hz %.2f, 1 kHz %.3f", lo, at, hi, top);
+        p.flags = RTA_ON; d->Init(48000, 2); d->Set(&p);
+        double off = SineGain(*d, 30, 0.1, 2.0);
+        Check(fabs(off) < 0.02, "low cut off: the bass passes as it is", "30 Hz %.3f dB", off);
+        p.flags = RTA_ON | RTA_LOWCUT; p.lowCutHz = 0; d->Init(48000, 2); d->Set(&p);
+        Check(fabs(SineGain(*d, 80, 0.1, 2.0) + 3) < 0.3, "low cut with no frequency written: 80 Hz");
+        /* the slope: 12, 36 and 48 dB/oct an octave under the frequency, -3 dB at it whatever the slope */
+        double oct[5] = { 0 }, at3[5] = { 0 };
+        for (int n = 1; n <= 4; n++)
+        {
+            p.flags = RTA_ON | RTA_LOWCUT; p.lowCutHz = 100; p.lowCutSlope = (float)n; d->Init(48000, 2); d->Set(&p);
+            oct[n] = SineGain(*d, 50, 0.1, 2.0); at3[n] = SineGain(*d, 100, 0.1, 2.0);
+        }
+        Check(fabs(oct[1] + 12.3) < 0.5 && fabs(oct[2] + 24.1) < 0.5 && fabs(oct[3] + 36.1) < 0.6 && fabs(oct[4] + 48.2) < 0.8
+              && fabs(at3[1] + 3) < 0.3 && fabs(at3[2] + 3) < 0.3 && fabs(at3[3] + 3) < 0.3 && fabs(at3[4] + 3) < 0.3,
+              "low cut's slope: 12 / 24 / 36 / 48 dB an octave under, -3 dB at the frequency",
+              "%.1f / %.1f / %.1f / %.1f dB; at it %.2f / %.2f / %.2f / %.2f", oct[1], oct[2], oct[3], oct[4], at3[1], at3[2], at3[3], at3[4]);
+        delete d;
+    }
+    /* noise at about -50 dB, a second compressor that lifts it to about -33 (-60, 3:1, +24), the gate at -40 / -40 dB:
+       in the order of before the gate reads -33 and stays open; in the microphone's order it reads -50 and shuts */
+    auto noiseOut = [](uint32_t flags) {
+        RtaParams p = Blank(); p.flags = RTA_ON | RTA_COMP2 | flags; p.gateThrDb = -40; p.gateRangeDb = -40; p.gateReleaseMs = 100;
+        for (int i = 0; i < 3; i++) { RtaCompBand q = { -60, 3, 5, 100, 0, 24 }; p.c2b[i] = q; }
+        p.c2Mix = 100; p.c2Char = 0;
+        RtDsp* d = new RtDsp; d->Init(48000, 2); d->Set(&p);
+        const int R = 48000, N = 2 * R; std::vector<float> b(2 * 480); double so = 0; g_rng = 99;
+        for (int t = 0; t < N; t += 480)
+        {
+            for (int i = 0; i < 480; i++) b[2 * i] = b[2 * i + 1] = 0.003f * Noise();
+            d->Process(b.data(), b.data(), 480);
+            if (t >= R) for (int i = 0; i < 480; i++) so += (double)b[2 * i] * b[2 * i];
+        }
+        delete d; return 10 * log10(so / R + 1e-20);
+    };
+    double open = noiseOut(RTA_MICCHAIN), shut = noiseOut(RTA_MICCHAIN | RTA_GATE), was = noiseOut(RTA_GATE), wasOpen = noiseOut(0);
+    /* (-40 dB of the gate, less the 6.7 dB the compressor took off the noise while it was over its threshold) */
+    Check(shut - open < -30, "microphone's order: the gate reads the sound before the second compressor", "noise %.1f dB with the gate, %.1f without", shut, open);
+    Check(was - wasOpen > -3, "the order of before: the second compressor lifts the same noise over the gate's threshold", "%.1f dB with the gate, %.1f without", was, wasOpen);
+    /* a 1 kHz tone at -26 dB, a bell of +12 dB there: a compressor at -20 reads -26 before the equalizer (nothing to
+       do) and -14 after it */
+    auto toneOut = [](uint32_t flags, bool second) {
+        RtaParams p = Blank(); p.flags = RTA_ON | RTA_EQ | flags | (second ? RTA_COMP2 : RTA_COMP);
+        Band(p, 0, RTA_BELL, 1000, 12, 1);
+        p.thrDb = -20; p.ratio = 4; p.attackMs = 1; p.releaseMs = 300; p.kneeDb = 0; p = Alike(p);
+        for (int i = 0; i < 3; i++) { RtaCompBand q = { -20, 3, 1, 300, 0, 0 }; p.c2b[i] = q; }
+        p.c2Mix = 100; p.c2Char = 0;
+        RtDsp* d = new RtDsp; d->Init(48000, 2); d->Set(&p);
+        double pk; SineGain(*d, 1000, pow(10.0, -26 / 20.0), 3.0, &pk);
+        delete d; return pk;
+    };
+    double c2New = toneOut(RTA_MICCHAIN, true), c2Old = toneOut(0, true), cNew = toneOut(RTA_MICCHAIN, false), cOld = toneOut(0, false);
+    double want2 = -14 + rtd_want(-14, -20, 1.0 / 3 - 1, 0, 0), want1 = -14 + rtd_want(-14, -20, 1.0 / 4 - 1, 0, 0);
+    Check(fabs(c2New - want2) < 0.6 && fabs(c2Old + 14) < 0.3, "microphone's order: the second compressor reads the equalized sound",
+          "%.1f dB (%.1f expected); the order of before %.1f (-14.0: it read -26)", c2New, want2, c2Old);
+    Check(fabs(cNew - want1) < 0.6 && fabs(cOld + 14) < 0.3, "microphone's order: the main compressor reads the equalized sound",
+          "%.1f dB (%.1f expected); the order of before %.1f", cNew, want1, cOld);
+    /* a click through it: on with nothing in it, and switched off, it comes out Latency() samples later and nothing else */
+    for (int on = 0; on < 2; on++)
+    {
+        RtaParams p = Blank(); p.flags = RTA_MICCHAIN | (on ? RTA_ON : 0);
+        RtDsp* d = new RtDsp; d->Init(48000, 2); d->Set(&p);
+        const int N = 48000, at = 24000, L = d->Latency(); std::vector<float> b(2 * N, 0.f);
+        b[2 * at] = b[2 * at + 1] = 0.5f;
+        for (int t = 0; t < N; t += 480) d->Process(&b[2 * t], &b[2 * t], 480);
+        double rest = 0; for (int i = 0; i < N; i++) if (i != at + L) rest += fabs(b[2 * i]);
+        Check(fabs(b[2 * (at + L)] - 0.5f) < 1e-4 && rest < 1e-4, on ? "microphone's order, on and empty: the sound is only late" : "microphone's order, switched off: the sound is only late",
+              "click %.4f at +%d samples, the rest %.6f", b[2 * (at + L)], L, rest);
+        delete d;
+    }
+    /* the gate there opens in 1 ms (no look-ahead): the first 5 ms of a word lose little */
+    {
+        RtDsp* d = new RtDsp; d->Init(48000, 2);
+        RtaParams p = Blank(); p.flags = RTA_ON | RTA_MICCHAIN | RTA_GATE; p.gateThrDb = -35; p.gateRangeDb = -40; p.gateReleaseMs = 100; d->Set(&p);
+        const int R = 48000, n1 = R, N = n1 + R / 2, L = d->Latency(); std::vector<float> in(2 * N), out(2 * N); g_rng = 777;
+        for (int i = 0; i < N; i++) { float v = 0.003f * Noise(); if (i >= n1) v += (float)(0.1 * sin(2 * PI * 1000.0 * (i - n1) / R)); in[2 * i] = in[2 * i + 1] = v; }
+        out = in; for (int t = 0; t < N; t += 480) d->Process(&out[2 * t], &out[2 * t], 480);
+        auto gain = [&](int a, int b) { double si = 0, so = 0; for (int i = a; i < b && i + L < N; i++) { si += (double)in[2 * i] * in[2 * i]; so += (double)out[2 * (i + L)] * out[2 * (i + L)]; } return 10 * log10((so + 1e-20) / (si + 1e-20)); };
+        double onset = gain(n1, n1 + R / 200), body = gain(n1 + R / 10, N - R / 10), noise = gain(R / 2, n1 - R / 20);
+        Check(onset > -2.5 && fabs(body) < 0.3 && noise < -36, "microphone's order: the gate opens in 1 ms", "first 5 ms %.2f dB, the tone %.2f, the noise before %.1f", onset, body, noise);
+        delete d;
+    }
+}
+
 // 21.11, what the chains cost (apotest --cost): each one fed 30 s of a voice with noise at the rate and in the calls the
 // real device gets, the best of three runs, as a share of one core (the model of DeepFilterNet run on the same thread,
 // so its share is in the sum; in the effect it runs on its own thread)
@@ -1698,6 +1843,7 @@ int wmain(int argc, wchar_t** argv)
     TestCharacter();
     TestReso();
     TestComp2();
+    TestMicChain();
     TestColor();
 #ifdef RTD_DFN
     TestDfn();

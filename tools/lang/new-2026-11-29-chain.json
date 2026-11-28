@@ -1,0 +1,5 @@
+{
+"wbddc3884": {"es":"Limpieza de la voz","pt":"Limpeza da voz","zh":"人声净化","ko":"목소리 정리","th":"ทำความสะอาดเสียงพูด","vi":"Làm sạch giọng nói","id":"Pembersihan suara"},
+"w5957019f": {"es":"Cadena de estudio","pt":"Cadeia de estúdio","zh":"录音室链路","ko":"스튜디오 체인","th":"เชนแบบสตูดิโอ","vi":"Chuỗi phòng thu","id":"Rantai studio"},
+"wccd83d73": {"es":"Iguala el nivel general antes del compresor: lo suave y lo fuerte se acercan, y al compresor solo le queda rematar","pt":"Nivela o volume geral antes do compressor: o baixo e o alto se aproximam, e ao compressor só resta finalizar","zh":"在压缩器之前拉平整体电平：轻声和响声相互靠近，压缩器只需收尾","ko":"컴프레서 앞에서 전체 레벨을 고르게 합니다. 작은 소리와 큰 소리가 가까워지고, 컴프레서는 마무리만 하면 됩니다","th":"ปรับระดับเสียงโดยรวมให้เสมอกันก่อนถึงคอมเพรสเซอร์: เสียงเบากับเสียงดังเข้าใกล้กัน คอมเพรสเซอร์เหลือแค่เก็บงาน","vi":"San bằng mức âm tổng thể trước bộ nén: tiếng nhỏ và tiếng to xích lại gần nhau, bộ nén chỉ còn việc hoàn tất","id":"Meratakan level keseluruhan sebelum kompresor: suara pelan dan keras saling mendekat, kompresor tinggal menuntaskan"}
+}

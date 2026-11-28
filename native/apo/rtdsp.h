@@ -1,4 +1,15 @@
 // The sound processing of Red Tune: denoiser -> noise gate -> pre-gain -> parametric equalizer -> de-esser -> compressor -> look-ahead limiter.
+// 29.11, the microphone's order (RTA_MICCHAIN; the user: «моя цепочка скорее интуитивно правильная, давай определимся с
+//   цепочкой» — the page drew the second compressor beside the main one while it ran first, before the gate):
+//     48 kHz path (noise -> room -> tone -> resonances) -> low cut -> gate -> pre-gain + equalizer -> de-esser ->
+//     second compressor -> main compressor -> colour -> limiter.
+//   Why: the gate stands before any compression (a compressor of 3:1 brings the pause three times nearer to the voice);
+//   the low cut is first, so the fans' rumble (most of the laptop microphone's power, 20..85 Hz) reaches neither the
+//   gate nor a compressor's level; both compressors hear the sound as the equalizer and the de-esser left it. The low
+//   cut stands AFTER the network, not before it: measured 28.11 on bench-own and bench-new (300 items each, 80 Hz,
+//   24 dB/oct), the denoiser's answer is the same either way (-0.06 dB), but the tone's held answer moves by 1..2 dB
+//   above 4 kHz when the network is fed the cut sound (it was trained with the rumble in).
+//   Output devices and settings of older programs keep the order of before (no flag).
 // 21.11, the de-esser (the user's wish): the sound is split at dsHz by a Linkwitz-Riley crossover (the compressor's), and
 //   the top (with a top edge dsHz2, the band up to it: the top's part under a second crossover there, so the very top,
 //   the "air", is left alone) is turned down while its power stands out of the whole sound's (both over ~5 ms, all channels together) by
@@ -215,7 +226,7 @@ static inline void rtd_sanitize(RtaParams* p, double rate)
     p->colorType = (float)(int)rtd_clamp(p->colorType, 0.f, 4.f, 0.f);
     p->colorAmt = rtd_clamp(p->colorAmt, 0.f, 100.f, 0.f);
       if (p->dsHz2 > dtop) p->dsHz2 = 20000.f; }   /* at or over 0.42 of the rate: no top edge */
-    p->spare[0] = 0;
+    p->lowCutHz = p->lowCutHz > 0 ? rtd_clamp(p->lowCutHz, 20.f, 400.f, 80.f) : 80.f;
     for (int i = 0; i < 3; i++)
     {
         RtaCompBand* b = &p->c2b[i];
@@ -231,7 +242,8 @@ static inline void rtd_sanitize(RtaParams* p, double rate)
       p->c2Split2 = (p->c2Split > 0 && p->c2Split2 == p->c2Split2 && p->c2Split2 >= 200.f) ? rtd_clamp(p->c2Split2, lo2, 12000.f, 0.f) : 0.f; }
     p->c2Mix = rtd_clamp(p->c2Mix, 0.f, 100.f, 100.f);
     p->c2Char = (float)(int)rtd_clamp(p->c2Char, 0.f, 3.f, 2.f);
-    for (int i = 0; i < 8; i++) p->spare2[i] = 0;
+    { int n = p->lowCutSlope == p->lowCutSlope ? (int)p->lowCutSlope : 0; p->lowCutSlope = (float)(n < 1 || n > RTD_SLOPES ? 2 : n); }
+    for (int i = 0; i < 7; i++) p->spare2[i] = 0;
     /* 28.11, the resonance suppressor: settings written before it (all zero) get its defaults */
     if (!(p->rsPts[0].freq > 0))
     {
@@ -442,6 +454,15 @@ struct RtDsp
        so the gate is open by the time a word arrives), gGain = what the sound is multiplied by (1 open .. range closed),
        gHold = samples left before it may close, gateMix glides in and out as eqMix does */
     double gDet, gGain, gDetFall, gAtt, gateMix; int gHold; bool gOpen; float gateMin;
+    /* 29.11, the microphone's order (RTA_MICCHAIN, micOrd while a chunk runs in it): low cut -> gate -> equalizer ->
+       de-esser -> second compressor -> look-ahead line -> compressor -> limiter. The look-ahead line then stands before
+       the compressor alone (its level is read from what the second compressor lets out, the sound in hand is 10 ms
+       older), so the gate has no look-ahead there (it opens in 1 ms), and the untouched sound for the on/off glide has
+       a line of its own, aheadD, as long as ahead.
+       The low cut (RTA_LOWCUT): a Butterworth high-pass of lcN sections (lowCutSlope: 1..4 = 12..48 dB/oct, the
+       sections' widths as the equalizer's cuts have them: rtd_cutq), lcMix its switch's glide. */
+    bool micOrd; float aheadD[RTD_MAXCH][RTD_MAXAHEAD];
+    RtdCoef lcC[RTD_SLOPES]; double lcS[RTD_SLOPES][RTD_MAXCH][2], lcHz, lcMix; int lcN;
     /* 21.11, the denoiser (see the top of the file). ns: made and freed by the owner (after Init, which clears everything) */
     DenoiseState* ns;
     bool nsLive; double nsMix;
@@ -608,6 +629,13 @@ struct RtDsp
         *hi = h - xk * v1 - v2;
     }
 
+    inline void GateDet(const float* frame)
+    {
+        double pk = 0; for (int c = 0; c < ch; c++) { double a = fabs((double)frame[c]); if (a > pk) pk = a; }
+        if (!(pk < 1e6)) pk = 0;
+        gDet = pk > gDet ? pk : gDet * gDetFall;
+    }
+
     /* one frame of input: its power into the level's window (and the powers of its two halves when the compressor works
        in two parts), the samples into the look-ahead line; what comes out of the line (the frame of alen-1 samples ago)
        is left in v[] */
@@ -627,8 +655,9 @@ struct RtDsp
             ahead[c][apos] = s; v[c] = ahead[c][rd];
         }
         apos = rd;
-        /* the gate's detector: the highest sample of this frame, falling back in ~10 ms */
-        { double pk = 0; for (int c = 0; c < ch; c++) { double a = fabs((double)frame[c]); if (a > pk) pk = a; } if (!(pk < 1e6)) pk = 0; gDet = pk > gDet ? pk : gDet * gDetFall; }
+        /* the gate's detector: the highest sample of this frame, falling back in ~10 ms (in the microphone's order the
+           gate has read the sound long before it comes here: GateDet) */
+        if (!micOrd) GateDet(frame);
         float pf = (float)(p / ch); if (!(pf < 1e6f)) pf = 0;   /* also a number that is not a number */
         pwSum += (double)pf - (double)pw[pwi]; pw[pwi] = pf;
         if (split)
@@ -834,6 +863,8 @@ struct RtDsp
         moved |= Step(&cur.c2Mix, target.c2Mix, a, 0.05f);
         if (cur.c2Char != target.c2Char) { cur.c2Char = target.c2Char; moved = true; }
         moved |= StepLog(&cur.dsHz2, target.dsHz2, a);
+        moved |= StepLog(&cur.lowCutHz, target.lowCutHz, a);
+        cur.lowCutSlope = target.lowCutSlope;
         moved |= Step(&cur.dsThrDb, target.dsThrDb, a, 0.05f);
         moved |= Step(&cur.dsRangeDb, target.dsRangeDb, a, 0.05f);
         if (cur.gateThrDb != target.gateThrDb || cur.gateRangeDb != target.gateRangeDb || cur.gateReleaseMs != target.gateReleaseMs)
@@ -977,12 +1008,14 @@ struct RtDsp
                 for (int k = 0; k < RTD_BINS; k++) { double P = (double)re[k] * re[k] + (double)im[k] * im[k]; drPs[k] = (float)(0.5 * drPs[k] + 0.5 * P); old[k] = drPs[k]; drGp[k] = 1; drPp[k] = (float)P; drG[k] = 1; }
                 drHi = (drHi + 1) % RTD_DRND;
             }
-            reso.Process(re, im, rsTo, rsListen);       /* 28.11: the resonances, on what the room's remover leaves */
+            reso.Process(re, im, rsTo, rsListen);       /* 28.11: the resonances, on what the room's remover leaves (29.11: read
+                                                           through its own long window of the sound as it came into this frame) */
             Fft(re, im, true);
             for (int j = 0; j < RTD_FWIN; j++) re[j] *= 1.0f / RTD_FFT;
         }
         /* untouched (neither on nor hearing the room): the windowed frame goes out as it is, the windows twice sum to one */
         for (int j = 0; j < RTD_NSBLOCK; j++) { out[j] = re[j] * drWin[j] + drOlap[j]; drOlap[j] = re[RTD_NSBLOCK + j] * drWin[RTD_NSBLOCK + j]; }
+        reso.Feed(blk);     /* 29.11: the block that has just gone into the frame, for the suppressor's long window (the next frame reads it) */
         drT60Meter = drEst && drTn >= 3 ? (float)drT60 : 0;
     }
 
@@ -1306,6 +1339,7 @@ struct RtDsp
     {
         const bool on = (cur.flags & RTA_ON) != 0;
         float pin = 0, pout = 0; double grLow = 0, limLow = 1;
+        micOrd = (cur.flags & RTA_MICCHAIN) != 0;
         /* into two parts: from clean filters and empty windows; back to one: once the glide between the two is over */
         const bool splitTo = cur.splitHz > 0;
         if (splitTo && !split)
@@ -1328,11 +1362,16 @@ struct RtDsp
         /* switched off and nothing in flight: the sound goes through as it is, only late by the look-ahead */
         if (!on && wet <= 0)
         {
-            if (!idle) { idle = true; Quiet(); eqMix = compMix = limMix = gateMix = 0; gGain = 1; gOpen = false; gHold = 0; }
+            if (!idle) { idle = true; Quiet(); eqMix = compMix = limMix = gateMix = 0; gGain = 1; gOpen = false; gHold = 0; lcMix = 0; memset(lcS, 0, sizeof(lcS)); }
             for (int f = 0; f < frames; f++)
             {
                 int rd = dpos + 1; if (rd >= dlen) rd = 0;
-                float late[RTD_MAXCH]; Ahead(in + f * ch, late, &pin);
+                /* (the untouched sound's own line is kept full here too, and in the microphone's order it is the one
+                   that is heard: the other may still hold processed sound from before the switch) */
+                float late[RTD_MAXCH], lateD[RTD_MAXCH];
+                { int ra = apos + 1; if (ra >= alen) ra = 0; for (int c = 0; c < ch; c++) { aheadD[c][apos] = in[f * ch + c]; lateD[c] = aheadD[c][ra]; } }
+                Ahead(in + f * ch, late, &pin);
+                if (micOrd) for (int c = 0; c < ch; c++) late[c] = lateD[c];
                 for (int c = 0; c < ch; c++)
                 {
                     float v = late[c];
@@ -1399,6 +1438,17 @@ struct RtDsp
         if (dsTop && cur.dsHz2 != dsXoHz2) { if (dsXoHz2 <= 0) { memset(dsSt2, 0, sizeof(dsSt2)); memset(dsSt3, 0, sizeof(dsSt3)); } dsXoHz2 = cur.dsHz2; rtd_xo(&dsXo2, dsXoHz2, rate); }
         if (!dsTop) dsXoHz2 = 0;
         double dsLow = 0;
+        /* 29.11, the low cut: it comes in from clean filters; its sections are a 4th-order Butterworth's */
+        const double lcTo = (cur.flags & RTA_LOWCUT) ? 1 : 0;
+        if (lcTo > 0 && lcMix <= 0) memset(lcS, 0, sizeof(lcS));
+        { int n = (int)cur.lowCutSlope; if (n < 1) n = 2; if (n > RTD_SLOPES) n = RTD_SLOPES;
+          if ((lcTo > 0 || lcMix > 0) && (cur.lowCutHz != lcHz || n != lcN))
+          {
+              /* another slope: the sections that come in start from silence */
+              for (int j = lcN; j < n; j++) memset(lcS[j], 0, sizeof(lcS[j]));
+              lcHz = cur.lowCutHz; lcN = n;
+              for (int j = 0; j < n; j++) rtd_coef(&lcC[j], RTA_HIGHPASS, lcHz, 0, rtd_cutq(n, j, 0.7071067811865476), rate);
+          } }
 
         for (int f = 0; f < frames; f++)
         {
@@ -1421,8 +1471,35 @@ struct RtDsp
             /* 21.11: the second compressor first, on the frame as it comes (the input meter keeps the untouched peak) */
             float fr[RTD_MAXCH]; const float* src = in + f * ch;
             for (int c = 0; c < ch; c++) { fr[c] = src[c]; float av = fabsf(src[c]); if (av > pin) pin = av; }
-            Comp2Frame(fr, c2To, c2Chr, fade);
-            float late[RTD_MAXCH], pinIgnored = 0; Ahead(fr, late, &pinIgnored);
+            /* 29.11: the low cut before everything else */
+            Toward(&lcMix, lcTo, fade);
+            if (lcMix > 0)
+                for (int c = 0; c < ch; c++)
+                {
+                    double e = fr[c];
+                    for (int j = 0; j < lcN; j++)
+                    {
+                        const RtdCoef& k = lcC[j]; double& z1 = lcS[j][c][0]; double& z2 = lcS[j][c][1];
+                        double v3 = e - z2, v1 = k.a1 * z1 + k.a2 * v3, v2 = z2 + k.a2 * z1 + k.a3 * v3;
+                        z1 = 2 * v1 - z1; z2 = 2 * v2 - z2;
+                        e = k.m0 * e + k.m1 * v1 + k.m2 * v2;
+                    }
+                    if (!(fabs(e) < 1e6)) { e = 0; bad = true; }
+                    fr[c] = (float)(fr[c] + (e - fr[c]) * lcMix);
+                }
+            float late[RTD_MAXCH], pinIgnored = 0;
+            if (micOrd)
+            {
+                /* the microphone's order: the gate reads the sound here, before any compressor; the look-ahead line
+                   comes later, before the main compressor */
+                GateDet(fr);
+                for (int c = 0; c < ch; c++) late[c] = fr[c];
+            }
+            else
+            {
+                Comp2Frame(fr, c2To, c2Chr, fade);
+                Ahead(fr, late, &pinIgnored);
+            }
             /* the gate: open while the sound ahead is over the threshold, kept open for the hold after it fell 3 dB under;
                the gain moves to 1 in ~1 ms and down to the range over the release */
             Toward(&gateMix, gateTo, fade);
@@ -1440,8 +1517,9 @@ struct RtDsp
             for (int c = 0; c < ch; c++)
             {
                 float v = late[c];
-                /* (the untouched sound waits the colour's 28 samples too, for the on/off glide) */
-                dryD[c][chi] = v; dry[c][dpos] = dryD[c][(chi - RTD_CDLY) & 63];
+                /* (the untouched sound waits the colour's 28 samples too, for the on/off glide; in the microphone's
+                   order it is taken further down, from its own look-ahead line) */
+                if (!micOrd) { dryD[c][chi] = v; dry[c][dpos] = dryD[c][(chi - RTD_CDLY) & 63]; }
                 double s = v * gm;
                 if (eqMix > 0)
                 {
@@ -1489,10 +1567,27 @@ struct RtDsp
                 }
                 dsGr += (want - dsGr) * (want < dsGr ? dsAtt : dsRel);
                 const double g = rtd_db2lin(dsGr);
-                for (int c = 0; c < ch; c++) x[c] += (rest[c] + bd[c] * g - x[c]) * dsMix;
+                /* 29.11 (RTA_DSLISTEN): heard alone, what it takes off: the band less what is left of it */
+                if (cur.flags & RTA_DSLISTEN) { for (int c = 0; c < ch; c++) x[c] = bd[c] * (1 - g) * dsMix; }
+                else for (int c = 0; c < ch; c++) x[c] += (rest[c] + bd[c] * g - x[c]) * dsMix;
                 if (dsGr * dsMix < dsLow) dsLow = dsGr * dsMix;
             }
             else dsGr = 0;
+
+            /* 29.11, the microphone's order: the second compressor here, after the equalizer and the de-esser, then the
+               look-ahead line: the main compressor's level is read from what goes into the line, the sound it works on
+               comes out of it 10 ms later. The untouched sound through a line as long. */
+            if (micOrd)
+            {
+                float xf[RTD_MAXCH];
+                for (int c = 0; c < ch; c++) { double v = x[c]; if (!(fabs(v) < 1e6)) { v = 0; bad = true; } xf[c] = (float)v; }
+                Comp2Frame(xf, c2To, c2Chr, fade);
+                { int ra = apos + 1; if (ra >= alen) ra = 0;
+                  for (int c = 0; c < ch; c++) { aheadD[c][apos] = src[c]; dryD[c][chi] = aheadD[c][ra]; dry[c][dpos] = dryD[c][(chi - RTD_CDLY) & 63]; } }
+                Ahead(xf, late, &pinIgnored);
+                peak = 0;
+                for (int c = 0; c < ch; c++) { x[c] = late[c]; double as = fabs(x[c]); if (as > peak) peak = as; }
+            }
 
             /* compressor: how much gain the level of the incoming sound asks for (the sound in hand is 10 ms older than
                that level), then attack and release on that gain */

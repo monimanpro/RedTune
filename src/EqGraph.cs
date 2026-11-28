@@ -18,8 +18,6 @@ namespace RedTune
         public SoundParams P = SoundParams.Start();
         public double Rate = 48000;
         public bool Dim;
-        // 21.11 (the user): the de-esser's band, shown on the plot and not edited there; DsDb: how deep it takes it down now
-        public bool DsOn; public float DsLo = 6500, DsHi = 10000, DsDb;
         public event EventHandler Changed;
         const double MinF = 20, MaxF = 20000;
         // 19.11: the scale is ±18 dB, and ±24 while the curve goes beyond that (a preset fitted to Nahimic's measured
@@ -424,7 +422,6 @@ namespace RedTune
             // what plays now (-84 dB at the bottom of the plot, 0 dB at its top), then the curve and its points
             var clip = g.Clip; g.SetClip(r);
             SpectrumFill(new GdiLive(g), r);
-            if (DsOn) DeEssBand(g, r);
             g.Clip = clip;
             CurveAndKnobs(g, r, line);
             if (want.Right > Panel.X) DrawStrips(g, line);
@@ -441,24 +438,6 @@ namespace RedTune
             else if (Dim) hint = "Эквалайзер выключен";
             else hint = "Тяните точки: влево-вправо частота, вверх-вниз усиление. Правая кнопка на точке — вид фильтра или сброс";
             Theme.Text1(g, hint, Theme.Small, new Rectangle(r.X, r.Bottom + Theme.S(28), Width - r.X - Theme.S(14), Theme.S(22)), Theme.Text2);
-        }
-
-        // the de-esser's band: a light column with dashed edges and its name; while it works, how deep it takes the band
-        // down, from the 0 dB line
-        void DeEssBand(Graphics g, Rectangle r)
-        {
-            float a = X(Math.Max(MinF, DsLo)), b = X(Math.Min(MaxF, DsHi));
-            if (b - a < 2) return;
-            using (var fill = new SolidBrush(Color.FromArgb(Dim ? 10 : 22, Theme.Text))) g.FillRectangle(fill, a, r.Y, b - a, r.Height);
-            if (DsDb < -0.5f && !Dim)
-            {
-                float y0 = Y(0), y1 = Y(Math.Max(-Range, DsDb));
-                using (var cut = new SolidBrush(Color.FromArgb(70, Theme.Accent))) g.FillRectangle(cut, a, y0, b - a, Math.Max(1, y1 - y0));
-            }
-            using (var pen = new Pen(Color.FromArgb(Dim ? 40 : 90, Theme.Text), Theme.S(1)) { DashStyle = DashStyle.Dash })
-            { g.DrawLine(pen, a, r.Y, a, r.Bottom); g.DrawLine(pen, b, r.Y, b, r.Bottom); }
-            Theme.Text1(g, L.T("де-эссер") + (DsDb < -0.5f ? " " + Math.Round(DsDb).ToString(CultureInfo.InvariantCulture) + " " + L.T("дБ") : ""), Theme.Small,
-                new Rectangle((int)a + Theme.S(4), r.Y + Theme.S(2), Math.Max(Theme.S(40), (int)(b - a) + Theme.S(60)), Theme.S(18)), Dim ? Theme.Muted : Theme.Text2);
         }
 
         // the kind of a filter as a small picture of its curve, in a box w x h around (cx, cy)

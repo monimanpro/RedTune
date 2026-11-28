@@ -371,6 +371,10 @@ namespace RedTune
             // --podcast-fit <tsv> <file>: «Под мой голос» over the meters of a measuring take (PodcastFit.Check), a check; reads only
             i = at("--podcast-fit");
             if (i >= 0 && i + 2 < args.Length) { System.IO.File.WriteAllText(args[i + 2], PodcastFit.Check(args[i + 1]), new System.Text.UTF8Encoding(true)); return 0; }
+            // --sound-migrate <sound.txt as written before 29.11> <file>: the microphones' settings and presets turned into
+            // the microphone's order (SoundParams.ToMicOrder), written as the program would save them; reads only
+            i = at("--sound-migrate");
+            if (i >= 0 && i + 2 < args.Length) { System.IO.File.WriteAllText(args[i + 2], AudioFx.MigrateCheck(args[i + 1]), new System.Text.UTF8Encoding(true)); return 0; }
             i = at("--audio-response");
             if (i >= 0 && i + 1 < args.Length) { System.IO.File.WriteAllText(args[i + 1], AudioFx.ResponseCheck(), new System.Text.UTF8Encoding(true)); return 0; }
             i = at("--whea-scan");

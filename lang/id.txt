@@ -407,7 +407,7 @@ w	9b68a895	Cara
 w	a9d59f7e	Sederhana
 w	5b48ab01	Sederhana: dari meredanya suara, tanpa jaringan saraf
 w	a0ce8077	Red Tune: jaringan kami sendiri — membedakan suara dari gema ruangan; 20 ms lebih lambat bila peredam derau memakai model lain
-w	d7b48c2d	Efek masih versi lama: penghapus gema dengan jaringan Red Tune bekerja setelah suara Windows dimulai ulang
+w	dd7a1e66	Efek masih versi lama: penghapus gema dengan jaringan Red Tune bekerja setelah suara Windows dimulai ulang
 w	e4b2301d	Timbre
 w	498d91d2	Mendekatkan suara mikrofon ke mikrofon studio: mengembalikan nada rendah dan tinggi, membuang dengung; jaringan Red Tune sendiri
 w	30a24efc	Seberapa banyak timbre diperbaiki: makin kecil makin dekat dengan suara asli mikrofon
@@ -423,13 +423,26 @@ w	03358ca6	Ketajaman
 w	a1b7e937	Seberapa sempit puncak yang ditangkap: lebih besar memotong tepat titik, lebih kecil memotong lebar dan lembut
 w	4cbd6984	Resonansi tetap
 w	2cc453f0	Dengarkan yang dipotong
+w	6e6e405e	Potong nada rendah
+w	0a841760	Yang masuk ke mikrofon hanya yang dibuang de-esser: terdengar apakah ia hanya mengambil desis. Mati sendiri saat halaman ditutup
+w	0fb4f9d5	Seret titik ke kiri dan kanan untuk frekuensi, putar roda untuk kemiringan. Semua yang di atas kurva dipotong
+w	fd924f27	dB/okt
+w	d98b476a	Di antara garis putus-putus adalah pita tempat ia mencari desis. Di atas: seberapa banyak yang dibuang sekarang
+w	bf53de9e	Kemiringan
+w	df2e41a2	Berapa desibel yang hilang tiap oktaf di bawah frekuensi potong: makin besar, nada rendah terpotong makin curam
+w	bddc3884	Pembersihan suara
+w	5957019f	Rantai studio
+w	ccd83d73	Meratakan level keseluruhan sebelum kompresor: suara pelan dan keras saling mendekat, kompresor tinggal menuntaskan
+w	fee76c63	Membuang dengung kipas dan meja sebelum gerbang dan kompresor, supaya keduanya berhenti bereaksi terhadapnya
+w	94217554	Frekuensi potong
+w	1b2e10a5	Di bawahnya suara dipotong, 24 dB per oktaf: suara vokal mulai di atasnya, dengung ada di bawahnya
 w	f21deda4	Hanya yang dibuang peredam yang masuk ke mikrofon: jadi terdengar di mana resonansinya. Mati sendiri saat halaman ditutup
 w	688e98f9	Efek berasal dari build lama: peredam resonansi akan bekerja setelah suara Windows dimulai ulang
 w	9d3244f6	Lepas
 w	756e0c76	Peredam resonansi mati
 w	a2c60d57	Serangan: seberapa cepat potongan mendalam ketika resonansi berbunyi
 w	23f37a3e	Lepas: seberapa cepat potongan melepas ketika resonansi mereda
-w	4727e7d8	Titik ke atas: resonansi di sana ditangkap lebih dini dan dalam; ke bawah: lebih jarang; di luar potongan tidak ada yang disentuh. Di atas tampak apa yang sedang dipotong
+w	2585ea9b	Titik ke atas: yang menonjol di sana ditekan lebih kuat; ke bawah: lebih lemah; di luar potongan tidak ada yang disentuh. Di atas tampak apa yang sedang dipotong sekarang
 w	34e84ab8	 · belum menemukan yang tetap
 w	80b1e5c1	 · ditemukan: 
 w	73ea02f5	Podcast
@@ -446,7 +459,7 @@ w	120b3d07	 dB, latar
 w	6d2bc073	 dB. Setelan sudah diterapkan; Ctrl+Z mengembalikan yang lama
 w	90e895ad	Setelah pemrosesan, Windows masih menambah 
 w	5dd2d1fe	 dB (volume mikrofon): limiter bukan lagi tahap terakhir
-w	c983bc18	Gema
+w	40a28d3f	Penghapus gema
 w	183562a5	Pra-kompresor
 w	9c07f315	Karakter pra-kompresor
 w	3b9fe70c	Campuran pra-kompresor
@@ -509,7 +522,7 @@ w	0c17150a	halus
 w	7cc5b025	tegak
 w	a1d9f905	Menghapus ekor gema ruangan setelah kata-kata; mendeteksi sendiri berapa lama ruangan bergema
 w	378e79f0	Seberapa pelan ekor ruangan: lebih banyak lebih kering, tetapi suara bisa terdengar berair
-w	4725083c	Efek masih versi lama: penghapus gema bekerja setelah suara Windows dimulai ulang
+w	b45c5be9	Efek masih versi lama: penghapus gema bekerja setelah suara Windows dimulai ulang
 w	60768c00	Derau
 w	7aa9a914	Peredam derau
 w	4caeb4ef	Kekuatan

@@ -1,0 +1,4 @@
+{
+"wbf53de9e": {"es":"Pendiente","pt":"Inclinação","zh":"斜率","ko":"기울기","th":"ความชัน","vi":"Độ dốc","id":"Kemiringan"},
+"wdf2e41a2": {"es":"Cuántos decibelios se quitan por cada octava por debajo de la frecuencia de corte: más hace que los graves terminen de forma más brusca","pt":"Quantos decibéis saem a cada oitava abaixo da frequência de corte: mais faz os graves terminarem de forma mais brusca","zh":"截止频率以下每个倍频程衰减多少分贝：数值越大，低频切得越陡","ko":"차단 주파수 아래로 옥타브마다 몇 데시벨씩 줄어드는지: 클수록 저음이 더 가파르게 끊깁니다","th":"ลดกี่เดซิเบลต่อทุกอ็อกเทฟที่ต่ำกว่าความถี่ตัด: ยิ่งมาก เสียงต่ำยิ่งถูกตัดชันขึ้น","vi":"Mỗi quãng tám dưới tần số cắt giảm bao nhiêu decibel: càng lớn thì âm trầm bị cắt càng gắt","id":"Berapa desibel yang hilang tiap oktaf di bawah frekuensi potong: makin besar, nada rendah terpotong makin curam"}
+}

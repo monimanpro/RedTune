@@ -20,8 +20,9 @@
 /* 27.11: 9 = the own network is in this build (RTD_OWN, see rtdsp.h); a build without its weights stays 8;
    10 = its weights have the room's answer too (RTD_ROOMNET: the reverb remover by the network, RTA_ROOMNET) */
 #if defined(RTD_TONE)
-#define RTA_VERSION 12u     /* 28.11: the microphone's tone mended by the own network's third answer (RTA_TONE), meters toneLo / toneHi (11);
-                               12: the resonance suppressor (RTA_RESO, layout 6) */
+#define RTA_VERSION 13u     /* 28.11: the microphone's tone mended by the own network's third answer (RTA_TONE), meters toneLo / toneHi (11);
+                               12: the resonance suppressor (RTA_RESO, layout 6);
+                               13 (29.11): the low cut (RTA_LOWCUT) and the microphone's order (RTA_MICCHAIN) */
 #elif defined(RTD_ROOMNET)
 #define RTA_VERSION 10u
 #elif defined(RTD_OWN)
@@ -417,10 +418,10 @@ private:
         m->dsDb = dsp->dsMin;
         for (int i = 0; i < 3; i++) { m->c2Gr[i] = dsp->c2Min[i]; m->c2Lv[i] = dsp->c2LvNow[i]; }
         m->toneLo = dsp->toneLoNow; m->toneHi = dsp->toneHiNow;
-        for (int c = 0; c < RTA_RSCELLS; c++)
+        for (int c = 0; c < RTA_RSBINS; c++)
         {
-            const float a = dsp->reso.cellCut[c] * 10.f + 0.5f, l = dsp->reso.cellLearn[c] * 10.f + 0.5f;
-            m->rsCut[c] = (uint8_t)(a > 255 ? 255 : a < 0 ? 0 : a); m->rsLearn[c] = (uint8_t)(l > 255 ? 255 : l < 0 ? 0 : l);
+            const float a = dsp->reso.binCut[c] * 10.f + 0.5f;
+            m->rsCut[c] = (uint8_t)(a > 255 ? 255 : a < 0 ? 0 : a);
         }
         m->pid = GetCurrentProcessId(); m->version = RTA_VERSION; m->faults = dsp->faults; m->ringPos = ringPos;
         m->beat++;

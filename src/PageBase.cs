@@ -74,9 +74,24 @@ namespace RedTune
             return c;
         }
 
+        // 29.11 («Звук → Микрофон»: an effect is one row, its settings fold away under it): a control already on the page
+        // stands this far in from the left (units of Theme.S; 0: as the others), with another gap before it when one
+        // is given. The settings of a block are seen to belong to the row above them.
+        readonly Dictionary<Control, int> indents = new Dictionary<Control, int>();
+        public void Indent(Control c, int units, int gapBefore = -1)
+        {
+            int was; bool same = (indents.TryGetValue(c, out was) ? was : 0) == units;
+            if (units == 0) indents.Remove(c); else indents[c] = units;
+            int i = items.FindIndex(kv => kv.Key == c);
+            if (gapBefore >= 0 && i >= 0 && items[i].Value != gapBefore) { items[i] = new KeyValuePair<Control, int>(c, gapBefore); same = false; }
+            if (!same) Relayout();
+        }
+        int IndentOf(Control c) { int v; return indents.TryGetValue(c, out v) ? Theme.S(v) : 0; }
+
         // for pages that rebuild a list (Автозагрузка): takes the control out of the stack and frees it
         public void Remove(Control c)
         {
+            indents.Remove(c);
             items.RemoveAll(kv => kv.Key == c);
             spots.Remove(c);
             Controls.Remove(c);
@@ -205,7 +220,7 @@ namespace RedTune
             {
                 var pic = new Bitmap(c.Width, c.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb); // the quick kind to draw
                 c.DrawToBitmap(pic, new Rectangle(0, 0, pic.Width, pic.Height));
-                var gh = new Ghost { Pic = pic, X = Theme.S(Side), Y = y, W = pic.Width, H = pic.Height };
+                var gh = new Ghost { Pic = pic, X = Theme.S(Side) + IndentOf(c), Y = y, W = pic.Width, H = pic.Height };
                 gh.View = new GhostView { Pic = pic, BackColor = BackColor, Bounds = new Rectangle(gh.X, AutoScrollPosition.Y + gh.Y, gh.W, gh.H) };
                 Controls.Add(gh.View); gh.View.SendToBack(); // under the rows, which close in over it
                 gh.View.Update(); // painted now
@@ -376,9 +391,10 @@ namespace RedTune
                 else if (sp.To != cy) { sp.To = cy; start = true; }
                 sp.Was = true; sp.Placed = true;
                 int rowY = AutoScrollPosition.Y + (int)Math.Round(sp.Y);
-                if (LiveResize && kv.Key.Width != wide && (rowY + kv.Key.Height < -Theme.S(60) || rowY > ClientSize.Height + Theme.S(60)))
+                int ind = IndentOf(kv.Key), mine = Math.Max(Theme.S(120), wide - ind);   // 29.11: a block's settings stand further in
+                if (LiveResize && kv.Key.Width != mine && (rowY + kv.Key.Height < -Theme.S(60) || rowY > ClientSize.Height + Theme.S(60)))
                     { if (kv.Key.Top != rowY) kv.Key.Top = rowY; } // out of sight: the width comes when the drag ends
-                else kv.Key.Bounds = new Rectangle(Theme.S(Side), rowY, wide, kv.Key.Height);
+                else kv.Key.Bounds = new Rectangle(Theme.S(Side) + ind, rowY, mine, kv.Key.Height);
                 cy += kv.Key.Height;
             }
             if (start)

@@ -407,7 +407,7 @@ w	9b68a895	Método
 w	a9d59f7e	Simples
 w	5b48ab01	Simples: pelo decaimento do som, sem rede neural
 w	a0ce8077	Red Tune: nossa própria rede — distingue a voz do eco da sala; 20 ms depois se o supressor de ruído usar outro modelo
-w	d7b48c2d	O efeito é de uma versão anterior: o removedor de reverberação com a rede do Red Tune funciona depois que o som do Windows reiniciar
+w	dd7a1e66	O efeito é de uma versão anterior: o removedor de reverberação com a rede do Red Tune funciona depois que o som do Windows reiniciar
 w	e4b2301d	Timbre
 w	498d91d2	Aproxima o som do microfone ao de um de estúdio: devolve graves e agudos, tira ressonâncias; a rede própria do Red Tune
 w	30a24efc	Quanto o timbre é corrigido: menos fica mais perto do som do próprio microfone
@@ -423,13 +423,26 @@ w	03358ca6	Nitidez
 w	a1b7e937	Quão estreitos são os picos que apanha: mais dá cortes pontuais, menos dá cortes largos e suaves
 w	4cbd6984	Ressonâncias permanentes
 w	2cc453f0	Ouvir o que é cortado
+w	6e6e405e	Corte de graves
+w	0a841760	Só vai para o microfone o que o de-esser tira: assim se ouve se ele pega só as sibilantes. Desliga-se sozinho quando a página é fechada
+w	0fb4f9d5	Arraste o ponto para a esquerda e a direita para a frequência, gire a roda para a inclinação. Tudo o que fica acima da curva é cortado
+w	fd924f27	dB/oit
+w	d98b476a	Entre as linhas tracejadas fica a faixa onde ele procura as sibilantes. Em cima: quanto tira agora
+w	bf53de9e	Inclinação
+w	df2e41a2	Quantos decibéis saem a cada oitava abaixo da frequência de corte: mais faz os graves terminarem de forma mais brusca
+w	bddc3884	Limpeza da voz
+w	5957019f	Cadeia de estúdio
+w	ccd83d73	Nivela o volume geral antes do compressor: o baixo e o alto se aproximam, e ao compressor só resta finalizar
+w	fee76c63	Tira o ronco das ventoinhas e da mesa antes do gate e dos compressores, para que deixem de reagir a ele
+w	94217554	Frequência de corte
+w	1b2e10a5	Abaixo dela o som é cortado, 24 dB por oitava: a voz começa acima, o ronco fica abaixo
 w	f21deda4	Para o microfone vai só o que o supressor tira: assim se ouve onde está a ressonância. Desliga sozinho quando a página é fechada
 w	688e98f9	O efeito é de uma compilação antiga: o supressor de ressonâncias funciona depois de reiniciar o som do Windows
 w	9d3244f6	Retorno
 w	756e0c76	O supressor de ressonâncias está desligado
 w	a2c60d57	Ataque: em quanto tempo o corte ganha profundidade quando uma ressonância soa
 w	23f37a3e	Retorno: em quanto tempo o corte se solta quando a ressonância some
-w	4727e7d8	Ponto para cima: ali as ressonâncias são apanhadas mais cedo e mais fundo; para baixo: menos; além de um corte nada é tocado. Em cima vê-se o que é cortado agora
+w	2585ea9b	Ponto para cima: o que sobressai ali é abaixado com mais força; para baixo: com menos; além de um corte nada é tocado. Em cima vê-se o que é cortado agora
 w	34e84ab8	 · ainda não encontrou nada permanente
 w	80b1e5c1	 · encontrou: 
 w	73ea02f5	Podcast
@@ -446,7 +459,7 @@ w	120b3d07	 dB, fundo
 w	6d2bc073	 dB. As configurações foram aplicadas; Ctrl+Z traz as anteriores de volta
 w	90e895ad	Depois do processamento o Windows acrescenta mais 
 w	5dd2d1fe	 dB (o volume do microfone): o limitador já não é a última etapa
-w	c983bc18	Reverberação
+w	40a28d3f	Remover reverberação
 w	183562a5	Pré-compressor
 w	9c07f315	Caráter do pré-compressor
 w	3b9fe70c	Mistura do pré-compressor
@@ -509,7 +522,7 @@ w	0c17150a	suave
 w	7cc5b025	reto
 w	a1d9f905	Remove a cauda ressonante da sala depois das palavras; percebe sozinho quanto a sala ressoa
 w	378e79f0	Quanto a cauda da sala diminui: mais é mais seco, mas a voz pode soar aguada
-w	4725083c	O efeito é de uma versão anterior: o removedor de reverberação funciona depois que o som do Windows reiniciar
+w	b45c5be9	O efeito é de uma versão anterior: o removedor de reverberação funciona depois que o som do Windows reiniciar
 w	60768c00	Ruído
 w	7aa9a914	Supressor de ruído
 w	4caeb4ef	Intensidade

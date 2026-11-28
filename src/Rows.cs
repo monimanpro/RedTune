@@ -53,6 +53,26 @@ namespace RedTune
         // have round ends, and what stood at the usual distance from the side stood in the curve)
         public int Inset;
 
+        // 29.11 («Звук → Микрофон»): a row that is the head of a block whose settings fold away under it. Fold: null no
+        // mark; true folded (the mark points right), false open (it points down). Lead: room kept left of the title for
+        // the mark, also on heads that have nothing to fold, so their titles stand in one line. A click on the row
+        // itself (not on its controls) asks to fold or unfold: FoldClick.
+        public bool? Fold;
+        public int Lead;
+        public event EventHandler FoldClick;
+        bool foldHot;
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            bool hot = Fold.HasValue; if (hot != foldHot) { foldHot = hot; Cursor = hot ? Cursors.Hand : Cursors.Default; Invalidate(); }
+        }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); if (foldHot) { foldHot = false; Cursor = Cursors.Default; Invalidate(); } }
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            if (Fold.HasValue && e.Button == MouseButtons.Left) { var h = FoldClick; if (h != null) h(this, EventArgs.Empty); }
+        }
+
         // the height of the text part; a row whose controls don't fit beside the title is taller (Wrapped)
         int BaseHeight { get { return Theme.S(!string.IsNullOrEmpty(Extra) ? 84 : string.IsNullOrEmpty(Sub) ? 48 : 60); } }
 
@@ -92,7 +112,7 @@ namespace RedTune
             // They go under the text only when they would not leave the title even this little room, where the other
             // choice is to run over it and out of the card. It used to keep up to 200 px for the title, so rows broke
             // in two long before they had to.
-            int titleRoom = Math.Min(Theme.S(72), TextRenderer.MeasureText(L.T(Title ?? ""), Theme.Body).Width) + Theme.S(16 + 12) + Inset;
+            int titleRoom = Math.Min(Theme.S(72), TextRenderer.MeasureText(L.T(Title ?? ""), Theme.Body).Width) + Theme.S(16 + 12) + Inset + Theme.S(Lead);
             wrapped = vis.Count > 0 && Width > 0 && need + titleRoom + (Theme.S(14) + Inset) > Width;
             if (wrapped)
             {
@@ -177,6 +197,21 @@ namespace RedTune
             }
         }
 
+        // The row's card alone, without its text: its own background, and the piece of it under a control that stands
+        // in the row and has no flat colour to lie on (LampButton). The text is not here on purpose: TextRenderer does
+        // not follow the Graphics' shift, so through a shifted Graphics it landed beside the lamp.
+        public void PaintCard(Graphics g)
+        {
+            bool inBlock = Parent is IBackdrop;
+            g.Clear(inBlock ? Parent.BackColor : BackColor);
+            if (inBlock) return;
+            var sm = g.SmoothingMode; g.SmoothingMode = SmoothingMode.AntiAlias;
+            var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+            Theme.Fill(g, r, Theme.S(8), WarnStyle ? Theme.WarningBg : Theme.Card);
+            Theme.Stroke(g, r, Theme.S(8), WarnStyle ? Color.FromArgb(0x6b, 0x55, 0x1f) : Theme.Border);
+            g.SmoothingMode = sm;
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -185,15 +220,21 @@ namespace RedTune
             // The row's own card showed inside it, with the page colour in its corners and another radius: two cards
             // of two shapes, one in the other (the user's screenshot)
             bool inBlock = Parent is IBackdrop;
-            if (!glass) g.Clear(inBlock ? Parent.BackColor : BackColor);
+            if (!glass) PaintCard(g);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            if (!glass && !inBlock)
+            int x = Theme.S(16) + Inset + Theme.S(Lead), w = Math.Max(0, TextRight - x);
+            if (foldHot && !glass && !inBlock) Theme.Stroke(g, r, Theme.S(8), Theme.Muted);   // under the mouse: it can be folded
+            if (Fold.HasValue)
             {
-                Theme.Fill(g, r, Theme.S(8), WarnStyle ? Theme.WarningBg : Theme.Card);
-                Theme.Stroke(g, r, Theme.S(8), WarnStyle ? Color.FromArgb(0x6b, 0x55, 0x1f) : Theme.Border);
+                // the mark: a small angle left of the title, pointing right (folded) or down (open)
+                float cx = Theme.S(16) + Inset + Theme.S(7), cy = BaseHeight / 2f, a = Theme.S(4.5f);
+                using (var pen = new Pen(foldHot ? Theme.Text : Theme.Text2, Theme.S(1.6f)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                {
+                    if (Fold.Value) g.DrawLines(pen, new[] { new PointF(cx - a / 2, cy - a), new PointF(cx + a / 2, cy), new PointF(cx - a / 2, cy + a) });
+                    else g.DrawLines(pen, new[] { new PointF(cx - a, cy - a / 2), new PointF(cx, cy + a / 2), new PointF(cx + a, cy - a / 2) });
+                }
             }
-            int x = Theme.S(16) + Inset, w = Math.Max(0, TextRight - x);
             // a row that does nothing right now (Enabled = false): grey text
             Color title = !Enabled ? Theme.Muted : WarnStyle ? Theme.Warning : Theme.Text, sub = !Enabled ? Theme.Muted : Theme.Text2;
             if (!string.IsNullOrEmpty(Extra))

@@ -28,7 +28,7 @@ namespace RedTune
         int hot = -1, drag = -1; bool armed; Part hotPart, dragPart; int dragY; float dragFrom; int wheelAcc;
         float[] spec; bool specOn;
         bool demo;              // the off-screen render's made-up cut stays (Demo)
-        float[] cut, learn;     // by cell (SoundMeters.RsCut / RsLearn), dB >= 0; null: nothing to show
+        float[] cut;            // bin by bin (SoundMeters.RsCut, 47 Hz apart), dB >= 0; null: nothing to show
 
         public ResoGraph() { BackColor = Theme.Window; Height = Theme.S(250); }
 
@@ -167,11 +167,11 @@ namespace RedTune
 
         // a moment of the sound: the spectrum of what plays (dB per bin of AudioFx.Spectrum, null = nothing), what is cut
         // now and the learned part of it, by cell
-        public void Feed(double[] db, float[] cutNow, float[] learnNow)
+        public void Feed(double[] db, float[] cutNow)
         {
             if (demo) return;
             bool was = specOn || cut != null;
-            cut = cutNow; learn = learnNow;
+            cut = cutNow;
             if (db == null) { specOn = false; if (was || cut != null) LiveInvalidate(LiveArea); return; }
             var r = Plot; int n = Math.Max(1, r.Width);
             if (spec == null || spec.Length != n) { spec = new float[n]; for (int i = 0; i < n; i++) spec[i] = -120; }
@@ -198,12 +198,12 @@ namespace RedTune
         // for the off-screen render: a cut as a voice with a resonance at 2.1 kHz would show
         public void Demo()
         {
-            demo = true; cut = new float[SoundParams.ResoCells]; learn = new float[SoundParams.ResoCells];
-            for (int c = 0; c < cut.Length; c++)
+            demo = true; cut = new float[SoundParams.ResoBins];
+            for (int k = 0; k < cut.Length; k++)
             {
-                double f = SoundMeters.RsCellHz(c + 0.5), x = Math.Log(f / 2100, 2) * 5;
-                learn[c] = (float)(7 * Math.Exp(-x * x));
-                cut[c] = learn[c] + (float)(f > 500 && f < 9000 ? 1.2 + 1.5 * Math.Abs(Math.Sin(c * 0.9)) : 0);
+                // narrow cuts here and there, a deeper one at 2.1 kHz
+                double f = SoundMeters.RsBinHz(k), x = (f - 2100) / 70;
+                cut[k] = (float)(7 * Math.Exp(-x * x)) + (float)(f > 500 && f < 9000 && k % 11 == 3 ? 1.5 + 2.5 * Math.Abs(Math.Sin(k * 0.9)) : 0);
             }
             Invalidate();
         }
@@ -270,19 +270,22 @@ namespace RedTune
                     else if (!off && a >= 0) { float x0 = a == 0 ? r.X : curve[a].X, x1 = i > steps ? r.Right : curve[i - 1].X; g.FillRectangle(shade, x0, r.Y, Math.Max(1, x1 - x0), r.Height); a = -1; }
                 }
             }
-            // what is cut now, hanging from the top; the learned part of it as a line
+            // what is cut now, hanging from the top: the cut of every bin as the effect applies it (29.11, the user of the
+            // picture by cells: «ты не можешь показывать именно то, что убираешь?»), a point per bin joined by lines
             if (!Dim && cut != null)
             {
-                var top = new List<PointF> { new PointF(r.X, r.Y) }; var ln = new List<PointF>(); bool any = false, anyL = false;
-                for (int c = 0; c < cut.Length; c++)
+                var top = new List<PointF> { new PointF(r.X, r.Y) }; bool any = false;
+                for (int k = 1; k < cut.Length; k++)
                 {
-                    float x = X(SoundMeters.RsCellHz(c + 0.5));
-                    top.Add(new PointF(x, CutY(cut[c]))); if (cut[c] > 0.15f) any = true;
-                    if (learn != null && c < learn.Length) { ln.Add(new PointF(x, CutY(learn[c]))); if (learn[c] > 0.3f) anyL = true; }
+                    double f = SoundMeters.RsBinHz(k); if (f < 80 || f > 20500) continue;
+                    top.Add(new PointF(X(f), CutY(cut[k]))); if (cut[k] > 0.15f) any = true;
                 }
                 top.Add(new PointF(r.Right, r.Y));
-                if (any) using (var b = new SolidBrush(Color.FromArgb(96, Theme.Warning))) g.FillPolygon(b, top.ToArray());
-                if (anyL && ln.Count > 1) using (var pen = new Pen(Theme.Warning, Theme.S(1.6f)) { LineJoin = LineJoin.Round }) g.DrawLines(pen, ln.ToArray());
+                if (any)
+                {
+                    using (var b = new SolidBrush(Color.FromArgb(110, Theme.Warning))) g.FillPolygon(b, top.ToArray());
+                    using (var pen = new Pen(Theme.Warning, Theme.S(1.2f)) { LineJoin = LineJoin.Round }) g.DrawLines(pen, top.ToArray());
+                }
             }
             using (var pen = new Pen(line, Theme.S(2)) { LineJoin = LineJoin.Round }) g.DrawLines(pen, curve);
             g.Clip = clip;
@@ -319,7 +322,7 @@ namespace RedTune
                 hint = L.T(EqGraph.Kinds[Math.Max(1, Math.Min(5, b.Type))]) + " · " + EqGraph.Hz(b.Freq) + (b.HasGain ? " · " + Gain(b.Gain) : "") + " · "
                     + (b.Type == 1 ? L.T("ширина Q ") + b.Q.ToString("0.##", CultureInfo.InvariantCulture) : EqGraph.SlopeText(b)) + " · " + L.T("колесо меняет ширину, правая кнопка — вид фильтра");
             }
-            else hint = "Точка вверх — резонансы там ловятся раньше и глубже, вниз — реже; за срезом ничего не трогается. Сверху — что срезается сейчас";
+            else hint = "Точка вверх — то, что там торчит, прижимается сильнее, вниз — слабее; за срезом ничего не трогается. Сверху — что срезается сейчас";
             Theme.Text1(g, hint, Theme.Small, new Rectangle(r.X, r.Bottom + Theme.S(28), Width - r.X - Theme.S(14), Theme.S(22)), Theme.Text2);
         }
     }

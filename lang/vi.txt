@@ -407,7 +407,7 @@ w	9b68a895	Cách
 w	a9d59f7e	Đơn giản
 w	5b48ab01	Đơn giản: dựa vào độ tắt dần của âm thanh, không dùng mạng nơ-ron
 w	a0ce8077	Red Tune: mạng của riêng chúng tôi — phân biệt giọng nói với tiếng vọng của phòng; trễ hơn 20 ms khi khử ồn dùng mô hình khác
-w	d7b48c2d	Bộ xử lý là bản cũ: khử vang bằng mạng Red Tune sẽ hoạt động sau khi khởi động lại âm thanh Windows
+w	dd7a1e66	Bộ xử lý là bản cũ: khử vang bằng mạng Red Tune sẽ hoạt động sau khi khởi động lại âm thanh Windows
 w	e4b2301d	Âm sắc
 w	498d91d2	Đưa âm thanh micro gần với micro phòng thu: trả lại dải trầm và dải cao, bỏ tiếng ù hộp; mạng riêng của Red Tune
 w	30a24efc	Chỉnh âm sắc nhiều đến đâu: càng ít càng gần âm thanh gốc của micro
@@ -423,13 +423,26 @@ w	03358ca6	Độ sắc
 w	a1b7e937	Bắt các đỉnh hẹp đến mức nào: nhiều hơn thì cắt đúng điểm, ít hơn thì cắt rộng và mềm
 w	4cbd6984	Cộng hưởng thường trực
 w	2cc453f0	Nghe phần bị cắt
+w	6e6e405e	Cắt âm trầm
+w	0a841760	Chỉ phần bộ khử âm xuýt loại bỏ mới đi vào micro: nghe được nó có chỉ lấy âm xuýt hay không. Tự tắt khi đóng trang
+w	0fb4f9d5	Kéo điểm sang trái phải để chỉnh tần số, lăn bánh xe để chỉnh độ dốc. Mọi thứ phía trên đường cong đều bị cắt
+w	fd924f27	dB/quãng tám
+w	d98b476a	Giữa hai đường đứt nét là dải nơi nó tìm âm xuýt. Phía trên: hiện đang lấy đi bao nhiêu
+w	bf53de9e	Độ dốc
+w	df2e41a2	Mỗi quãng tám dưới tần số cắt giảm bao nhiêu decibel: càng lớn thì âm trầm bị cắt càng gắt
+w	bddc3884	Làm sạch giọng nói
+w	5957019f	Chuỗi phòng thu
+w	ccd83d73	San bằng mức âm tổng thể trước bộ nén: tiếng nhỏ và tiếng to xích lại gần nhau, bộ nén chỉ còn việc hoàn tất
+w	fee76c63	Loại bỏ tiếng ù của quạt và mặt bàn trước cổng chặn và các bộ nén, để chúng không còn phản ứng với nó
+w	94217554	Tần số cắt
+w	1b2e10a5	Dưới tần số này âm thanh bị cắt, 24 dB mỗi quãng tám: giọng nói bắt đầu ở phía trên, tiếng ù nằm phía dưới
 w	f21deda4	Chỉ phần bộ nén cộng hưởng loại bỏ mới đi vào micro: nhờ vậy nghe được cộng hưởng nằm ở đâu. Tự tắt khi trang đóng
 w	688e98f9	Hiệu ứng thuộc bản dựng cũ: bộ nén cộng hưởng sẽ hoạt động sau khi khởi động lại âm thanh của Windows
 w	9d3244f6	Nhả
 w	756e0c76	Bộ nén cộng hưởng đang tắt
 w	a2c60d57	Tấn công: mức cắt sâu xuống nhanh đến đâu khi cộng hưởng vang lên
 w	23f37a3e	Nhả: mức cắt buông ra nhanh đến đâu khi cộng hưởng lắng xuống
-w	4727e7d8	Điểm lên trên: cộng hưởng ở đó bị bắt sớm và sâu hơn; xuống dưới: ít hơn; ngoài đường cắt thì không đụng tới gì. Phía trên là phần đang bị cắt lúc này
+w	2585ea9b	Điểm lên trên: những gì nhô ra ở đó bị ép mạnh hơn; xuống dưới: nhẹ hơn; ngoài đường cắt thì không đụng tới. Phía trên là phần đang bị cắt lúc này
 w	34e84ab8	 · chưa tìm thấy gì thường trực
 w	80b1e5c1	 · đã tìm thấy: 
 w	73ea02f5	Podcast
@@ -446,7 +459,7 @@ w	120b3d07	 dB, nền
 w	6d2bc073	 dB. Đã áp dụng cài đặt; Ctrl+Z sẽ trả lại cài đặt cũ
 w	90e895ad	Sau khi xử lý, Windows còn cộng thêm 
 w	5dd2d1fe	 dB (âm lượng micro): bộ giới hạn không còn là tầng cuối
-w	c983bc18	Tiếng vang
+w	40a28d3f	Khử vang
 w	183562a5	Bộ nén trước
 w	9c07f315	Tính chất bộ nén trước
 w	3b9fe70c	Trộn của bộ nén trước
@@ -509,7 +522,7 @@ w	0c17150a	mượt
 w	7cc5b025	thẳng
 w	a1d9f905	Loại bỏ đuôi vang của căn phòng sau lời nói; tự nhận biết phòng vang bao lâu
 w	378e79f0	Đuôi vang của phòng giảm bao nhiêu: nhiều hơn thì khô hơn, nhưng giọng có thể nghe như bị nước
-w	4725083c	Bộ xử lý là bản cũ: khử vang sẽ hoạt động sau khi khởi động lại âm thanh Windows
+w	b45c5be9	Bộ xử lý là bản cũ: khử vang sẽ hoạt động sau khi khởi động lại âm thanh Windows
 w	60768c00	Tiếng ồn
 w	7aa9a914	Khử ồn
 w	4caeb4ef	Cường độ

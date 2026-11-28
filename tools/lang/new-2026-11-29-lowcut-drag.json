@@ -1,0 +1,4 @@
+{
+"w0fb4f9d5": {"es":"Arrastra el punto a izquierda y derecha para la frecuencia, gira la rueda para la pendiente. Todo lo que queda por encima de la curva se corta","pt":"Arraste o ponto para a esquerda e a direita para a frequência, gire a roda para a inclinação. Tudo o que fica acima da curva é cortado","zh":"左右拖动该点调节频率，滚轮调节斜率。曲线以上的部分都被切除","ko":"점을 좌우로 끌면 주파수, 휠을 돌리면 기울기가 바뀝니다. 곡선 위쪽은 모두 잘립니다","th":"ลากจุดไปซ้ายขวาเพื่อปรับความถี่ หมุนล้อเพื่อปรับความชัน ทุกอย่างที่อยู่เหนือเส้นโค้งจะถูกตัด","vi":"Kéo điểm sang trái phải để chỉnh tần số, lăn bánh xe để chỉnh độ dốc. Mọi thứ phía trên đường cong đều bị cắt","id":"Seret titik ke kiri dan kanan untuk frekuensi, putar roda untuk kemiringan. Semua yang di atas kurva dipotong"},
+"wfd924f27": {"es":"dB/oct","pt":"dB/oit","zh":"dB/倍频程","ko":"dB/oct","th":"dB/อ็อกเทฟ","vi":"dB/quãng tám","id":"dB/okt"}
+}

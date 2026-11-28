@@ -22,7 +22,9 @@ namespace RedTune
 
         readonly DropButton devBtn = new DropButton(), presetBtn = new DropButton();
         readonly FlatButton makeDefault = new FlatButton("Сделать основным"), savePreset = new FlatButton("Сохранить как…"), dropPreset = new FlatButton("Удалить"), resetAll = new FlatButton("Сбросить"), remove = new FlatButton("Убрать");
-        readonly Toggle onT = new Toggle(), eqT = new Toggle(), compT = new Toggle(), limT = new Toggle(), muteT = new Toggle(), nahimicT = new Toggle();
+        // 29.11 (the user: «давай в звуке, вход и выход, поменяем все свитчеры на кнопки»): every switch of this page, on both
+        // tabs, is the round lamp button (LampButton) now: dark = off, burning = on
+        readonly LampButton onT = new LampButton(), eqT = new LampButton(), compT = new LampButton(), limT = new LampButton(), muteT = new LampButton(), nahimicT = new LampButton();
         readonly Slider vol = new Slider(0, 100, 50, "%"), thr = new Slider(-60, 0, -18, "дБ"), ratio = new Slider(10, 200, 30, ""),
             mk = new Slider(-12, 24, 0, "дБ"), split = new Slider(80, 600, 250, "Гц"), split2 = new Slider(1200, 12000, 4000, "Гц");
         // 19.11 (the user's wish): the compressor on the whole sound or in two or three bands, each with settings of its own.
@@ -38,14 +40,40 @@ namespace RedTune
         // compressor and limiter, and first in the chain a noise gate (its own section, only there)
         readonly PageTabs flowTabs = new PageTabs(0, "Вывод", "Микрофон");
         bool mic;
-        readonly Toggle gateT = new Toggle();
+        readonly LampButton gateT = new LampButton();
         readonly Slider gThr = new Slider(-90, 0, -50, "дБ") { WarpToKnob = true }, gRange = new Slider(-90, 0, -40, "дБ") { WarpToKnob = true },
             gRel = new Slider(10, 2000, 150, "мс") { WarpToKnob = true, Step = 10 };
-        SectionLabel gateLabel; Row gateRow, gThrRow, gRangeRow, gRelRow;
+        Row gateRow, gThrRow, gRangeRow, gRelRow;
+        // 29.11 (the user: the microphone's effects «разрослись… начинаешь запутываться визуально, а обыватель вообще
+        // утонет»; «давай делать визуализацию с новой цепочкой»): the microphone's tab is the chain itself.
+        //  - Top to bottom is the way the sound goes: noise, room, tone, resonances (they work by themselves: «Чистка
+        //    голоса»), then low cut, gate, equalizer, de-esser, pre-compressor, compressor, limiter («Студийная цепочка»).
+        //  - One row per effect, the block's head: its switch, and the one number that matters most where there is one
+        //    (the strength, the low cut's frequency, the limiter's ceiling). The rest of its settings and its picture
+        //    stand under it, further in from the left, and fold away: a click on the head (the angle left of the title).
+        //    Everything is folded when the program starts, so the whole chain is on one screen.
+        // The output's tab is as it was: nothing folds there, the limiter's switch stands right under the compressor's.
+        class Block { public string Key; public Row Head; public Control[] Kids; public Func<bool> On; public bool MicOnly; }
+        readonly List<Block> blocks = new List<Block>();
+        static readonly HashSet<string> openMic = new HashSet<string>();   // the blocks unfolded, kept while the program runs
+        readonly Dictionary<Control, bool> need = new Dictionary<Control, bool>();   // rows of a block that have a say of their own (ShowParts, ShowColor)
+        SectionLabel cleanLabel, studioLabel, eqLabel, compLabel;
+        bool? styledMic;
+        // the limiter's ceiling in its own row too (the fader in the compressor's picture stays): half dB steps
+        readonly Slider ceilS = new Slider(-24, 0, 0, "дБ") { WarpToKnob = true };
+        bool IsOpen(string key) { return openMic.Contains(key); }
+        bool Needed(Control c) { bool v; return !need.TryGetValue(c, out v) || v; }
+        // 29.11 (the user: «перед гейтом срезать низы»): the low cut, the first thing after the network's stages and
+        // right before the gate, as the sound goes (RTA_LOWCUT)
+        readonly LampButton lcT = new LampButton();
+        readonly Slider lcHz = new Slider(20, 400, 80, "Гц") { WarpToKnob = true, Step = 5 };
+        Row lcRow, lcSlopeRow;
+        readonly Segmented lcSeg = new Segmented("12", "24", "36", "48");   // dB per octave
+        const string LcSub = "Убирает гул вентиляторов и стола до гейта и компрессоров: они перестают на него реагировать";
         // 21.11 (the user's wish): the denoiser (RNNoise) before the gate, in the same section
-        readonly Toggle dnT = new Toggle();
+        readonly LampButton dnT = new LampButton();
         readonly Slider dnAmt = new Slider(0, 100, 100, "%") { WarpToKnob = true, Step = 5 };
-        Row dnRow, dnAmtRow;
+        Row dnRow;
         const string DnSub = "Нейросеть RNNoise убирает шум и во время речи: вентилятор, клавиатуру, улицу, гул";
         // 21.11 (the user): the model of the denoiser, RNNoise or DeepFilterNet 3
         // 27.11: the third model, Red Tune's own trained network (RTA_OWN; RedTune-devtools\denoiser)
@@ -57,13 +85,11 @@ namespace RedTune
             "RNNoise: лёгкая, 1 % ядра",
             "DeepFilterNet: чище в шуме, но 4 % ядра и на 30 мс позже",
             "Red Tune: своя сеть — чистит как DeepFilterNet, лёгкая как RNNoise" };
-        const string DnAmtRnn = "Сколько очищенного звука вместо исходного: меньше — голос естественнее";
-        const string DnAmtDfn = "Насколько глубоко можно убрать шум: меньше — голос естественнее";
         string DnSubNow { get { return p != null && p.DenoiseModel == 1 ? DnSubDfn : p != null && p.DenoiseModel == 2 ? DnSubOwn : DnSub; } }
         // 21.11 (the user, after Supertone Clear): the reverb remover, after the denoiser
-        readonly Toggle drT = new Toggle();
+        readonly LampButton drT = new LampButton();
         readonly Slider drAmt = new Slider(0, 100, 70, "%") { WarpToKnob = true, Step = 5 };
-        Row drRow, drAmtRow;
+        Row drRow;
         const string DrSub = "Убирает гулкий хвост комнаты после слов; сколько звучит комната, слышит сам";
         // 27.11 (the user: «добавить удаление реверба»): who takes the room off, the plain remover or Red Tune's own
         // network (its second answer, RTA_ROOMNET)
@@ -74,27 +100,30 @@ namespace RedTune
             "Red Tune: своя сеть — отличает голос от отзвука; с шумодавом другой модели на 20 мс позже" };
         // 28.11 (the user: «чтобы был не гул, а как будто качественная запись»): the microphone's tone mended by the own
         // network's third answer (RTA_TONE), after the reverb remover
-        readonly Toggle tnT = new Toggle();
+        readonly LampButton tnT = new LampButton();
         readonly Slider tnAmt = new Slider(0, 100, 100, "%") { WarpToKnob = true, Step = 5 };
-        Row tnRow, tnAmtRow;
+        Row tnRow;
         // 28.11 (the user: «динамический подавитель спектральных резонансов типа Soothe 2 … настраивать как эквалайзер»):
         // the resonance suppressor (RTA_RESO), after the tone: its switch, its picture with the sensitivity curve
         // (ResoGraph), depth and sharpness, the learned part, and «what is cut goes out» for finding a resonance by ear
-        readonly Toggle rsT = new Toggle(), rsLearnT = new Toggle(), rsListenT = new Toggle();
+        readonly LampButton rsT = new LampButton(); readonly LampButton rsListenT = new LampButton();   // 29.11 (the user): what is listened to is a lamp button, as the cores' on «Кривая»
         readonly Slider rsDepth = new Slider(0, 100, 50, "%") { WarpToKnob = true, Step = 5 }, rsSharp = new Slider(0, 100, 50, "%") { WarpToKnob = true, Step = 5 };
         readonly ResoGraph rgraph = new ResoGraph();
-        Row rsRow, rsDepthRow, rsSharpRow, rsLearnRow, rsListenRow;
+        Row rsRow, rsSharpRow, rsListenRow;
         const string RsSub = "Сам прижимает то, что торчит в голосе узким пиком: звон микрофона и комнаты, резкие ноты";
-        const string RsLearnSub = "Запоминает, что торчит на одной частоте всё время, и убирает это постоянно";
         const string TnSub = "Выравнивает звучание микрофона под студийный: возвращает низ и верх, убирает призвуки; своя сеть Red Tune";
         // 21.11 (the user): the de-esser, its own section after the equalizer
-        readonly Toggle dsT = new Toggle();
+        readonly LampButton dsT = new LampButton();
         // 21.11 (the user): the band from both sides, one track with two knobs
         readonly RangeSlider dsBand = new RangeSlider(2000, 20000, 6500, 10000) { Caption = (l, h) => KHz(l) + " – " + KHz(h) + " " + L.T("кГц") };
         static string KHz(int hz) { return (hz / 1000.0).ToString(hz % 1000 == 0 ? "0" : "0.#", CultureInfo.InvariantCulture); }
         readonly Slider dsThr = new Slider(-40, 0, -15, "дБ") { WarpToKnob = true },
             dsRange = new Slider(-24, 0, -8, "дБ") { WarpToKnob = true };
-        Row dsRow, dsHzRow, dsThrRow, dsRangeRow; SectionLabel dsLabel;   // 21.11 (the user): the microphone's only
+        Row dsRow, dsHzRow, dsThrRow, dsRangeRow;   // 21.11 (the user): the microphone's only
+        // 29.11 (the user: the de-esser's own picture and «слушать срезанное», its band off the equalizer's picture «так
+        // как они уже отдельные»; and a picture for the low cut): FxGraph for both, the listen switch as the suppressor's
+        readonly FxGraph dgraph = new FxGraph(FxGraph.Kind.DeEss), lgraph = new FxGraph(FxGraph.Kind.LowCut);
+        readonly LampButton dsListenT = new LampButton(); Row dsListenRow;
         const string DsSub = "Убирает резкие «с», «ш», «щ»: приглушает верх, только пока он выделяется";
         // 21.11 (the user): the compressor's character and its colour
         readonly Segmented chrSeg = new Segmented("Чистый", "FET", "Оптический", "Ламповый");
@@ -110,14 +139,14 @@ namespace RedTune
         // 21.11 (the user): the first compressor's mix (parallel compression), and the second compressor (microphones)
         readonly Slider mixS = new Slider(0, 100, 100, "%") { WarpToKnob = true, Step = 5 };
         Row mixRow;
-        readonly Toggle c2T = new Toggle();
+        readonly LampButton c2T = new LampButton();
         readonly Segmented c2Seg = new Segmented("Чистый", "FET", "Оптический", "Ламповый");
         readonly Slider c2Mix = new Slider(0, 100, 100, "%") { WarpToKnob = true, Step = 5 };
         // (the user: «exactly the same, with the pictures»): its own compressor's picture in the second's mode
         readonly CompGraph cgraph2 = new CompGraph { Second = true };
         readonly SoundParams c2View = new SoundParams();
         Row c2Row, c2ChrRow, c2MixRow;
-        const string C2Sub = "Жмёт первым, до эквалайзера, и готовит звук для компрессора; компрессор с лимитером остаётся последним";
+        const string C2Sub = "Выравнивает общий уровень перед компрессором: тихое и громкое сближаются, компрессору остаётся дожать";
         static readonly string[] ColSubs = {
             "Без окраски: звук как есть",
             "Лампа: тёплый, округлый, чётные гармоники",
@@ -125,7 +154,7 @@ namespace RedTune
             "Лента: гладкий, винтажный, мягко скругляет пики и чуть поднимает низ",
             "Трансформатор: плотный, жирный бас, верх остаётся чистым" };
         // 21.11 (the user's wish): hear the microphone through the default output while setting it (MicListen.Monitor)
-        readonly Toggle monT = new Toggle(); Row monRow;
+        readonly LampButton monT = new LampButton(); Row monRow;
         bool monAsking; // 21.11: the question is open; the status tick must not take the switch back meanwhile (the user: it went off by itself)
         const string MonSub = "Звук микрофона после обработки сразу идёт в устройство вывода: настройки слышно, пока их меняешь";
         const string PresetSubOut = "Все настройки обработки сразу; свои можно сохранить", PresetSubMic = PresetSubOut;
@@ -254,35 +283,45 @@ namespace RedTune
             presetRow = Row("Пресет", PresetSubOut, resetAll, dropPreset, savePreset, presetBtn);
             fitRow = Row("Под мой голос", FitSub, fitBtn);
             fitBtn.Click += (o, e) => { if (fitOn) FitEnd("Замер прерван"); else FitStart(); };
-            gateLabel = Section("Шум");
-            dnRow = Row("Шумодав", DnSub, dnT);
+            // 29.11: the blocks in the order the sound goes (see the fields above; the strip that showed the chain at a
+            // glance above them was taken out the same evening on the user's word)
+            cleanLabel = Section("Чистка голоса");
+            dnRow = Row("Шумодав", DnSub, dnAmt, dnT);
             dnModelRow = Row("Модель", DnModelSubs[0], dnModel);    // the words of the chosen model (ShowDenoise): all three in one line did not fit beside three buttons
             dnModel.Changed += (o, e) => { if (loading || dev == null || dnModel.Selected < 0) return; p.DenoiseModel = dnModel.Selected; Push(); ShowDenoise(); };
-            dnAmtRow = Row("Сила", DnAmtRnn, dnAmt);
             dnT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.Denoise = dnT.Checked; Push(); ShowFlow(); };
             dnAmt.Changed += (o, e) => { if (loading || dev == null) return; p.DenoiseAmount = dnAmt.Value; Push(); };
-            drRow = Row("Реверб", DrSub, drT);
+            drRow = Row("Дереверб", DrSub, drAmt, drT);   // 29.11 (the user: «давай не будем называть дереверб ревербом? вводит в заблуждение»)
             drModelRow = Row("Способ", DrModelSubs[0], drModel);
             drModel.Changed += (o, e) => { if (loading || dev == null || drModel.Selected < 0) return; p.DereverbModel = drModel.Selected; Push(); ShowDereverb(); };
-            drAmtRow = Row("Сила", "Насколько тише станет хвост комнаты: больше — суше, но голос может стать «водянистым»", drAmt);
             drT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.Dereverb = drT.Checked; Push(); ShowFlow(); };
             drAmt.Changed += (o, e) => { if (loading || dev == null) return; p.DereverbAmount = drAmt.Value; Push(); };
-            tnRow = Row("Тембр", TnSub, tnT);
-            tnAmtRow = Row("Сила", "Насколько сильно править тембр: меньше — ближе к звуку самого микрофона", tnAmt);
+            tnRow = Row("Тембр", TnSub, tnAmt, tnT);
             tnT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.Tone = tnT.Checked; Push(); ShowFlow(); };
             tnAmt.Changed += (o, e) => { if (loading || dev == null) return; p.ToneAmount = tnAmt.Value; Push(); };
-            rsRow = Row("Резонансы", RsSub, rsT);
+            rsRow = Row("Резонансы", RsSub, rsDepth, rsT);
             Add(rgraph);
-            rsDepthRow = Row("Сила", "Насколько рано и глубоко прижимать то, что торчит: больше — ровнее, но голос теряет яркость", rsDepth);
             rsSharpRow = Row("Острота", "Насколько узкие пики ловить: больше — точечные срезы, меньше — широкие и мягкие", rsSharp);
-            rsLearnRow = Row("Постоянные резонансы", RsLearnSub, rsLearnT);
             rsListenRow = Row("Слушать срезанное", "В микрофон идёт только то, что подавитель убирает: так слышно, где резонанс. Выключается само, когда страница закрыта", rsListenT);
             rsT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.Reso = rsT.Checked; if (!p.Reso && p.ResoListen) { p.ResoListen = false; loading = true; rsListenT.Set(false); loading = false; } rgraph.Dim = !p.Reso; rgraph.Invalidate(); Push(); ShowFlow(); };
             rsDepth.Changed += (o, e) => { if (loading || dev == null) return; p.ResoDepth = rsDepth.Value; Push(); };
             rsSharp.Changed += (o, e) => { if (loading || dev == null) return; p.ResoSharp = rsSharp.Value; Push(); };
-            rsLearnT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.ResoLearn = rsLearnT.Checked; Push(); };
             rsListenT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.ResoListen = rsListenT.Checked; Push(); };
             rgraph.Changed += (o, e) => { if (loading || dev == null) return; Push(); ShowPreset(); };
+
+            studioLabel = Section("Студийная цепочка");
+            lcRow = Row("Срез низа", LcSub, lcHz, lcT);
+            lcT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.LowCut = lcT.Checked; lgraph.Dim = !p.LowCut; lgraph.Invalidate(); Push(); ShowFlow(); };
+            lcHz.Changed += (o, e) => { if (loading || dev == null) return; p.LowCutHz = lcHz.Value; lgraph.Invalidate(); lgraph.Update(); Push(); };
+            Add(lgraph);
+            lgraph.Changed += (o, e) =>
+            {
+                if (loading || dev == null) return;
+                loading = true; lcHz.Value = (int)Math.Round(p.LowCutHz); lcSeg.Selected = Math.Max(1, Math.Min(4, p.LowCutSlope)) - 1; loading = false;
+                Push(); ShowPreset();
+            };
+            lcSlopeRow = Row("Крутизна", "Сколько децибел уходит на каждую октаву ниже частоты среза: больше — резче обрывается низ", lcSeg);
+            lcSeg.Changed += (o, e) => { if (loading || dev == null || lcSeg.Selected < 0) return; p.LowCutSlope = lcSeg.Selected + 1; lgraph.Invalidate(); Push(); };
             gateRow = Row("Гейт", GateSub, gateT);
             gThrRow = Row("Порог", "Тише этого звук глушится", gThr);
             gRangeRow = Row("Глубина", "Насколько тише становится звук под порогом", gRange);
@@ -291,19 +330,20 @@ namespace RedTune
             gThr.Changed += (o, e) => { if (loading || dev == null) return; p.GateThr = gThr.Value; Push(); };
             gRange.Changed += (o, e) => { if (loading || dev == null) return; p.GateRange = gRange.Value; Push(); };
             gRel.Changed += (o, e) => { if (loading || dev == null) return; p.GateRelease = gRel.Value; Push(); };
-            ShowFlow();
 
-            Section("Эквалайзер");
+            eqLabel = Section("Эквалайзер");   // (the output's tab only: on the microphone's the row itself is the block's head)
             eqRow = Row("Эквалайзер", "Точки на графике тянутся мышью: влево-вправо частота, вверх-вниз усиление. Колесо на точке меняет ширину", eqT);
             Add(graph);
             // 20.11: «Общее усиление» is no longer a row here: it is the first strip of the equalizer (EqGraph, Part.Master)
 
-            dsLabel = Section("Де-эссер");
             dsRow = Row("Де-эссер", DsSub, dsT);
+            Add(dgraph);
             dsHzRow = Row("Полоса", "Где искать шипящие: выше и ниже неё звук не трогается", dsBand);
             dsThrRow = Row("Порог", "Насколько верх должен выделяться из всего звука: ниже — срабатывает чаще", dsThr);
             dsRangeRow = Row("Глубина", "Насколько можно приглушить шипящие", dsRange);
-            dsT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.DeEss = dsT.Checked; Push(); ShowFlow(); ShowDeEss(); };
+            dsListenRow = Row("Слушать срезанное", "В микрофон идёт только то, что де-эссер убирает: так слышно, только ли шипящие он берёт. Выключается само, когда страница закрыта", dsListenT);
+            dsListenT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.DeEssListen = dsListenT.Checked; Push(); };
+            dsT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.DeEss = dsT.Checked; if (!p.DeEss && p.DeEssListen) { p.DeEssListen = false; loading = true; dsListenT.Set(false); loading = false; } Push(); ShowFlow(); ShowDeEss(); };
             dsBand.Changed += (o, e) => { if (loading || dev == null) return; p.DeEssHz = dsBand.Lo; p.DeEssHz2 = dsBand.Hi; Push(); ShowDeEss(); };
             dsThr.Changed += (o, e) => { if (loading || dev == null) return; p.DeEssThr = dsThr.Value; Push(); };
             dsRange.Changed += (o, e) => { if (loading || dev == null) return; p.DeEssRange = dsRange.Value; Push(); };
@@ -313,17 +353,15 @@ namespace RedTune
             c2Seg.Changed += (o, e) => { if (loading || dev == null || c2Seg.Selected < 0) return; p.C2Char = c2Seg.Selected; Push(); ShowComp2(); };
             c2Mix.Changed += (o, e) => { if (loading || dev == null) return; p.C2Mix = c2Mix.Value; c2View.Mix = p.C2Mix; Push(); };
 
-            Section("Компрессор и лимитер"); // 19.11: one section and one picture for both (the user's wish)
-            // 21.11 (the user): the pre-compressor (microphones) first, in the order of the chain: it, the compressor, the limiter
+            compLabel = Section("Компрессор и лимитер"); // 19.11: one section and one picture for both (the user's wish); the output's tab only
+            // 29.11: the pre-compressor (microphones) stands where it works, right before the compressor, with its rows
+            // and picture under it; then the compressor with its own; the limiter last (on the output's tab its switch
+            // is moved back right under the compressor's, as the user asked 20.11: ShowFlow)
             c2Row = Row("Предкомпрессор", C2Sub, c2T);
-            compRow = Row("Компрессор", "Убавляет громкие места: тихое слышнее, громкое не бьёт по ушам", compT);
-            // 20.11 (the user's wish): the limiter's switch right under the compressor's; its ceiling is a fader in the picture,
-            // right of the monitor (CompGraph, Part.CeilFader), no longer a row
-            limRow = Row("Лимитер", "Не выпускает звук выше потолка, сколько бы ни поднял эквалайзер: без хрипа и перегруза", limT);
-            // the second compressor's rows and picture before the main one's: it comes first in the chain
             c2ChrRow = Row("Характер предкомпрессора", ChrSubs[2], c2Seg);
             c2MixRow = Row("Смешение предкомпрессора", "Сколько сжатого звука в итоге: меньше — рядом остаётся несжатый (параллельное сжатие)", c2Mix);
             Add(cgraph2);
+            compRow = Row("Компрессор", "Убавляет громкие места: тихое слышнее, громкое не бьёт по ушам", compT);
             chrRow = Row("Характер", ChrSubs[0], chrSeg);
             colRow = Row("Окраска", ColSubs[0], colBtn);
             colAmtRow = Row("Сила окраски", "Чем громче звук, тем сильнее окраска; работает вместе с компрессором", colAmt);
@@ -372,6 +410,32 @@ namespace RedTune
             // 19.11: the attack, the release and the knee have no rows any more (the user's wish): they are the dials of the picture
             mk.Caption = v => Signed(v, "дБ");
             mkRow = Row("Усиление после", "Возвращает громкость, которую забрало сжатие", mk);
+            // 20.11 (the user's wish): the limiter's ceiling is a fader in the compressor's picture, right of the monitor
+            // (CompGraph, Part.CeilFader); 29.11: on the microphone's tab, where that picture folds away, also a slider
+            // in the limiter's own row
+            ceilS.Caption = v => (v == 0 ? "" : "−") + (Math.Abs(v) / 2.0).ToString("0.#", CultureInfo.InvariantCulture) + " дБ";
+            limRow = Row("Лимитер", "Не выпускает звук выше потолка, сколько бы ни поднял эквалайзер: без хрипа и перегруза", ceilS, limT);
+            ceilS.Changed += (o, e) => { if (loading || dev == null) return; p.Ceil = ceilS.Value / 2f; cgraph.Invalidate(); Push(); ShowPreset(); };
+
+            // the blocks, in the chain's order: the head, what folds away under it, whether it is on
+            Action<string, Row, bool, Func<bool>, Control[]> block = (key, head, micOnly, on, kids) =>
+            {
+                var b = new Block { Key = key, Head = head, MicOnly = micOnly, On = on, Kids = kids };
+                blocks.Add(b);
+                head.FoldClick += (o, e) => { if (!mic) return; if (!openMic.Remove(key)) openMic.Add(key); ShowFlow(); };
+            };
+            block("dn", dnRow, true, () => p != null && p.Denoise, new Control[] { dnModelRow });
+            block("dr", drRow, true, () => p != null && p.Dereverb, new Control[] { drModelRow });
+            block("tn", tnRow, true, () => p != null && p.Tone, new Control[0]);
+            block("rs", rsRow, true, () => p != null && p.Reso, new Control[] { rgraph, rsSharpRow, rsListenRow });
+            block("lc", lcRow, true, () => p != null && p.LowCut, new Control[] { lgraph, lcSlopeRow });
+            block("gate", gateRow, true, () => p != null && p.Gate, new Control[] { gThrRow, gRangeRow, gRelRow });
+            block("eq", eqRow, false, () => p != null && p.Eq, new Control[] { graph });
+            block("ds", dsRow, true, () => p != null && p.DeEss, new Control[] { dgraph, dsHzRow, dsThrRow, dsRangeRow, dsListenRow });
+            block("c2", c2Row, true, () => p != null && p.Comp2, new Control[] { c2ChrRow, c2MixRow, cgraph2 });
+            block("comp", compRow, false, () => p != null && p.Comp, new Control[] { chrRow, colRow, colAmtRow, mixRow, cgraph, partsRow, bandRow, split1Row, split2Row, thrRow, ratioRow, mkRow });
+            block("lim", limRow, false, () => p != null && p.Limit, new Control[0]);
+            ShowFlow();
 
 
             sysLabel = Section("Система"); // 21.11: hidden with its two rows (the user's wish)
@@ -406,6 +470,7 @@ namespace RedTune
                 if (p.Split > 0) split.Value = (int)Math.Round(p.Split); // a split dragged in the picture
                 if (p.Split2 > 0) split2.Value = (int)Math.Round(p.Split2);
                 cgraph.Ghost1 = split.Value; cgraph.Ghost2 = split2.Value;
+                ceilS.Value = (int)Math.Round(p.Ceil * 2);   // the ceiling's fader moved in the picture
                 loading = false;
                 ShowParts(); // the rows of the splits follow the number of bands
                 Push(); ShowPreset();
@@ -501,7 +566,7 @@ namespace RedTune
             colBtn.Set(items, p.ColorAuto ? 0 : p.ColorType + 1);
             string ss = (p.ColorAuto ? L.T("По характеру. ") : "") + L.T(ColSubs[now]); if (colRow.Sub != ss) colRow.SetSub(ss);
             bool show = now > 0;
-            if (colAmtRow.Visible != show) { colAmtRow.Visible = show; Relayout(); }
+            if (Needed(colAmtRow) != show) { need[colAmtRow] = show; ShowFlow(); }
             colRow.PerformLayout();
         }
 
@@ -509,15 +574,13 @@ namespace RedTune
         void ShowDeEss()
         {
             if (p == null) return;
-            graph.DsOn = p.DeEss && mic; graph.DsLo = p.DeEssHz; graph.DsHi = p.DeEssHz2; if (!p.DeEss) graph.DsDb = 0;
-            graph.Invalidate();
+            dgraph.P = p; dgraph.Dim = !p.DeEss; dgraph.Invalidate();
         }
 
         // the denoiser's words follow its model (the strength means a mix for RNNoise, a depth for DeepFilterNet)
         void ShowDenoise()
         {
             if (dnRow == null || p == null) return;
-            if (dnAmtRow.Sub != (p.DenoiseModel == 1 ? DnAmtDfn : DnAmtRnn)) dnAmtRow.SetSub(p.DenoiseModel == 1 ? DnAmtDfn : DnAmtRnn);
             if (dnRow.Sub != DnSubNow) dnRow.SetSub(DnSubNow);
             string ms = DnModelSubs[p.DenoiseModel < 0 || p.DenoiseModel > 2 ? 0 : p.DenoiseModel];
             if (dnModelRow.Sub != ms) dnModelRow.SetSub(ms);
@@ -542,32 +605,47 @@ namespace RedTune
         // --page-png sound with RT_MIC=1: the «Микрофон» tab, as a click on it
         internal void ShowMic() { if (mic) return; flowTabs.Selected = 1; mic = true; dev = null; Reload(); ShowFlow(); }
         // the off-screen render (RT_C2=1): the second compressor shown switched on, nothing written
-        internal void ShowComp2Demo() { if (p == null) return; p.Comp2 = true; loading = true; c2T.Set(true); loading = false; ShowFlow(); ShowComp2(); }
+        internal void ShowComp2Demo() { if (p == null) return; p.Comp2 = true; loading = true; c2T.Set(true); loading = false; OpenBlock("c2"); ShowComp2(); }
 
-        // the rows that belong to the kind of device shown: the gate only on a microphone, its sliders only while it is on
+        // 29.11: what stands on the tab shown. The microphone's: the chain's strip, every block's head, and under a
+        // head its settings while the block is unfolded (whether the effect is on or off: they can be set before it is
+        // switched on). The output's: the equalizer, the compressor and the limiter as before, nothing folds.
         void ShowFlow()
         {
-            if (gateRow == null) return;
-            bool g = mic, sliders = mic && gateT.Checked, dn = mic && dnT.Checked, dr = mic && drT.Checked, ds = mic && dsT.Checked, tn = mic && tnT.Checked;
-            if (c2Row != null)
+            if (gateRow == null || blocks.Count == 0) return;
+            var todo = new List<KeyValuePair<Control, bool>>();
+            Action<Control, bool> vis = (c, want) => { if (c != null && c.Visible != want) todo.Add(new KeyValuePair<Control, bool>(c, want)); };
+            foreach (var b in blocks)
             {
-                bool c2 = mic && c2T.Checked;
-                Row[] inner = { c2ChrRow, c2MixRow };
-                if (c2Row.Visible != mic || inner.Any(r => r.Visible != c2) || cgraph2.Visible != c2)
-                { c2Row.Visible = mic; foreach (var r in inner) r.Visible = c2; cgraph2.Visible = c2; Relayout(); }
+                bool shown = mic || !b.MicOnly, folds = mic && b.Kids.Length > 0, open = shown && (!folds || IsOpen(b.Key));
+                vis(b.Head, shown);
+                bool? f = folds ? (bool?)!open : null; int lead = mic ? 22 : 0;
+                if (b.Head.Fold != f || b.Head.Lead != lead) { b.Head.Fold = f; b.Head.Lead = lead; b.Head.PerformLayout(); b.Head.Invalidate(); }
+                foreach (var k in b.Kids) vis(k, open && Needed(k));
             }
-            if (dsHzRow != null && (dsLabel.Visible != mic || dsRow.Visible != mic || dsHzRow.Visible != ds || dsThrRow.Visible != ds || dsRangeRow.Visible != ds))
-            { dsLabel.Visible = dsRow.Visible = mic; dsHzRow.Visible = dsThrRow.Visible = dsRangeRow.Visible = ds; Relayout(); }
-            bool rs = mic && rsT.Checked;
-            if (rsRow != null && (rsRow.Visible != g || rgraph.Visible != rs || rsDepthRow.Visible != rs || rsSharpRow.Visible != rs || rsLearnRow.Visible != rs || rsListenRow.Visible != rs))
-            { rsRow.Visible = g; rgraph.Visible = rsDepthRow.Visible = rsSharpRow.Visible = rsLearnRow.Visible = rsListenRow.Visible = rs; Relayout(); }
-            if (gateLabel.Visible != g || gateRow.Visible != g || gThrRow.Visible != sliders || gRangeRow.Visible != sliders || gRelRow.Visible != sliders || monRow.Visible != g
-                || dnRow.Visible != g || dnAmtRow.Visible != dn || dnModelRow.Visible != dn || drRow.Visible != g || drAmtRow.Visible != dr || drModelRow.Visible != dr || tnRow.Visible != g || tnAmtRow.Visible != tn)
-            { gateLabel.Visible = gateRow.Visible = monRow.Visible = dnRow.Visible = drRow.Visible = g; gThrRow.Visible = gRangeRow.Visible = gRelRow.Visible = sliders; dnAmtRow.Visible = dnModelRow.Visible = dn; drAmtRow.Visible = drModelRow.Visible = dr; tnRow.Visible = g; tnAmtRow.Visible = tn; Relayout(); }
-            if (fitRow != null && fitRow.Visible != mic) { fitRow.Visible = mic; Relayout(); }
+            vis(cleanLabel, mic); vis(studioLabel, mic); vis(eqLabel, !mic); vis(compLabel, !mic); vis(monRow, mic); vis(fitRow, mic);
+            if (ceilS.Visible != mic) { ceilS.Visible = mic; limRow.PerformLayout(); }
+            if (styledMic != mic)
+            {
+                // the tab's own look: the settings of a block stand further in on the microphone's; the limiter's switch
+                // is the chain's last row there and stands right under the compressor's on the output's
+                styledMic = mic;
+                var comp = blocks.First(x => x.Key == "comp");
+                var set = new List<Control> { compRow }; set.AddRange(comp.Kids); set.Add(limRow);
+                var order = mic ? set : new List<Control> { compRow, limRow }.Concat(comp.Kids).ToList();
+                Batch(() =>
+                {
+                    foreach (var b in blocks) foreach (var k in b.Kids) Indent(k, mic ? 28 : 0, mic ? 4 : 8);
+                    Reorder(order);
+                });
+            }
+            if (todo.Count > 0) Batch(() => { foreach (var kv in todo) kv.Key.Visible = kv.Value; });
             string title = mic ? "Микрофон" : "Устройство вывода";
             if (devRow.Title != title) { devRow.Title = title; devRow.Invalidate(); }
         }
+
+        // a block shown unfolded (the off-screen renders, and whoever wants a block in sight)
+        void OpenBlock(string key) { openMic.Add(key); ShowFlow(); }
 
         // the page records from the microphone while it shows it with the effect on (MicListen: Windows runs an input's
         // effects only while some program records from it)
@@ -629,12 +707,13 @@ namespace RedTune
         {
             loading = true;
             onT.Set(sp.On && state.Attached); eqT.Set(sp.Eq); compT.Set(sp.Comp); limT.Set(sp.Limit);
+            lcT.Set(sp.LowCut); lcHz.Value = (int)Math.Round(sp.LowCutHz); lcSeg.Selected = Math.Max(1, Math.Min(4, sp.LowCutSlope)) - 1; ceilS.Value = (int)Math.Round(sp.Ceil * 2);
             gateT.Set(sp.Gate); gThr.Value = (int)Math.Round(sp.GateThr); gRange.Value = (int)Math.Round(sp.GateRange); gRel.Value = (int)Math.Round(sp.GateRelease);
             dnT.Set(sp.Denoise); dnAmt.Value = (int)Math.Round(sp.DenoiseAmount); dnModel.Selected = sp.DenoiseModel; ShowDenoise();
             drT.Set(sp.Dereverb); drAmt.Value = (int)Math.Round(sp.DereverbAmount); drModel.Selected = sp.DereverbModel == 1 ? 1 : 0; ShowDereverb();
             tnT.Set(sp.Tone); tnAmt.Value = (int)Math.Round(sp.ToneAmount);
             sp.ResoListen = false;   // not a setting: never comes with settings shown anew
-            rsT.Set(sp.Reso); rsDepth.Value = (int)Math.Round(sp.ResoDepth); rsSharp.Value = (int)Math.Round(sp.ResoSharp); rsLearnT.Set(sp.ResoLearn); rsListenT.Set(false);
+            rsT.Set(sp.Reso); rsDepth.Value = (int)Math.Round(sp.ResoDepth); rsSharp.Value = (int)Math.Round(sp.ResoSharp); rsListenT.Set(false);
             rgraph.P = sp; rgraph.Dim = !sp.Reso; rgraph.Invalidate();
             chrSeg.Selected = sp.CompChar; colAmt.Value = (int)Math.Round(sp.ColorAmt); ShowColor();
             mixS.Value = (int)Math.Round(sp.Mix);
@@ -643,7 +722,8 @@ namespace RedTune
             if (sp.Split > 0) split.Value = (int)Math.Round(sp.Split);
             if (sp.Split2 > 0) split2.Value = (int)Math.Round(sp.Split2);
             graph.P = sp; graph.Invalidate();
-            graph.DsOn = sp.DeEss && mic; graph.DsLo = sp.DeEssHz; graph.DsHi = sp.DeEssHz2; graph.DsDb = 0;
+            sp.DeEssListen = false; dsListenT.Set(false);   // not a setting: never comes with settings shown anew
+            dgraph.P = sp; dgraph.Dim = !sp.DeEss; dgraph.Invalidate(); lgraph.P = sp; lgraph.Dim = !sp.LowCut; lgraph.Invalidate();
             cgraph.P = sp; cgraph.Ghost1 = split.Value; cgraph.Ghost2 = split2.Value; cgraph.Invalidate();
             loading = false;
             ShowParts(); ShowPreset(); Dim(); ShowFlow();
@@ -665,8 +745,9 @@ namespace RedTune
             // The sliders themselves stay as the keepers of the values.
             rowsBands = !cgraph.HasBands; rowsSplits = !cgraph.HasSixDials; rowsDials = !cgraph.HasSixDials; // (the splits have dials of their own in the second column's picture)
             bool r1 = n >= 2 && rowsSplits, r2 = n >= 3 && rowsSplits, rp = rowsBands, rb = rp && n >= 2;
-            if (thrRow.Visible != rowsDials || ratioRow.Visible != rowsDials || mkRow.Visible != rowsDials) { thrRow.Visible = ratioRow.Visible = mkRow.Visible = rowsDials; Relayout(); }
-            if (split1Row.Visible != r1 || split2Row.Visible != r2 || bandRow.Visible != rb || partsRow.Visible != rp) { split1Row.Visible = r1; split2Row.Visible = r2; bandRow.Visible = rb; partsRow.Visible = rp; Relayout(); }
+            // (29.11: what these rows ask for; ShowFlow shows them only while the compressor's block is unfolded)
+            need[thrRow] = need[ratioRow] = need[mkRow] = rowsDials; need[split1Row] = r1; need[split2Row] = r2; need[bandRow] = rb; need[partsRow] = rp;
+            ShowFlow();
             ShowBand();
         }
 
@@ -692,8 +773,8 @@ namespace RedTune
         {
             cgraph.ClearListen();
             // 28.11: the same for «Слушать срезанное» of the resonance suppressor (only what it cuts goes out)
-            bool rsWas = p != null && p.ResoListen;
-            if (rsWas) { p.ResoListen = false; bool was = loading; loading = true; rsListenT.Set(false); loading = was; }
+            bool rsWas = p != null && (p.ResoListen || p.DeEssListen);
+            if (rsWas) { p.ResoListen = p.DeEssListen = false; bool was = loading; loading = true; rsListenT.Set(false); dsListenT.Set(false); loading = was; }
             if (dev == null || (p.Mute == 0 && !rsWas)) return;
             p.Mute = 0;
             if (!Dry && state.Attached) AudioFx.Write(dev.Id, p);
@@ -733,7 +814,7 @@ namespace RedTune
             bool was = loading; loading = true;
             dnT.Set(true); dnModel.Selected = model; p.DenoiseModel = model;
             loading = was;
-            ShowFlow(); ShowDenoise();
+            OpenBlock("dn"); ShowDenoise();
             AutoScrollPosition = new Point(0, dnRow.Top - AutoScrollPosition.Y - Theme.S(60));
         }
 
@@ -756,8 +837,20 @@ namespace RedTune
             rsT.Set(true); p.Reso = true; rgraph.Dim = false;
             if (p.ResoPts.Count > 2) { p.ResoPts[2].Gain = 6; p.ResoPts[2].Q = 2; }
             loading = was;
-            ShowFlow(); rgraph.Demo();
+            OpenBlock("rs"); rgraph.Demo();
             AutoScrollPosition = new Point(0, rsRow.Top - AutoScrollPosition.Y - Theme.S(60));
+        }
+
+        // the same for the low cut (RT_LC_DEMO=1): shown switched on, the page scrolled to it
+        public void DemoLowCut()
+        {
+            if (lcRow == null || p == null) return;
+            bool was = loading; loading = true;
+            lcT.Set(true); p.LowCut = true;
+            loading = was;
+            bool was2 = loading; loading = true; dsT.Set(true); p.DeEss = true; loading = was2; dgraph.Dim = false;   // (the render: the de-esser shown at work too)
+            OpenBlock("lc"); OpenBlock("ds"); dgraph.Demo();
+            AutoScrollPosition = new Point(0, lcRow.Top - AutoScrollPosition.Y - Theme.S(160));
         }
 
         // the same for the reverb remover (RT_DR_DEMO=<0|1>): shown switched on with that way of working
@@ -767,10 +860,19 @@ namespace RedTune
             bool was = loading; loading = true;
             drT.Set(true); drModel.Selected = model == 1 ? 1 : 0; p.DereverbModel = drModel.Selected;
             loading = was;
-            ShowFlow(); ShowDereverb();
+            OpenBlock("dr"); ShowDereverb();
             AutoScrollPosition = new Point(0, dnRow.Top - AutoScrollPosition.Y - Theme.S(60));
         }
 
+        // RT_OPEN=<keys, comma apart>: those blocks of the microphone's tab unfolded (dn dr rs gate eq ds c2 comp)
+        // (the page is scrolled to the last of them)
+        internal void DemoOpen(string keys)
+        {
+            Block last = null;
+            foreach (var k in keys.Split(',')) { var b = blocks.FirstOrDefault(x => x.Key == k.Trim()); if (b != null) { openMic.Add(b.Key); last = b; } }
+            ShowFlow();
+            if (last != null) AutoScrollPosition = new Point(0, Math.Max(0, last.Head.Top - AutoScrollPosition.Y - Theme.S(20)));
+        }
         public void DemoComp() { var v = Environment.GetEnvironmentVariable("RT_COMP_VIEW"); if (v != null) cgraph.ByFreq = v == "freq"; cgraph.Demo(); AutoScrollPosition = new Point(0, cgraph.Top - AutoScrollPosition.Y - Theme.S(150)); }
 
         static bool Same(SoundParams a, SoundParams b)
@@ -892,19 +994,9 @@ namespace RedTune
             cgraph.Ghost1 = split.Value; cgraph.Ghost2 = split2.Value;
             Push();
             // what this control shows itself in: the EQ picture draws itself (EqGraph.Fire)
-            ShowPreset(); Dim(from == eqT, from != graph && from != eqT, due, !(from is Toggle));
+            ShowPreset(); Dim(from == eqT, from != graph && from != eqT, due, !(from is LampButton));
         }
 
-        // what the learned part of the resonance suppressor holds now: its three deepest peaks, or that it has none
-        static string ResoFound(SoundMeters m)
-        {
-            var l = m.RsLearn; var tops = new List<int>();
-            for (int c = 0; c < l.Length; c++)
-                if (l[c] >= 1f && (c == 0 || l[c] >= l[c - 1]) && (c == l.Length - 1 || l[c] > l[c + 1])) tops.Add(c);
-            if (tops.Count == 0) return L.T(" · пока ничего постоянного не нашёл");
-            var best = tops.OrderByDescending(c => l[c]).Take(3).OrderBy(c => c);
-            return L.T(" · нашёл: ") + string.Join(", ", best.Select(c => EqGraph.Hz(RoundHz2(SoundMeters.RsCellHz(c + 0.5))) + " −" + Math.Round(l[c]).ToString(CultureInfo.InvariantCulture) + " " + L.T("дБ")));
-        }
         static double RoundHz2(double f) { double k = Math.Pow(10, Math.Floor(Math.Log10(f)) - 1); return Math.Round(f / k) * k; }
 
         void Push()
@@ -1035,8 +1127,8 @@ namespace RedTune
                 if (dnRow.Sub != dsub) dnRow.SetSub(dsub);
                 // the reverb remover: an older effect has none; otherwise the room's time once it has heard a few words
                 string rsub = !alive || !p.Dereverb || !p.On || !state.Attached ? DrSub
-                    : m.Version < 4 ? "Обработчик старой сборки: реверб заработает после перезапуска звука Windows"
-                    : p.DereverbModel == 1 && m.Version < 10 ? "Обработчик старой сборки: реверб сетью Red Tune заработает после перезапуска звука Windows"
+                    : m.Version < 4 ? "Обработчик старой сборки: дереверб заработает после перезапуска звука Windows"
+                    : p.DereverbModel == 1 && m.Version < 10 ? "Обработчик старой сборки: дереверб сетью Red Tune заработает после перезапуска звука Windows"
                     : m.Room > 0 ? L.T(DrSub) + L.T(" · комната звучит ") + m.Room.ToString("0.0", CultureInfo.InvariantCulture) + L.T(" с")
                     : L.T(DrSub) + L.T(" · слушает комнату…");
                 if (drRow.Sub != rsub) drRow.SetSub(rsub);
@@ -1051,8 +1143,6 @@ namespace RedTune
                 bool rsLive = alive && p.Reso && p.On && state.Attached;
                 string rssub = rsLive && m.Version < 12 ? "Обработчик старой сборки: подавитель резонансов заработает после перезапуска звука Windows" : RsSub;
                 if (rsRow.Sub != rssub) rsRow.SetSub(rssub);
-                string lsub = rsLive && p.ResoLearn && m.Version >= 12 ? L.T(RsLearnSub) + ResoFound(m) : RsLearnSub;
-                if (rsLearnRow.Sub != lsub) rsLearnRow.SetSub(lsub);
                 // the output went away or would not open: the switch goes off and says why
                 var err = MicListen.MonitorError;
                 if (monT.Checked && !MicListen.Monitor && !monAsking) { loading = true; monT.Set(false); loading = false; monRow.SetSub(err != null ? L.T("Не слышно: ") + err : MonSub); }
@@ -1112,11 +1202,12 @@ namespace RedTune
             if (rgraph.Visible)
             {
                 bool rsOn = alive && p.On && p.Reso && mic && m.Version >= 12;
-                rgraph.Rate = graph.Rate; rgraph.Feed(spc, rsOn ? m.RsCut : null, rsOn ? m.RsLearn : null);
+                rgraph.Rate = graph.Rate; rgraph.Feed(spc, rsOn ? m.RsCut : null);
             }
             // 21.11 (the user: the de-esser's band on the picture lagged): how deep it takes the band down, at the spectrum's pace
             float dsNow = alive && p.DeEss && p.On && m.Version >= 6 ? Math.Min(0, m.DsDb) : 0;
-            if (graph.DsDb != dsNow) { graph.DsDb = dsNow; graph.InvalidateLive(); }
+            if (dgraph.Visible) { dgraph.Rate = graph.Rate; dgraph.Feed(spc, dsNow); }
+            if (lgraph.Visible) { lgraph.Rate = graph.Rate; lgraph.Feed(spc, 0); }
             cgraph.FeedBands(alive && p.On && p.Comp ? m.PartGr : null, alive && p.On ? m.PartLv : null);
             cgraph.Feed(alive && p.On, alive ? m.InPeak : 0, alive ? m.OutPeak : 0, alive && p.Comp ? m.PartGr[band] : 0, alive && p.Limit ? m.LimDb : 0, alive ? m.PartLv[band] : -140);
             if (mic && cgraph2.Visible)

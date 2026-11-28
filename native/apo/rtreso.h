@@ -1,67 +1,83 @@
-// «Резонансы» (28.11, the user: a dynamic suppressor of spectral resonances for the microphone, in the manner of
-// Soothe 2 / Curves Equator, set like an equalizer). It works on the spectrum of the 48 kHz path's frame (the one the
-// reverb remover uses: 20 ms every 10 ms, 513 bins of 47 Hz), after the denoiser, the room and the tone, so it adds no
-// delay. The method was tried on recordings first: RedTune-devtools\denoiser\resoproto.py (the same arithmetic; its
-// `check` compares the two), the numbers are in RedTune-devtools\REPORT-2026-11-28-resonance.md.
-// Two parts, the second working on what the first leaves:
-//   learned: every bin's level is averaged in dB over the frames with speech (all alike for the first thirty seconds
-//     of speech, then each new one a three-thousandth). Over a long time a voice's harmonics and formants spread out, a
-//     resonance of the microphone or of the room stays where it is. What stands out of that long-time spectrum's own
-//     broad mean by more than a voice with no fault does (RTR_TS, from 240 speakers) is a peak when it tops 2.5 times
-//     what voices differ by at that frequency (RTR_SD); then all of it that stands over a quarter of that goes, as
-//     far as it hangs together with the top (found by a high line, taken down to a low one);
-//   at once: the frame's own power spectrum, a little smoothed in time (20 ms), averaged along the frequency finely
-//     (never under 7 bins: wide enough to span the gap between two harmonics, so a harmonic is not taken for a
-//     resonance) against its broad mean (1.5 octaves, made of the fine one with its peaks clipped 2 dB over a first
-//     pass, so a peak does not lift the level it is measured against). Where the fine one stands out by more than a
-//     faultless voice's frame does on average (RTR_TI) plus the threshold, a share of the excess is taken off through
-//     a knee; the cut moves in the attack time and lets go in the release time.
-//   Means are of POWER, not of dB: under the top edge of a band-limited voice a mean of dB would read the silence
-//   above as "everything around is quiet" and cut the edge.
-// The sensitivity curve (six points written like the equalizer's bands) is added to both excesses: up = caught sooner
-// there, and by the part that works at once also deeper (the learned part takes off what really stands out for good,
-// no more: the curve only decides how small a lasting peak it notices); where the curve is 12 dB down or more
-// nothing is cut at all.
-// What it cannot do (measured): tell a weak resonance (6..9 dB) from a voice's own shape more than about half the
-// time, anything under ~500 Hz (a steady pitch's harmonics look like peaks there), a comb from a desk's reflection.
+// «Резонансы»: a dynamic suppressor of spectral resonances for the microphone, in the manner of Soothe 2, set like an
+// equalizer. It turns down the lines of the spectrum that stand out at the moment, each on its own, and leaves what
+// is beside them alone.
+//
+// 29.11, the second method (the user, looking at the first one's picture: «резонаторы работают слишком широко, даже
+// если выставить остроту 100 … разве они не должны подавлять именно резонансы?», then: «просто нормальный занижатор
+// резонансов, а не всю частоту», and no part that learns anything: «она нахуй не нужна тут»).
+// The first method read the frame the effect works in (20 ms, bins of 47 Hz). That is too coarse to tell which
+// harmonic of a voice stands out, so it could only press a whole stretch of the spectrum: one cut was 375 Hz wide in
+// the middle on the user's own take, a third of an octave at the widest, and «Острота» changed nothing of it. A second
+// part that learned the voice's long-time spectrum was added for the narrow, lasting peaks; the user never asked for
+// it and wanted it gone. Both are gone.
+// Now the sound is READ through a long window and still CUT in the effect's own frame, so nothing is added to the delay:
+//   - the last 4096 samples of what comes into the frame (85 ms; lines of 12 Hz, every harmonic a line of its own)
+//     through a Hann window, their power spectrum P;
+//   - U = the upper line of P: the highest of every 25 bins (about one harmonic's spacing), so it runs through the
+//     harmonics' tops;
+//   - R = what is usual around: U averaged over `wb` octaves (never under 75 bins; a first pass is clipped 2 dB over
+//     itself, so a peak does not lift what it is measured against);
+//   - a line that tops R by more than the threshold (less the sensitivity curve there) is too loud by that much: a
+//     share of the excess is taken off it through a knee, 15 dB at most. The valleys between the harmonics never top
+//     R, so only the lines that stand out are touched;
+//   - a bin of the effect's frame is cut by what the lines inside it lose together (by power; a triangle `spr` lines
+//     to each side), and that cut moves in the attack time and lets go in the release time.
+// «Сила» (depth 0..100): the threshold from +5 dB down to 0 and the share from 0.7 to 1.2. (The first evening it ran
+// from +3 to -3: at 0 dB half of all the harmonics' tops "stand out", and on the user's take a fifth of the band was
+// under a cut at every moment at «Сила» 50, a half with his curve pulled up — the picture a wide stretch again. At
+// +3 dB it is 3..6 % of the band, the cuts 94 Hz wide in the middle; +6 at rest was too meek, a line 12 dB over the
+// rest lost 2.7 dB.) «Острота» (0..100): how narrow
+// a thing must be to count, wb from 1 octave down to 0.4, and how narrow the cut is, spr from 7 lines down to 4.
+// The sensitivity curve (six points written like the equalizer's bands) scales the cut of what stands out: every
+// 6 dB up doubles it, every 6 dB down halves it; where the curve is 12 dB down or more nothing is cut at all.
+// (The first evening the curve was ADDED to the excess, as in the first method. With two points pulled up by 6.5 dB
+// the user got 98 % of 3..10 kHz under a cut at every moment, a band cut again («а отображается не по остроте?»): a
+// raised point made every harmonic's top "stand out". Now it never decides WHAT stands out, only how hard that is pressed.)
+// The method was tried on recordings first: RedTune-devtools\denoiser\resoproto.py (v2=1, suppress2; the same
+// arithmetic, its `check` compares the two). On the user's take: one cut 94 Hz wide in the middle, 90 % of them under
+// a tenth of an octave. What it does not do: it works in the moment, so a lasting resonance is taken only while it
+// stands out of the voice around it (about a sixth of an added narrow peak at «Сила» 50 on the bench).
 // Nothing here allocates, locks or waits.
 #pragma once
 #include <math.h>
 #include <string.h>
 #include <stdint.h>
-#include "rtreso_typ.h"
 
 #define RTR_BINS  513
 #define RTR_FFT   1024
 #define RTR_PTS   6             /* the sensitivity curve's points */
-#define RTR_CELLS 64            /* the picture for the page: cells from 200 Hz to 16 kHz, even on a log scale */
 #define RTR_HZ    (48000.0 / RTR_FFT)
+#define RTR_N4    4096          /* the long window */
+#define RTR_K4    (RTR_N4 / 2 + 1)
+#define RTR_HOP   480           /* the effect's block */
+#define RTR_HW    12            /* the upper line: the highest of 2 * 12 + 1 lines */
+#define RTR_MB    75.0          /* the usual level: never over fewer lines than this */
 
-/* a mean along the frequency over `width` octaves around each bin, at least `minb` bins, the edge bins by their part */
-struct RtrBox
+/* a mean along the lines over `width` octaves around each, at least `minb` of them, the edge lines by their part */
+struct RtrBox4
 {
-    short a[RTR_BINS], b[RTR_BINS]; float wa[RTR_BINS], wb[RTR_BINS], inv[RTR_BINS];
+    short a[RTR_K4], b[RTR_K4]; float wa[RTR_K4], wb[RTR_K4], inv[RTR_K4];
     void Make(double width, double minb)
     {
-        for (int k = 0; k < RTR_BINS; k++)
+        for (int k = 0; k < RTR_K4; k++)
         {
             double lo = k * pow(2.0, -width / 2), hi = k * pow(2.0, width / 2);
             if (hi - lo < minb) { lo = k - minb / 2; hi = k + minb / 2; }
-            if (lo < 0.5) lo = 0.5; if (hi > RTR_BINS - 0.5) hi = RTR_BINS - 0.5;
+            if (lo < 0.5) lo = 0.5; if (hi > RTR_K4 - 0.5) hi = RTR_K4 - 0.5;
             if (hi - lo < 1) hi = lo + 1;
             int ja = (int)floor(lo + 0.5), jb = (int)ceil(hi - 0.5);
-            if (jb > RTR_BINS - 1) jb = RTR_BINS - 1; if (ja > jb) ja = jb;
+            if (jb > RTR_K4 - 1) jb = RTR_K4 - 1; if (ja > jb) ja = jb;
             auto part = [&](int j) { double t = (j + 0.5 < hi ? j + 0.5 : hi) - (j - 0.5 > lo ? j - 0.5 : lo); return t > 0 ? t : 0.0; };
             a[k] = (short)ja; b[k] = (short)jb; wa[k] = (float)part(ja); wb[k] = jb > ja ? (float)part(jb) : 0.f;
             double sum = wa[k] + wb[k] + (jb - ja > 1 ? jb - ja - 1 : 0);
             inv[k] = (float)(1.0 / sum);
         }
     }
-    /* c: room for RTR_BINS + 1 running sums */
+    /* c: room for RTR_K4 + 1 running sums */
     void Apply(const float* x, float* y, double* c) const
     {
-        c[0] = 0; for (int j = 0; j < RTR_BINS; j++) c[j + 1] = c[j] + x[j];
-        for (int k = 0; k < RTR_BINS; k++)
+        c[0] = 0; for (int j = 0; j < RTR_K4; j++) c[j + 1] = c[j] + x[j];
+        for (int k = 0; k < RTR_K4; k++)
         {
             const int ja = a[k], jb = b[k];
             double v = (double)wa[k] * x[ja];
@@ -76,39 +92,34 @@ struct RtReso
 {
     /* the settings as they came (Set), and what is made of them */
     float ptType[RTR_PTS], ptHz[RTR_PTS], ptDb[RTR_PTS], ptQ[RTR_PTS];
-    float depth, sharp, attMs, relMs, learn; bool made;
-    float S[RTR_BINS], gate[RTR_BINS], ti[RTR_BINS];
-    float thr, slope, aa, ar, learnK;
-    RtrBox fine, broad, one;
-    /* the state */
-    float Pd[RTR_BINS], r[RTR_BINS], m[RTR_BINS], Cs[RTR_BINS], CsTo[RTR_BINS], gs[RTR_BINS];
-    double pk, nv, lvl, qCur, qRing[8]; int qCnt, qI, loud; bool first, quietSet; uint32_t frame;
+    float depth, sharp, attMs, relMs; bool made;
+    float gate[RTR_K4];                     /* what the sensitivity curve makes of a cut at every line: x2 per 6 dB up, 0 beyond its cuts */
+    float thr, slope, aa, ar, spr;
+    RtrBox4 broad;
+    /* the long window's transform */
+    float win[RTR_N4], cs[RTR_N4 / 2], sn[RTR_N4 / 2]; uint16_t rev[RTR_N4];
+    /* the state: the last RTR_N4 samples that came into the frame (ring, pos: where the next goes), the cut per bin */
+    float ring[RTR_N4]; int pos;
+    float r[RTR_BINS];
     double amt;                             /* 0..1: gliding in and out when it is switched */
-    /* for the page: the whole cut and the learned part of it by cell, dB (the whole: the deepest lately) */
-    float cellCut[RTR_CELLS], cellLearn[RTR_CELLS]; short cellA[RTR_CELLS], cellB[RTR_CELLS];
+    /* for the page: the cut of every bin, dB, as it is applied (the deepest of the last few frames: it halves a frame) */
+    float binCut[RTR_BINS];
     /* scratch */
-    float P[RTR_BINS], F[RTR_BINS], T[RTR_BINS], B[RTR_BINS]; double C[RTR_BINS + 1];
+    float re4[RTR_N4], im4[RTR_N4], P[RTR_K4], U[RTR_K4], T[RTR_K4], R[RTR_K4], G[RTR_K4]; double C[RTR_K4 + 1];
 
     void Init()
     {
         memset(this, 0, sizeof(*this));
-        broad.Make(1.5, 21); one.Make(0.0, 1.0);
-        for (int c = 0; c < RTR_CELLS; c++)
-        {
-            double f0 = 200.0 * pow(80.0, (double)c / RTR_CELLS), f1 = 200.0 * pow(80.0, (double)(c + 1) / RTR_CELLS);
-            int ka = (int)floor(f0 / RTR_HZ + 0.5), kb = (int)floor(f1 / RTR_HZ + 0.5);
-            if (kb >= RTR_BINS) kb = RTR_BINS - 1; if (ka > kb) ka = kb;
-            cellA[c] = (short)ka; cellB[c] = (short)kb;
-        }
-        for (int k = 0; k < RTR_BINS; k++) gs[k] = 1;
-        first = true;
+        const double PI_ = 3.14159265358979323846;
+        for (int i = 0; i < RTR_N4; i++) win[i] = (float)(0.5 - 0.5 * cos(2 * PI_ * i / RTR_N4));
+        for (int j = 0; j < RTR_N4 / 2; j++) { cs[j] = (float)cos(2 * PI_ * j / RTR_N4); sn[j] = (float)sin(2 * PI_ * j / RTR_N4); }
+        for (int i = 0; i < RTR_N4; i++) { int v = 0; for (int b = 0; b < 12; b++) if (i & (1 << b)) v |= 1 << (11 - b); rev[i] = (uint16_t)v; }
         float t[RTR_PTS] = { 4 + 256, 1, 1, 1, 1, 5 + 256 }, hz[RTR_PTS] = { 500, 1000, 2000, 4000, 8000, 12000 }, z[RTR_PTS] = { 0, 0, 0, 0, 0, 0 }, q[RTR_PTS] = { 0.7f, 1, 1, 1, 1, 0.7f };
-        Set(t, hz, z, q, 50, 50, 10, 120, 100);
+        Set(t, hz, z, q, 50, 50, 10, 120, 0);
     }
 
-    /* the path starts anew: what follows the sound from moment to moment is forgotten, what was learned stays */
-    void Reset() { memset(Pd, 0, sizeof(Pd)); memset(r, 0, sizeof(r)); first = true; }
-    void Forget() { memset(m, 0, sizeof(m)); memset(Cs, 0, sizeof(Cs)); memset(CsTo, 0, sizeof(CsTo)); for (int k = 0; k < RTR_BINS; k++) gs[k] = 1; pk = 0; nv = 0; quietSet = false; }
+    /* the path starts anew: what follows the sound from moment to moment is forgotten */
+    void Reset() { memset(ring, 0, sizeof(ring)); pos = 0; memset(r, 0, sizeof(r)); }
 
     /* the sensitivity at a frequency, dB: a point is type (1 bell, 2 low shelf, 3 high shelf, 4 low cut, 5 high cut;
        the slope 1..4 in bits 8..15 less one, as RtaBand), Hz, dB, Q. The same formulas draw the curve on the page
@@ -129,46 +140,62 @@ struct RtReso
         return s < -60 ? -60 : s > 24 ? 24 : s;
     }
 
-    /* depth, sharpness, learned part: 0..100; attack, release: ms. Called on the sound thread when a setting moved. */
-    void Set(const float* type, const float* hz, const float* db, const float* q, float dep, float shp, float att, float rel, float lrn)
+    /* depth, sharpness: 0..100; attack, release: ms; the last number (the learned part of the first method) is not
+       used any more. Called on the sound thread when a setting moved. */
+    void Set(const float* type, const float* hz, const float* db, const float* q, float dep, float shp, float att, float rel, float)
     {
         bool pts = !made || memcmp(type, ptType, sizeof(ptType)) || memcmp(hz, ptHz, sizeof(ptHz)) || memcmp(db, ptDb, sizeof(ptDb)) || memcmp(q, ptQ, sizeof(ptQ));
         if (pts)
         {
             memcpy(ptType, type, sizeof(ptType)); memcpy(ptHz, hz, sizeof(ptHz)); memcpy(ptDb, db, sizeof(ptDb)); memcpy(ptQ, q, sizeof(ptQ));
-            for (int k = 0; k < RTR_BINS; k++)
+            for (int k = 0; k < RTR_K4; k++)
             {
-                S[k] = (float)Curve(type, hz, db, q, k * RTR_HZ);
-                double g = 1 + S[k] / 12.0; gate[k] = (float)(g < 0 ? 0 : g > 1 ? 1 : g);
+                const double sv = Curve(type, hz, db, q, k * 48000.0 / RTR_N4);
+                double g = pow(2.0, sv / 6.0), in = (sv + 12.0) / 3.0;          /* fading out from 9 dB down to 12 */
+                if (g > 4) g = 4;
+                gate[k] = (float)(g * (in < 0 ? 0 : in > 1 ? 1 : in));
             }
         }
         if (!made || shp != sharp)
         {
             sharp = shp;
-            const double t = 2.0 * (shp < 0 ? 0 : shp > 100 ? 100 : shp) / 100.0;      /* 0..2 along RTR_WFS */
-            fine.Make(RTR_WFS[0] * pow(2.0, -t), 7);
-            const int j = t >= 1 ? 1 : 0; const double u = t - j;
-            for (int k = 0; k < RTR_BINS; k++) ti[k] = (float)(RTR_TI[j][k] + (RTR_TI[j + 1][k] - RTR_TI[j][k]) * u);
+            const double t = (shp < 0 ? 0 : shp > 100 ? 100 : shp) / 100.0;
+            broad.Make(pow(0.4, t), RTR_MB);
+            spr = (float)(7.0 - 3.0 * t);
         }
-        depth = dep; attMs = att; relMs = rel; learn = lrn;
+        depth = dep; attMs = att; relMs = rel;
         const double d = (dep < 0 ? 0 : dep > 100 ? 100 : dep) / 100.0;
-        thr = (float)(11.0 - 8.0 * d); slope = (float)(0.4 + 0.6 * d);      /* 50 %: 7 dB and 0.7, the setting the user chose by ear */
+        thr = (float)(5.0 - 5.0 * d); slope = (float)(0.7 + 0.5 * d);
         aa = att > 0 ? (float)exp(-10.0 / att) : 0.f; ar = rel > 0 ? (float)exp(-10.0 / rel) : 0.f;
-        learnK = (float)(1.2 * (lrn < 0 ? 0 : lrn > 100 ? 100 : lrn) / 100.0);
         made = true;
     }
 
     static inline float Knee(float e, float kn) { return e <= -kn / 2 ? 0.f : e >= kn / 2 ? e : (e + kn / 2) * (e + kn / 2) / (2 * kn); }
 
-    /* the fine mean of x over its broad mean, dB, into F (the fine mean) and e */
-    void Excess(const float* x, const RtrBox* fineBox, float* e)
+    /* the block that has just gone into the frame (RTR_HOP samples): into the long window's memory. Called after
+       Process for the frame, every block, whether the suppressor is on or not: switched on, it knows the sound already. */
+    void Feed(const float* blk)
     {
-        fineBox->Apply(x, F, C); const float* f = F;
-        broad.Apply(f, T, C);
-        const float clip = 1.5848932f;                                      /* 2 dB */
-        for (int k = 0; k < RTR_BINS; k++) { float t = T[k] * clip; T[k] = f[k] < t ? f[k] : t; }
-        broad.Apply(T, B, C);
-        for (int k = 0; k < RTR_BINS; k++) e[k] = 10.f * log10f(f[k] / B[k]);
+        for (int i = 0; i < RTR_HOP; i++) { ring[pos] = blk[i]; pos = (pos + 1) & (RTR_N4 - 1); }
+    }
+
+    /* the transform of the long window: complex, in place, forward */
+    void Fft4()
+    {
+        float* re = re4; float* im = im4;
+        for (int i = 0; i < RTR_N4; i++) { int j = rev[i]; if (i < j) { float t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+        for (int len = 2; len <= RTR_N4; len <<= 1)
+        {
+            const int half = len >> 1, step = RTR_N4 / len;
+            for (int i = 0; i < RTR_N4; i += len)
+                for (int j = 0; j < half; j++)
+                {
+                    const float wr = cs[j * step], wi = -sn[j * step];
+                    float* ar_ = re + i + j; float* ai = im + i + j; float* br = ar_ + half; float* bi = ai + half;
+                    const float xr = *br * wr - *bi * wi, xi = *br * wi + *bi * wr;
+                    *br = *ar_ - xr; *bi = *ai - xi; *ar_ += xr; *ai += xi;
+                }
+        }
     }
 
     /* one frame's spectrum in place (re, im: RTR_FFT points, the upper half the mirror of the lower).
@@ -176,93 +203,61 @@ struct RtReso
     void Process(float* re, float* im, double to, bool listen)
     {
         { const double d = to - amt; amt += d > 0.15 ? 0.15 : d < -0.15 ? -0.15 : d; }                  /* ~70 ms */
-        if (amt <= 0 && to <= 0) { for (int c = 0; c < RTR_CELLS; c++) cellCut[c] = cellLearn[c] = 0; return; }
-        for (int k = 0; k < RTR_BINS; k++) P[k] = re[k] * re[k] + im[k] * im[k] + 1e-14f;
-        frame++;
-        float E[RTR_BINS];
-        if (learnK > 0)
+        if (amt <= 0 && to <= 0) { memset(binCut, 0, sizeof(binCut)); memset(r, 0, sizeof(r)); return; }
+        /* the long window: the last RTR_N4 samples, the oldest first */
+        for (int i = 0; i < RTR_N4; i++) { re4[i] = ring[(pos + i) & (RTR_N4 - 1)] * win[i]; im4[i] = 0; }
+        Fft4();
+        for (int k = 0; k < RTR_K4; k++) P[k] = re4[k] * re4[k] + im4[k] * im4[k] + 1e-14f;
+        /* the upper line, and the usual level around it */
+        for (int k = 0; k < RTR_K4; k++)
         {
-            double e = 0; for (int k = 6; k < 213; k++) e += P[k];           /* 300 Hz .. 10 kHz */
-            /* Which frames are speech (rewritten 28.11, an hour after the first install: with the microphone silent
-               the learned part held 12 dB at 8.9 kHz. The test was "within 20 dB of the loudest lately", the loudest
-               falling 0.43 dB a second: after a minute of silence the noise floor itself counted, and a flat floor
-               less the template of a voice reads as peaks). Now a frame counts when it is
-                 - a sound at all (digital silence, a muted microphone, says nothing about the quiet either),
-                 - within 30 dB of the loudest, which falls 0.02 dB a second (by the bench: 20 dB leaves too few frames),
-                 - 15 dB over the quiet: the lowest level of the last four seconds (eight halves of a second), so a
-                   steady sound, however loud, stops counting once it has lasted that long.
-               And when, after all that, a sound far louder (35 dB over the mean level of what was learned) lasts
-               80 ms, what was learned came from something else, quieter: it starts anew. A knock is too short. */
-            if (!quietSet) { qCur = 1e300; for (int i = 0; i < 8; i++) qRing[i] = 1e300; qCnt = 0; qI = 0; loud = 0; quietSet = true; }
-            const bool sound = e > 1e-9;
-            if (sound && e < qCur) qCur = e;
-            double quiet = qCur; for (int i = 0; i < 8; i++) if (qRing[i] < quiet) quiet = qRing[i];
-            if (nv > 0 && e > 3162.0 * exp(lvl)) { if (++loud >= 8) { nv = 0; loud = 0; } } else loud = 0;
-            pk = e > pk * 0.99995395 ? e : pk * 0.99995395;
-            if (sound && e > 0.001 * pk && e > 31.6 * quiet)
-            {
-                nv += 1;
-                const float w = (float)(1.0 / (nv < 1 ? 1 : nv > 3000 ? 3000 : nv));
-                for (int k = 0; k < RTR_BINS; k++) m[k] += w * (logf(P[k]) - m[k]);
-                lvl += w * (log(e) - lvl);
-            }
-            if (++qCnt >= 50) { qRing[qI] = qCur; qI = (qI + 1) & 7; qCur = 1e300; qCnt = 0; }
-            /* (28.11, seen on the user's own takes: a few seconds after a cold start the long-time spectrum is that of
-               a few words, and this part cut 5..9 dB where nothing was wrong; and the effect starts cold whenever a
-               program opens the microphone. So it begins to act only after 5 s of speech, in full after 15 s, and its
-               high line stands at 3.5 times the voices' difference at first, coming down to 2.5 as 30 s are heard.) */
-            double sure = (nv - 500) / 1000.0; sure = sure < 0 ? 0 : sure > 1 ? 1 : sure;
-            const float hiK = 2.5f + (nv < 3000 ? (float)(1.0 - nv / 3000.0) : 0.f);
-            float L[RTR_BINS]; for (int k = 0; k < RTR_BINS; k++) L[k] = expf(m[k]);
-            Excess(L, &one, E);
-            int k = 0;
-            while (k < RTR_BINS)
-            {
-                const float lo0 = 0.25f * RTR_SD[k];
-                if (!(E[k] - RTR_TS[k] + S[k] > lo0)) { CsTo[k] = 0; k++; continue; }
-                /* a run of bins over the low line: it counts when one of them tops the high one */
-                int j = k; bool top = false;
-                while (j < RTR_BINS && E[j] - RTR_TS[j] + S[j] > 0.25f * RTR_SD[j]) { if (E[j] - RTR_TS[j] + S[j] > hiK * RTR_SD[j]) top = true; j++; }
-                for (int i = k; i < j; i++)
-                {
-                    /* (28.11, the user had pulled a point up by 9.5 dB and got a lasting cut of 12 dB over an octave:
-                       the curve makes this part CATCH a peak sooner, it does not deepen the cut. What goes is what
-                       really stands out for good, without the curve's dB.) */
-                    float c = top ? learnK * (E[i] - RTR_TS[i] - 0.25f * RTR_SD[i]) : 0.f;
-                    CsTo[i] = (float)((c < 0 ? 0 : c > 12 ? 12 : c) * sure);
-                }
-                k = j;
-            }
+            const int a = k - RTR_HW < 0 ? 0 : k - RTR_HW, b = k + RTR_HW > RTR_K4 - 1 ? RTR_K4 - 1 : k + RTR_HW;
+            float m = P[a]; for (int j = a + 1; j <= b; j++) if (P[j] > m) m = P[j];
+            U[k] = m;
         }
-        else memset(CsTo, 0, sizeof(CsTo));
-        for (int k = 0; k < RTR_BINS; k++)
+        broad.Apply(U, T, C);
+        const float clip = 1.5848932f;                                      /* 2 dB */
+        for (int k = 0; k < RTR_K4; k++) { const float t = T[k] * clip; T[k] = U[k] < t ? U[k] : t; }
+        broad.Apply(T, R, C);
+        /* what every line is to lose, dB (T is free again) */
+        float* W = T;
+        for (int k = 0; k < RTR_K4; k++)
         {
-            Cs[k] += 0.12f * (CsTo[k] - Cs[k]);
-            gs[k] = Cs[k] > 1e-4f ? expf(-0.23025851f * Cs[k]) : 1.f;
-            const float p2 = P[k] * gs[k];
-            Pd[k] = first ? p2 : 0.60653066f * Pd[k] + 0.39346934f * p2;     /* 20 ms */
+            W[k] = 0;
+            if (gate[k] <= 0) continue;
+            const float e = 10.f * log10f(P[k] / R[k]) - thr;
+            if (e <= -1.5f) continue;
+            float want = slope * Knee(e, 3.f) * gate[k]; if (want > 15) want = 15;
+            W[k] = want;
         }
-        first = false;
-        Excess(Pd, &fine, E);
-        for (int c = 0; c < RTR_CELLS; c++) { cellCut[c] *= 0.8f; cellLearn[c] = 0; }
-        const float a = (float)amt;
+        /* a line is five bins wide through the window, and its sides stand lower than its top: all of it loses what
+           its top is to lose (the most of the two bins to each side), or the sides would stay and the line with them */
+        for (int k = 0; k < RTR_K4; k++)
+        {
+            float m = W[k];
+            for (int d = 1; d <= 2; d++) { if (k - d >= 0 && W[k - d] > m) m = W[k - d]; if (k + d < RTR_K4 && W[k + d] > m) m = W[k + d]; }
+            G[k] = m > 1e-4f ? expf(-0.23025851f * m) : 1.f;
+        }
+        const float a = (float)amt; const int reach = (int)ceilf(spr) - 1;
         float tot[RTR_BINS];
         for (int k = 0; k < RTR_BINS; k++)
         {
-            float want = slope * Knee(E[k] - ti[k] + S[k] - thr, 3.f); if (want > 15) want = 15;
-            want *= gate[k];
+            /* what the lines inside this bin lose together */
+            double num = 0, den = 0; const int mid = k * (RTR_N4 / RTR_FFT);
+            for (int d = -reach; d <= reach; d++)
+            {
+                const int j = mid + d; if (j < 0 || j >= RTR_K4) continue;
+                const float w = 1.f - (float)(d < 0 ? -d : d) / spr; if (w <= 0) continue;
+                num += (double)w * P[j] * G[j]; den += (double)w * P[j];
+            }
+            float want = den > 0 && num < den ? (float)(-10.0 * log10(num / den)) : 0.f;
             r[k] = want > r[k] ? aa * r[k] + (1 - aa) * want : ar * r[k] + (1 - ar) * want;
-            tot[k] = (r[k] + Cs[k]) * a;
+            tot[k] = r[k] * a;
             float g = tot[k] > 1e-4f ? expf(-0.11512925f * tot[k]) : 1.f;
             if (listen) g = 1 - g;
             re[k] *= g; im[k] *= g;
             if (k > 0 && k < RTR_FFT / 2) { re[RTR_FFT - k] *= g; im[RTR_FFT - k] *= g; }
         }
-        for (int c = 0; c < RTR_CELLS; c++)
-            for (int k = cellA[c]; k <= cellB[c]; k++)
-            {
-                if (tot[k] > cellCut[c]) cellCut[c] = tot[k];
-                if (Cs[k] * a > cellLearn[c]) cellLearn[c] = Cs[k] * a;
-            }
+        for (int k = 0; k < RTR_BINS; k++) { const float held = binCut[k] * 0.5f; binCut[k] = tot[k] > held ? tot[k] : held; }
     }
 };
