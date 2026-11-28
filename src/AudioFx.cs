@@ -98,6 +98,37 @@ namespace RedTune
         // network's third answer (RTA_TONE, the strength in bits 24..31 of mute); microphones only
         public bool Tone;
         public float ToneAmount = 100;
+        // 28.11 (the user: «динамический подавитель спектральных резонансов типа Soothe 2 … настраивать как эквалайзер»):
+        // the resonance suppressor (RTA_RESO, native\apo\rtreso.h), microphones only, after the denoiser, the room and
+        // the tone. ResoPts: its sensitivity curve, six points written like the equalizer's (up = caught sooner and
+        // deeper there, a cut = left alone beyond it); depth and sharpness 0..100; ResoLearn: the part that learns what
+        // stands out all the time. ResoListen: what is cut goes out instead (to find a resonance by ear) - not a
+        // setting, never saved, the page sets it before a write.
+        public bool Reso, ResoLearn = true, ResoListen;
+        public float ResoDepth = 50, ResoSharp = 50, ResoAttack = 10, ResoRelease = 120;
+        public List<EqBand> ResoPts = ResoStart();
+        public const int ResoCount = 6, ResoCells = 64;
+        public static List<EqBand> ResoStart()
+        {
+            return new List<EqBand> {
+                new EqBand { Type = 4, Freq = 500, Gain = 0, Q = 0.7f, Slope = 2 }, new EqBand { Type = 1, Freq = 1000, Gain = 0, Q = 1 }, new EqBand { Type = 1, Freq = 2000, Gain = 0, Q = 1 },
+                new EqBand { Type = 1, Freq = 4000, Gain = 0, Q = 1 }, new EqBand { Type = 1, Freq = 8000, Gain = 0, Q = 1 }, new EqBand { Type = 5, Freq = 12000, Gain = 0, Q = 0.7f, Slope = 2 } };
+        }
+        // the sensitivity at a frequency, dB: the same formulas as the effect's (RtReso::Curve)
+        public static double ResoCurve(IList<EqBand> pts, double f)
+        {
+            double s = 0; if (f < 1) f = 1;
+            foreach (var b in pts)
+            {
+                double f0 = b.Freq; int n = Math.Max(1, Math.Min(EqBand.MaxSlope, b.Slope)); if (f0 <= 0) continue;
+                if (b.Type == 1) { double x = (f / f0 - f0 / f) * b.Q; s += b.Gain / (1 + x * x); }
+                else if (b.Type == 2) s += b.Gain / (1 + Math.Pow(f / f0, 2.0 * n));
+                else if (b.Type == 3) s += b.Gain / (1 + Math.Pow(f0 / f, 2.0 * n));
+                else if (b.Type == 4) s -= 10 * Math.Log10(1 + Math.Pow(f0 / f, 4.0 * n));
+                else if (b.Type == 5) s -= 10 * Math.Log10(1 + Math.Pow(f / f0, 4.0 * n));
+            }
+            return s < -60 ? -60 : s > 24 ? 24 : s;
+        }
         // 21.11 (the user): the de-esser after the equalizer (RTA_DEESS): the top above DeEssHz turned down while it stands
         // out of the whole sound by more than DeEssThr, by at most DeEssRange (<= 0)
         public bool DeEss;
@@ -133,6 +164,7 @@ namespace RedTune
             p.Bands = Bands.Select(b => b.Clone()).ToList();
             p.Parts = Parts.Select(q => q.Clone()).ToArray();
             p.C2Parts = C2Parts.Select(q => q.Clone()).ToArray();
+            p.ResoPts = ResoPts.Select(b => b.Clone()).ToList();
             return p;
         }
 
@@ -163,7 +195,7 @@ namespace RedTune
         public static SoundParams Defaults(bool on)
         {
             var p = Start();
-            p.On = on; p.Eq = false; p.Comp = false; p.Limit = false; p.Gate = false; p.Denoise = false; p.Dereverb = false; p.Tone = false;
+            p.On = on; p.Eq = false; p.Comp = false; p.Limit = false; p.Gate = false; p.Denoise = false; p.Dereverb = false; p.Tone = false; p.Reso = false;
             return p;
         }
 
@@ -200,6 +232,8 @@ namespace RedTune
             sb.Append(" dn=").Append(Denoise ? 1 : 0).Append(" dns=").Append(F(DenoiseAmount)).Append(" dnm=").Append(DenoiseModel);
             sb.Append(" dr=").Append(Dereverb ? 1 : 0).Append(" drs=").Append(F(DereverbAmount)).Append(" drm=").Append(DereverbModel);
             sb.Append(" tn=").Append(Tone ? 1 : 0).Append(" tns=").Append(F(ToneAmount));
+            sb.Append(" rs=").Append(Reso ? 1 : 0).Append(" rsd=").Append(F(ResoDepth)).Append(" rss=").Append(F(ResoSharp)).Append(" rsa=").Append(F(ResoAttack)).Append(" rsr=").Append(F(ResoRelease)).Append(" rsl=").Append(ResoLearn ? 100 : 0);
+            foreach (var b in ResoPts) sb.Append(" rsp=").Append(b.Type).Append(',').Append(F(b.Freq)).Append(',').Append(F(b.Gain)).Append(',').Append(F(b.Q)).Append(',').Append(b.Slope);
             sb.Append(" ds=").Append(DeEss ? 1 : 0).Append(" dshz=").Append(F(DeEssHz)).Append(" dsthr=").Append(F(DeEssThr)).Append(" dsrange=").Append(F(DeEssRange)).Append(" dshz2=").Append(F(DeEssHz2));
             sb.Append(" cch=").Append(CompChar).Append(" cauto=").Append(ColorAuto ? 1 : 0).Append(" ctype=").Append(ColorType).Append(" camt=").Append(F(ColorAmt));
             sb.Append(" c2=").Append(Comp2 ? 1 : 0).Append(" c2thr=").Append(F(C2Thr)).Append(" c2ratio=").Append(F(C2Ratio)).Append(" c2att=").Append(F(C2Att)).Append(" c2rel=").Append(F(C2Rel))
@@ -219,7 +253,7 @@ namespace RedTune
 
         public static SoundParams Parse(string text)
         {
-            var p = new SoundParams(); bool own2 = false, own3 = false;
+            var p = new SoundParams(); bool own2 = false, own3 = false; var rsp = new List<EqBand>();
             foreach (var part in (text ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 int eq = part.IndexOf('='); if (eq <= 0) continue;
@@ -236,6 +270,13 @@ namespace RedTune
                     var x = v.Split(','); var n = new float[6]; bool ok = x.Length == 6;
                     for (int i = 0; ok && i < 6; i++) ok = Num(x[i], out n[i]);
                     if (ok) { p.Parts[k == "p2" ? 1 : 2] = new CompPart { Thr = n[0], Ratio = n[1], Attack = n[2], Release = n[3], Knee = n[4], Makeup = n[5] }; if (k == "p2") own2 = true; else own3 = true; }
+                    continue;
+                }
+                if (k == "rsp")
+                {
+                    var x = v.Split(','); int t, sl = 1; float fr, g, q;
+                    if ((x.Length == 4 || x.Length == 5) && int.TryParse(x[0], out t) && Num(x[1], out fr) && Num(x[2], out g) && Num(x[3], out q) && (x.Length == 4 || int.TryParse(x[4], out sl)))
+                        rsp.Add(new EqBand { Type = Math.Max(1, Math.Min(5, t)), Freq = fr, Gain = g, Q = q, Slope = Math.Max(1, Math.Min(EqBand.MaxSlope, sl)) });
                     continue;
                 }
                 if (k == "b")
@@ -256,6 +297,7 @@ namespace RedTune
                     case "dn": p.Denoise = f != 0; break; case "dns": p.DenoiseAmount = f; break; case "dnm": p.DenoiseModel = f >= 2 ? 2 : f >= 1 ? 1 : 0; break;
                     case "dr": p.Dereverb = f != 0; break; case "drs": p.DereverbAmount = f; break; case "drm": p.DereverbModel = f >= 1 ? 1 : 0; break;
                     case "tn": p.Tone = f != 0; break; case "tns": p.ToneAmount = f; break;
+                    case "rs": p.Reso = f != 0; break; case "rsd": p.ResoDepth = f; break; case "rss": p.ResoSharp = f; break; case "rsa": p.ResoAttack = f; break; case "rsr": p.ResoRelease = f; break; case "rsl": p.ResoLearn = f > 0; break;
                     case "ds": p.DeEss = f != 0; break; case "dshz": p.DeEssHz = f; break; case "dsthr": p.DeEssThr = f; break; case "dsrange": p.DeEssRange = f; break; case "dshz2": p.DeEssHz2 = f; break;
                     case "cch": p.CompChar = (int)f; break; case "cauto": p.ColorAuto = f != 0; break; case "ctype": p.ColorType = (int)f; break; case "camt": p.ColorAmt = f; break;
                     case "c2": p.Comp2 = f != 0; break; case "c2thr": p.C2Thr = f; break; case "c2ratio": p.C2Ratio = f; break; case "c2att": p.C2Att = f; break;
@@ -265,6 +307,7 @@ namespace RedTune
             // settings written before the parts had their own (19.11): every part as the first, which is what they did then
             if (!own2) p.Parts[1] = p.Parts[0].Clone();
             if (!own3) p.Parts[2] = p.Parts[0].Clone();
+            if (rsp.Count == ResoCount) p.ResoPts = rsp;   // anything else: the curve at rest
             p.Fit();
             p.FillBands();
             return p;
@@ -298,6 +341,8 @@ namespace RedTune
             C2Split = float.IsNaN(C2Split) || C2Split < 40 ? 0 : Clamp(C2Split, 60, 1000);
             C2Split2 = C2Split <= 0 || float.IsNaN(C2Split2) || C2Split2 < 200 ? 0 : Clamp(C2Split2, Math.Max(400, C2Split * 2), 12000);
             C2Mix = Clamp(C2Mix, 0, 100); C2Char = Math.Max(0, Math.Min(3, C2Char));
+            ResoDepth = Clamp(ResoDepth, 0, 100); ResoSharp = Clamp(ResoSharp, 0, 100); ResoAttack = Clamp(ResoAttack, 0, 200); ResoRelease = Clamp(ResoRelease, 10, 1000);
+            foreach (var b in ResoPts) { b.Freq = Clamp(b.Freq, 100, 20000); b.Gain = b.HasGain ? Clamp(b.Gain, -24, 24) : 0; b.Q = Clamp(b.Q, 0.2f, 12); }
         }
 
         static float Clamp(float v, float lo, float hi) { return float.IsNaN(v) ? lo : Math.Max(lo, Math.Min(hi, v)); }
@@ -315,6 +360,10 @@ namespace RedTune
         public uint Beat, Rate, Channels, Pid, Faults, RingPos, Version; public float InPeak, OutPeak, GrDb, LimDb;
         public float GateDb; // 21.11: what the gate takes off, dB (<= 0); an effect older than version 2 has no gate and leaves 0
         public float Vad;    // 21.11: the denoiser's voice probability 0..1 (version 3 and newer)
+        // 28.11 (version 12, layout 6): what the resonance suppressor takes off by cell (200 Hz .. 16 kHz, even on a log
+        // scale), dB >= 0: all of it (the deepest lately) and the learned part of it
+        public float[] RsCut = new float[SoundParams.ResoCells], RsLearn = new float[SoundParams.ResoCells];
+        public static double RsCellHz(double cell) { return 200.0 * Math.Pow(80.0, cell / SoundParams.ResoCells); }
         public float ToneLo, ToneHi; // 28.11: what the tone's answer does now, dB: under 280 Hz, 5..12 kHz (version 11; 0 while off)
         public float Room;   // 21.11: the room's reverb time the reverb remover hears, s (version 4; 0 while off or not heard yet)
         public float DsDb;   // 21.11: what the de-esser takes off the top, dB (<= 0; version 6, layout 3)
@@ -347,10 +396,11 @@ namespace RedTune
         const string OwnKey = @"SOFTWARE\RedTune\Audio"; // what Attach created, to take exactly that away again
 
         // ---- the shared file (native\apo\shared.h) ----
-        const uint Magic = 0x55415452, Layout = 5;   // 3 (21.11): the de-esser, spare words; 4, 5: the second compressor (native\apo\shared.h)
+        const uint Magic = 0x55415452, Layout = 6;   // 3 (21.11): the de-esser, spare words; 4, 5: the second compressor; 6 (28.11): the resonance suppressor (native\apo\shared.h)
         const int Slots = 16, MaxBands = 12, Ring = 4096;
         // layout 2 (19.11): the settings 304 bytes (the compressor's parts), the meters 80 (per part)
-        const int Header = 64, SlotSize = 16980, OffSeq = 16, OffParams = 24, OffMeters = 480, OffRing = 596, Total = Header + Slots * SlotSize;
+        // layout 6 (28.11): the settings 600 bytes, the meters 256
+        const int Header = 64, SlotSize = 17264, OffSeq = 16, OffParams = 24, OffMeters = 624, OffRing = 880, Total = Header + Slots * SlotSize;
 
         public static string SharedPath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "RedTune", "audio.bin"); } }
         public static string SettingsPath { get { return Path.Combine(Store.DataDir, "sound.txt"); } }
@@ -387,6 +437,11 @@ namespace RedTune
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(path));
                     bool fresh = !File.Exists(path) || new FileInfo(path).Length != Total;
+                    // 28.11: only who attaches (create) makes the file anew. A reader that finds another layout leaves it as
+                    // it is: a trial build with a newer layout, started beside the working program, would otherwise
+                    // lengthen the file (Windows allows that even while it is mapped) and wipe the slots the working
+                    // effect reads its settings from.
+                    if (fresh && !create) return false;
                     var fs = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
                     // another size: an older layout. Windows does not let it change while an effect has it mapped (after an
                     // update, until Windows' sound restarts): then not now (Init writes again after the restart)
@@ -396,6 +451,7 @@ namespace RedTune
                     byte* p = null; view.SafeMemoryMappedViewHandle.AcquirePointer(ref p); mem = p;
                     if (fresh || *(uint*)mem != Magic || *(uint*)(mem + 4) != Layout)
                     {
+                        if (!create) { Close(); return false; }
                         for (int i = 0; i < Total; i++) mem[i] = 0;
                         *(uint*)(mem + 8) = SlotSize; *(uint*)(mem + 12) = Slots; *(uint*)(mem + 4) = Layout; *(uint*)mem = Magic;
                     }
@@ -473,7 +529,8 @@ namespace RedTune
                 byte* s = Slot(id, create); if (s == null) return false;
                 Interlocked.Increment(ref *(int*)(s + OffSeq)); // odd: being written
                 byte* p = s + OffParams;
-                *(uint*)p = (sp.On ? 1u : 0) | (sp.Eq ? 2u : 0) | (sp.Comp ? 4u : 0) | (sp.Limit ? 8u : 0) | (sp.Gate ? 16u : 0) | (sp.Denoise ? 32u : 0) | (sp.Dereverb ? 64u : 0) | (sp.Denoise && sp.DenoiseModel == 1 ? 128u : 0) | (sp.Denoise && sp.DenoiseModel == 2 ? 1024u : 0) | (sp.Dereverb && sp.DereverbModel == 1 ? 2048u : 0) | (sp.Tone && IsCapture(id) ? 4096u : 0) | (sp.DeEss && IsCapture(id) ? 256u : 0) | (sp.Comp2 && IsCapture(id) ? 512u : 0);   // 21.11 (the user): the de-esser is the microphone's only
+                *(uint*)p = (sp.On ? 1u : 0) | (sp.Eq ? 2u : 0) | (sp.Comp ? 4u : 0) | (sp.Limit ? 8u : 0) | (sp.Gate ? 16u : 0) | (sp.Denoise ? 32u : 0) | (sp.Dereverb ? 64u : 0) | (sp.Denoise && sp.DenoiseModel == 1 ? 128u : 0) | (sp.Denoise && sp.DenoiseModel == 2 ? 1024u : 0) | (sp.Dereverb && sp.DereverbModel == 1 ? 2048u : 0) | (sp.Tone && IsCapture(id) ? 4096u : 0) | (sp.DeEss && IsCapture(id) ? 256u : 0) | (sp.Comp2 && IsCapture(id) ? 512u : 0)
+                    | (sp.Reso && IsCapture(id) ? 8192u : 0) | (sp.Reso && sp.ResoListen && IsCapture(id) ? 16384u : 0);   // 21.11 (the user): the de-esser is the microphone's only; 28.11: the resonance suppressor too
                 *(float*)(p + 4) = sp.Preamp;
                 for (int i = 0; i < MaxBands; i++)
                 {
@@ -500,6 +557,14 @@ namespace RedTune
                 }
                 c[52] = sp.C2Split; c[53] = sp.C2Split2; c[54] = sp.C2Mix; c[55] = sp.C2Char;
                 for (int k = 56; k < 64; k++) c[k] = 0;
+                for (int i = 0; i < SoundParams.ResoCount; i++)   // 28.11 (layout 6): the resonance suppressor's curve (RtaParams.rsPts) and its five numbers
+                {
+                    byte* b = (byte*)(c + 64) + i * 16; var pt = i < sp.ResoPts.Count ? sp.ResoPts[i] : null;
+                    *(uint*)b = pt == null ? 0u : (uint)pt.Type | ((uint)(Math.Max(1, Math.Min(EqBand.MaxSlope, pt.Slope)) - 1) << 8);
+                    *(float*)(b + 4) = pt == null ? 1000f : pt.Freq; *(float*)(b + 8) = pt == null || !pt.HasGain ? 0f : pt.Gain; *(float*)(b + 12) = pt == null ? 1f : pt.Q;
+                }
+                c[88] = sp.ResoDepth; c[89] = sp.ResoSharp; c[90] = sp.ResoAttack; c[91] = sp.ResoRelease; c[92] = sp.ResoLearn ? 100 : 0;
+                for (int k = 93; k < 100; k++) c[k] = 0;
                 Interlocked.Increment(ref *(int*)(s + OffSeq));
                 return true;
             }
@@ -527,6 +592,7 @@ namespace RedTune
                     DsDb = *(float*)(m + 80), C2Gr = new[] { *(float*)(m + 84), *(float*)(m + 88), *(float*)(m + 92) }, C2Lv = new[] { *(float*)(m + 96), *(float*)(m + 100), *(float*)(m + 104) },
                 };
                 for (int k = 0; k < 3; k++) { sm.PartGr[k] = *(float*)(m + 48 + k * 4); sm.PartLv[k] = *(float*)(m + 60 + k * 4); }
+                for (int k = 0; k < SoundParams.ResoCells; k++) { sm.RsCut[k] = m[116 + k] * 0.1f; sm.RsLearn[k] = m[116 + SoundParams.ResoCells + k] * 0.1f; }
                 return sm;
             }
         }

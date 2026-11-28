@@ -415,6 +415,23 @@ w	247c9fbd	Efek masih versi lama: perbaikan timbre bekerja setelah suara Windows
 w	6a6e511d	 · mendengarkan suara…
 w	ae193165	 · sekarang: rendah 
 w	5308e692	 dB, tinggi 
+w	d72990cd	Resonansi
+w	736ed0ad	Menekan sendiri apa pun yang menonjol dari suara sebagai puncak sempit: dengung mikrofon dan ruangan, nada yang tajam
+w	0dd9e62c	Mengingat apa yang selalu menonjol pada satu frekuensi dan membuangnya terus-menerus
+w	e7d2a843	Seberapa dini dan dalam menekan yang menonjol: lebih besar lebih rata, tetapi suara kehilangan kecerahan
+w	03358ca6	Ketajaman
+w	a1b7e937	Seberapa sempit puncak yang ditangkap: lebih besar memotong tepat titik, lebih kecil memotong lebar dan lembut
+w	4cbd6984	Resonansi tetap
+w	2cc453f0	Dengarkan yang dipotong
+w	f21deda4	Hanya yang dibuang peredam yang masuk ke mikrofon: jadi terdengar di mana resonansinya. Mati sendiri saat halaman ditutup
+w	688e98f9	Efek berasal dari build lama: peredam resonansi akan bekerja setelah suara Windows dimulai ulang
+w	9d3244f6	Lepas
+w	756e0c76	Peredam resonansi mati
+w	a2c60d57	Serangan: seberapa cepat potongan mendalam ketika resonansi berbunyi
+w	23f37a3e	Lepas: seberapa cepat potongan melepas ketika resonansi mereda
+w	4727e7d8	Titik ke atas: resonansi di sana ditangkap lebih dini dan dalam; ke bawah: lebih jarang; di luar potongan tidak ada yang disentuh. Di atas tampak apa yang sedang dipotong
+w	34e84ab8	 · belum menemukan yang tetap
+w	80b1e5c1	 · ditemukan: 
 w	73ea02f5	Podcast
 w	41a47982	Sesuai suara saya
 w	ac65d110	Pengukuran dihentikan

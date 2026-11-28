@@ -913,6 +913,7 @@ struct Room
 
 // the whole effect with only the path on: the mono output; fills lat with the path's delay at that rate
 static float g_toneLo, g_toneHi;     /* 28.11: the tone's meters at the end of the last PathRun */
+static double g_rsLearnDb, g_rsLearnHz;     /* 28.11: what the resonance suppressor's learned part holds at the end of a run */
 static std::vector<float> PathRun(double rate, const std::vector<float>& x, uint32_t flags, int dn, int dr, bool noNet, int* lat, double* t60, double* cpu, int tn = 0)
 {
     RtDsp d; d.Init(rate, 2); d.ns = rnnoise_create(NULL); d.nsNoNet = noNet;
@@ -931,6 +932,7 @@ static std::vector<float> PathRun(double rate, const std::vector<float>& x, uint
     if (lat) *lat = d.nsLat + d.Latency();   /* the path, then the look-aheads of the compressor and the limiter */
     if (t60) *t60 = d.drTn >= 3 ? d.drT60 : 0;
     g_toneLo = d.toneLoNow; g_toneHi = d.toneHiNow;
+    { g_rsLearnDb = 0; g_rsLearnHz = 0; for (int c = 0; c < RTR_CELLS; c++) if (d.reso.cellLearn[c] > g_rsLearnDb) { g_rsLearnDb = d.reso.cellLearn[c]; g_rsLearnHz = 200.0 * pow(80.0, (c + 0.5) / RTR_CELLS); } }
     rnnoise_destroy(d.ns);
     return y;
 }
@@ -1188,6 +1190,92 @@ static void TestTone()
     Check(hi > TONE_HI_MIN - 1, "tone: works at 44.1 kHz", "the bottom %+.1f dB, the top %+.1f dB", lo, hi);
 }
 #endif
+
+// 28.11, the resonance suppressor (RTA_RESO, rtreso.h). The real voice (testvoice.f32) six times over (the learned
+// part needs fifteen seconds of speech), with a resonance added: a peak of +12 dB at 2 kHz, Q 8. The last pass through
+// the suppressor against the same through the path alone: the level in the peak's band and overall.
+/* by what the build of 28.11 does: see the printed lines; the limits leave a few dB of room */
+struct Bq { double b0, b1, b2, a1, a2, z1, z2; double Run(double x) { double y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y; } };
+static Bq PeakBq(double w0, double db, double q) { double A = pow(10.0, db / 40), al = sin(w0) / (2 * q), a0 = 1 + al / A; Bq f = { (1 + al * A) / a0, -2 * cos(w0) / a0, (1 - al * A) / a0, -2 * cos(w0) / a0, (1 - al / A) / a0, 0, 0 }; return f; }
+static Bq BandBq(double w0, double q) { double al = sin(w0) / (2 * q), a0 = 1 + al; Bq f = { al / a0, 0, -al / a0, -2 * cos(w0) / a0, (1 - al) / a0, 0, 0 }; return f; }
+static double BandDb(const std::vector<float>& y, int from, double w0, double q)
+{
+    Bq f = BandBq(w0, q); double e = 0;
+    for (int i = 0; i < (int)y.size(); i++) { double v = f.Run(y[i]); if (i >= from) e += v * v; }
+    return 10 * log10(e + 1e-20);
+}
+static double AllDb(const std::vector<float>& y, int from) { double e = 0; for (int i = from; i < (int)y.size(); i++) e += (double)y[i] * y[i]; return 10 * log10(e + 1e-20); }
+
+static bool ResoVoice(bool peak, std::vector<float>& x, int* last)
+{
+    std::string path = __FILE__; path = path.substr(0, path.find_last_of("\\/") + 1) + "testvoice.f32";
+    std::vector<float> v;
+    if (FILE* f = fopen(path.c_str(), "rb")) { v.resize(5 * 48000); v.resize(fread(v.data(), 4, v.size(), f)); fclose(f); }
+    if (v.size() < 3 * 48000) return false;
+    const int one = (int)v.size(), step = one + 24000, N = (6 * step) / 480 * 480;   /* six times: the learned part acts in full after 15 s of speech */
+    x.resize(N); g_rng = 41;
+    Bq pk = PeakBq(2 * PI * 2000 / 48000.0, 12, 8);
+    for (int i = 0; i < N; i++)
+    {
+        int j = i % step; double s = j < one ? v[j] : 0.0;
+        if (peak) s = 0.5 * pk.Run(s);
+        x[i] = (float)(s + 0.0001 * Noise());
+    }
+    *last = 5 * step;
+    return true;
+}
+
+static bool ResoMeasure(double rate, bool peak, double* bandDb, double* allDb, double* cpu)
+{
+    std::vector<float> x; int last;
+    if (!ResoVoice(peak, x, &last)) return false;
+    std::vector<float> y1 = PathRun(rate, x, RTA_RESO, 0, 0, false, NULL, NULL, cpu);
+    const double ldb = g_rsLearnDb, lhz = g_rsLearnHz;
+    std::vector<float> y0 = PathRun(rate, x, RTA_DEREVERB, 0, 0, false, NULL, NULL, NULL);   /* the path alone: the reverb remover at strength 0 */
+    g_rsLearnDb = ldb; g_rsLearnHz = lhz;
+    const double w0 = 2 * PI * 2000 / 48000.0;
+    *bandDb = BandDb(y1, last, w0, 8) - BandDb(y0, last, w0, 8); *allDb = AllDb(y1, last) - AllDb(y0, last);
+    return true;
+}
+
+static void TestReso()
+{
+    double band, all, cpu;
+    if (!ResoMeasure(48000, true, &band, &all, &cpu)) { printf("skip  resonance: no testvoice.f32\n"); return; }
+    printf("      a peak of +12 dB at 2 kHz on the real voice: %+.1f dB in its band, %+.1f dB overall; the learned part holds %.1f dB at %.0f Hz\n", band, all, g_rsLearnDb, g_rsLearnHz);
+    Check(band < -4, "resonance: an added peak is taken down", "%+.1f dB in its band", band);
+    Check(g_rsLearnDb > 2 && fabs(g_rsLearnHz - 2000) < 250, "resonance: the learned part finds where it is", "%.1f dB at %.0f Hz", g_rsLearnDb, g_rsLearnHz);
+    CheckCost(cpu < 0.05, "resonance: it costs little", "%.2f %% of one core, the whole effect", cpu * 100);
+    const double bandPeak = band;
+    ResoMeasure(48000, false, &band, &all, NULL);
+    printf("      the voice as it was recorded: %+.1f dB in that band, %+.1f dB overall\n", band, all);
+    Check(all > -1.5 && band - bandPeak > 3, "resonance: the voice as it was recorded is taken far less from", "%+.1f dB overall, %+.1f dB in the band (%.1f dB less)", all, band, band - bandPeak);
+    ResoMeasure(44100, true, &band, &all, NULL);
+    Check(band < -3, "resonance: works at 44.1 kHz", "%+.1f dB in its band", band);
+    {
+        /* silence teaches it nothing (28.11, seen live: after a silent minute the learned part held 12 dB at 8.9 kHz):
+           a minute of the quietest hiss alone, and the voice with its peak followed by a minute of it */
+        std::vector<float> x(60 * 48000); g_rng = 43;
+        for (size_t i = 0; i < x.size(); i++) x[i] = (float)(0.00002 * Noise());
+        PathRun(48000, x, RTA_RESO, 0, 0, false, NULL, NULL, NULL);
+        const double alone = g_rsLearnDb;
+        std::vector<float> v; int last; ResoVoice(true, v, &last);
+        std::vector<float> y(v); y.resize(v.size() + 60 * 48000);
+        for (size_t i = v.size(); i < y.size(); i++) y[i] = (float)(0.0001 * Noise());
+        PathRun(48000, y, RTA_RESO, 0, 0, false, NULL, NULL, NULL);
+        Check(alone < 0.5 && g_rsLearnDb > 2 && fabs(g_rsLearnHz - 2000) < 250, "resonance: silence teaches it nothing", "hiss alone: %.1f dB learned; after the voice and a silent minute it still holds %.1f dB at %.0f Hz", alone, g_rsLearnDb, g_rsLearnHz);
+    }
+    {
+        /* what is left and what is cut add up to the sound as it came; and the path is no later with the suppressor in it */
+        std::vector<float> x; int last, lat, lat0; ResoVoice(true, x, &last);
+        std::vector<float> a = PathRun(48000, x, RTA_RESO, 0, 0, false, &lat, NULL, NULL), b = PathRun(48000, x, RTA_RESO | RTA_RESOLISTEN, 0, 0, false, NULL, NULL, NULL);
+        std::vector<float> y0 = PathRun(48000, x, RTA_DEREVERB, 0, 0, false, &lat0, NULL, NULL);
+        double e = 0, s = 0, c = 0;
+        for (int i = 48000; i < (int)x.size(); i++) { double d = a[i] + b[i] - y0[i]; e += d * d; s += (double)y0[i] * y0[i]; c += (double)b[i] * b[i]; }
+        Check(10 * log10((e + 1e-20) / (s + 1e-20)) < -80 && lat == lat0, "resonance: what is left and what is cut add up to the sound, no later", "the rest %.0f dB, the cut itself %.1f dB under the sound, %d samples late (%d without)",
+            10 * log10((e + 1e-20) / (s + 1e-20)), 10 * log10((s + 1e-20) / (c + 1e-20)), lat, lat0);
+    }
+}
 
 #ifdef RTD_DFN
 // 21.11, DeepFilterNet as the denoiser's other model: the path with it is still exactly its delay, the model takes steady
@@ -1561,6 +1649,7 @@ static void CostRun()
         q.c2Split = 250; q.c2Split2 = 4000; q.c2Mix = 100; q.c2Char = 1;
         return q;
     };
+    p = Blank(); p.flags = RTA_ON | RTA_RESO; rows.push_back({ "mic: the resonance suppressor alone", p, 44100, 448, false });
     rows.push_back({ "mic: everything, RNNoise", mic(0), 44100, 448, false });
 #ifdef RTD_OWN
     rows.push_back({ "mic: everything, the own network", mic(RTA_OWN), 44100, 448, false });
@@ -1571,6 +1660,7 @@ static void CostRun()
 #endif
 #ifdef RTD_TONE
     rows.push_back({ "mic: everything, the own network, room and tone by it", mic(RTA_OWN | RTA_ROOMNET | RTA_TONE), 44100, 448, false });
+    rows.push_back({ "mic: the same and the resonance suppressor", mic(RTA_OWN | RTA_ROOMNET | RTA_TONE | RTA_RESO), 44100, 448, false });
 #endif
 #ifdef RTD_DFN
     rows.push_back({ "mic: everything, DeepFilterNet 3", mic(RTA_DFN), 44100, 448, true });
@@ -1606,6 +1696,7 @@ int wmain(int argc, wchar_t** argv)
 #endif
     TestDeEss();
     TestCharacter();
+    TestReso();
     TestComp2();
     TestColor();
 #ifdef RTD_DFN

@@ -2422,5 +2422,22 @@
 "w120b3d07":" dB, nền ",
 "w6d2bc073":" dB. Đã áp dụng cài đặt; Ctrl+Z sẽ trả lại cài đặt cũ",
 "w90e895ad":"Sau khi xử lý, Windows còn cộng thêm ",
-"w5dd2d1fe":" dB (âm lượng micro): bộ giới hạn không còn là tầng cuối"
+"w5dd2d1fe":" dB (âm lượng micro): bộ giới hạn không còn là tầng cuối",
+"wd72990cd":"Cộng hưởng",
+"w736ed0ad":"Tự ép xuống những gì nhô ra khỏi giọng nói thành đỉnh hẹp: tiếng vang của micro và căn phòng, những nốt chói",
+"w0dd9e62c":"Ghi nhớ những gì luôn nhô ra ở cùng một tần số và loại bỏ nó thường xuyên",
+"we7d2a843":"Ép sớm và sâu đến đâu những gì nhô ra: nhiều hơn thì đều hơn, nhưng giọng mất độ sáng",
+"w03358ca6":"Độ sắc",
+"wa1b7e937":"Bắt các đỉnh hẹp đến mức nào: nhiều hơn thì cắt đúng điểm, ít hơn thì cắt rộng và mềm",
+"w4cbd6984":"Cộng hưởng thường trực",
+"w2cc453f0":"Nghe phần bị cắt",
+"wf21deda4":"Chỉ phần bộ nén cộng hưởng loại bỏ mới đi vào micro: nhờ vậy nghe được cộng hưởng nằm ở đâu. Tự tắt khi trang đóng",
+"w688e98f9":"Hiệu ứng thuộc bản dựng cũ: bộ nén cộng hưởng sẽ hoạt động sau khi khởi động lại âm thanh của Windows",
+"w9d3244f6":"Nhả",
+"w756e0c76":"Bộ nén cộng hưởng đang tắt",
+"wa2c60d57":"Tấn công: mức cắt sâu xuống nhanh đến đâu khi cộng hưởng vang lên",
+"w23f37a3e":"Nhả: mức cắt buông ra nhanh đến đâu khi cộng hưởng lắng xuống",
+"w4727e7d8":"Điểm lên trên: cộng hưởng ở đó bị bắt sớm và sâu hơn; xuống dưới: ít hơn; ngoài đường cắt thì không đụng tới gì. Phía trên là phần đang bị cắt lúc này",
+"w34e84ab8":" · chưa tìm thấy gì thường trực",
+"w80b1e5c1":" · đã tìm thấy: "
 }

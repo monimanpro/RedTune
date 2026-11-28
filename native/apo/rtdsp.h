@@ -86,6 +86,7 @@
    (RedTune-devtools\denoiser\export.py); without that file here the effect is built without the model and the flag
    RTA_OWN falls back to RNNoise. */
 #if !defined(RTD_NO_OWN) && defined(__has_include)
+#include "rtreso.h"
 #if __has_include("rtnet_weights.h")
 #define RTD_OWN
 #include "rtnet.h"
@@ -231,6 +232,23 @@ static inline void rtd_sanitize(RtaParams* p, double rate)
     p->c2Mix = rtd_clamp(p->c2Mix, 0.f, 100.f, 100.f);
     p->c2Char = (float)(int)rtd_clamp(p->c2Char, 0.f, 3.f, 2.f);
     for (int i = 0; i < 8; i++) p->spare2[i] = 0;
+    /* 28.11, the resonance suppressor: settings written before it (all zero) get its defaults */
+    if (!(p->rsPts[0].freq > 0))
+    {
+        static const RtaBand d[RTA_RSPTS] = { { RTA_HIGHPASS | 256u, 500.f, 0.f, 0.7f }, { RTA_BELL, 1000.f, 0.f, 1.f }, { RTA_BELL, 2000.f, 0.f, 1.f },
+                                              { RTA_BELL, 4000.f, 0.f, 1.f }, { RTA_BELL, 8000.f, 0.f, 1.f }, { RTA_LOWPASS | 256u, 12000.f, 0.f, 0.7f } };
+        memcpy(p->rsPts, d, sizeof(d)); p->rsDepth = 50; p->rsSharp = 50; p->rsAttackMs = 10; p->rsReleaseMs = 120; p->rsLearn = 100;
+    }
+    for (int i = 0; i < RTA_RSPTS; i++)
+    {
+        RtaBand* b = &p->rsPts[i]; const uint32_t kind = b->type & 0xFFu, sl = (b->type >> 8) & 0xFFu;
+        if (kind > RTA_LOWPASS || sl > 3 || (b->type >> 16)) b->type = RTA_OFF;
+        b->freq = rtd_clamp(b->freq, 100.f, 20000.f, 1000.f); b->gainDb = rtd_clamp(b->gainDb, -24.f, 24.f, 0.f); b->q = rtd_clamp(b->q, 0.2f, 12.f, 1.f);
+    }
+    p->rsDepth = rtd_clamp(p->rsDepth, 0.f, 100.f, 50.f); p->rsSharp = rtd_clamp(p->rsSharp, 0.f, 100.f, 50.f);
+    p->rsAttackMs = rtd_clamp(p->rsAttackMs, 0.f, 200.f, 10.f); p->rsReleaseMs = rtd_clamp(p->rsReleaseMs, 10.f, 1000.f, 120.f);
+    p->rsLearn = rtd_clamp(p->rsLearn, 0.f, 100.f, 100.f);
+    for (int i = 0; i < 7; i++) p->spare3[i] = 0;
 }
 
 /* 21.11: the gain (dB, <= 0) a level asks of a compressor of a character: threshold, slope (1/ratio - 1), knee (dB);
@@ -467,6 +485,9 @@ struct RtDsp
     float drPs[RTD_BINS], drHist[RTD_DRND][RTD_BINS], drGp[RTD_BINS], drPp[RTD_BINS], drG[RTD_BINS]; int drHi;
     double drAmt, drT60, drFloor, drLastE, drRunStart, drRunMin; bool drFloorSet, drRun;
     float drRunE[RTD_DRRUN]; int drRunN; float drTs[16]; int drTn, drTi; float drT60Meter;
+    /* 28.11, the resonance suppressor (rtreso.h): it works on the reverb remover's frame, after it. rsTo: 1 on, 0 off
+       (it glides inside); rsListen: what it cuts goes out instead */
+    RtReso reso; double rsTo; bool rsListen;
     /* 21.11, the de-esser: its crossover (made for dsXoHz) and states, the two powers, the gain on the top (dB) */
     RtdXo dsXo, dsXo2; double dsXoHz, dsXoHz2, dsSt[3][RTD_MAXCH][2], dsSt2[3][RTD_MAXCH][2], dsSt3[3][RTD_MAXCH][2], dsPH, dsPF, dsGr, dsMix, dsA, dsAtt, dsRel; float dsMin;
     /* meters */
@@ -517,6 +538,7 @@ struct RtDsp
 #ifdef RTD_OWN
         own.Init(); ownR.Init();    /* the own network's tables (the memset above cleared them) */
 #endif
+        reso.Init();
         drT60 = 0.5;
         /* the colour's filter down: a windowed sinc at 0.45 of the rate (0.1125 at four times it), Kaiser beta 7, sum 1 */
         {
@@ -817,6 +839,9 @@ struct RtDsp
         if (cur.gateThrDb != target.gateThrDb || cur.gateRangeDb != target.gateRangeDb || cur.gateReleaseMs != target.gateReleaseMs)
         { cur.gateThrDb = target.gateThrDb; cur.gateRangeDb = target.gateRangeDb; cur.gateReleaseMs = target.gateReleaseMs; moved = true; }
         if (cur.mute != target.mute) { cur.mute = target.mute; } /* the strengths (bits 8..31) glide in the 48 kHz path */
+        /* the resonance suppressor's settings at once: its own attack and release are the glide */
+        memcpy(cur.rsPts, target.rsPts, sizeof(cur.rsPts)); cur.rsDepth = target.rsDepth; cur.rsSharp = target.rsSharp;
+        cur.rsAttackMs = target.rsAttackMs; cur.rsReleaseMs = target.rsReleaseMs; cur.rsLearn = target.rsLearn;
         cur.flags = target.flags;
         return moved;
     }
@@ -837,7 +862,7 @@ struct RtDsp
         nsLive = true; nsMix = 0; nsPos = 0; nsOutN = 0; nsOutPos = 0; upPhase = dnPhase = 0; upLast = dnLast = 0;
         memset(nsOut, 0, sizeof(nsOut)); memset(nsDry, 0, sizeof(nsDry)); nsDPos = 0;
         memset(nsHist, 0, sizeof(nsHist)); nsHi = 0; dnMix = 0; drAmt = 0; nsModel = model;
-        memset(drPrev, 0, sizeof(drPrev)); memset(drOlap, 0, sizeof(drOlap));
+        memset(drPrev, 0, sizeof(drPrev)); memset(drOlap, 0, sizeof(drOlap)); reso.Reset();
         /* what the path adds at 48 kHz besides its block: the network, and the reverb remover's 480 */
         const int path = NetBack(model) * RTD_NSBLOCK + RTD_NSBLOCK + (room2 ? 2 * RTD_NSBLOCK : 0);
         int fill = rate == 48000 ? 0 : (int)(RTD_NSBLOCK * rate / 48000.0) + 8;
@@ -910,7 +935,7 @@ struct RtDsp
         memset(im, 0, sizeof(drIm));
         memcpy(drPrev, blk, sizeof(drPrev));
         Toward(&drAmt, drTo, 0.15);                                   /* the strength glides over ~70 ms */
-        if (drEst || drAmt > 0)
+        if (drEst || drAmt > 0 || rsTo > 0 || reso.amt > 0)
         {
             Fft(re, im, false);
             if (drEst && !drNet)      /* (with the network taking the room off, the room is heard before it: NsPush48) */
@@ -952,6 +977,7 @@ struct RtDsp
                 for (int k = 0; k < RTD_BINS; k++) { double P = (double)re[k] * re[k] + (double)im[k] * im[k]; drPs[k] = (float)(0.5 * drPs[k] + 0.5 * P); old[k] = drPs[k]; drGp[k] = 1; drPp[k] = (float)P; drG[k] = 1; }
                 drHi = (drHi + 1) % RTD_DRND;
             }
+            reso.Process(re, im, rsTo, rsListen);       /* 28.11: the resonances, on what the room's remover leaves */
             Fft(re, im, true);
             for (int j = 0; j < RTD_FWIN; j++) re[j] *= 1.0f / RTD_FFT;
         }
@@ -1226,13 +1252,15 @@ struct RtDsp
             toneOn = on && (cur.flags & RTA_TONE) != 0;
 #endif
             const bool netToo = roomNet || toneOn;
+            /* 28.11: the resonance suppressor needs the path (its last frame), whatever else runs in it */
+            const bool rsOn = on && (cur.flags & RTA_RESO) != 0;
             int wantModel = -1; bool room2 = false;                     /* -1: whatever the path runs on */
             if (nsOn) { wantModel = model; room2 = netToo && model != 2; }
 #ifdef RTD_OWN
             else if (netToo) { if (nsLive && nsRoom2) room2 = true; else wantModel = 2; }   /* (a stage that is there goes on when the denoiser is switched off) */
 #endif
             /* the model counts only while the denoiser is on: switching it restarts the path (its delay changes) */
-            if ((nsOn || drOn || toneOn) && !nsLive) NsStart(wantModel < 0 ? 0 : wantModel, room2);
+            if ((nsOn || drOn || toneOn || rsOn) && !nsLive) NsStart(wantModel < 0 ? 0 : wantModel, room2);
             else if (nsLive && wantModel >= 0 && wantModel != nsModel) NsStart(wantModel, room2);
 #ifdef RTD_OWN
             else if (nsLive && room2 && !nsRoom2) NsStart(nsModel, true);
@@ -1255,7 +1283,14 @@ struct RtDsp
                 tnTo = toneOn ? ((cur.mute >> 24) & 0xFFu) * 0.01 : 0;
                 drTo = drOn && !roomNet ? ((cur.mute >> 16) & 0xFFu) * 0.01 : 0;
                 drEst = drOn;
-                for (int f = 0; f < k; f++) NsFrame(in + f * ch, tmp + f * ch, nsOn || drOn || toneOn ? 1.0 : 0.0);
+                rsTo = rsOn ? 1 : 0; rsListen = rsOn && (cur.flags & RTA_RESOLISTEN) != 0;
+                if (rsOn)
+                {
+                    float t[RTA_RSPTS], hz[RTA_RSPTS], db[RTA_RSPTS], q[RTA_RSPTS];
+                    for (int i = 0; i < RTA_RSPTS; i++) { t[i] = (float)cur.rsPts[i].type; hz[i] = cur.rsPts[i].freq; db[i] = cur.rsPts[i].gainDb; q[i] = cur.rsPts[i].q; }
+                    reso.Set(t, hz, db, q, cur.rsDepth, cur.rsSharp, cur.rsAttackMs, cur.rsReleaseMs, cur.rsLearn);
+                }
+                for (int f = 0; f < k; f++) NsFrame(in + f * ch, tmp + f * ch, nsOn || drOn || toneOn || rsOn ? 1.0 : 0.0);
                 vadMeter = (dnMix > 0 && vad > vadMeter) ? vad : (float)(vadMeter * meterFall);
                 Chunk(tmp, out, k);
             }

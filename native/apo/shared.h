@@ -6,13 +6,16 @@
 #include <stdint.h>
 
 #define RTA_MAGIC   0x55415452u /* "RTAU" */
-#define RTA_LAYOUT  5u          /* 2 (19.11): the compressor in up to three parts with settings of their own; meters per part;
+#define RTA_LAYOUT  6u          /* 2 (19.11): the compressor in up to three parts with settings of their own; meters per part;
                                    3 (21.11): the de-esser's settings and meter, and spare words in both for what comes next;
                                    4 (21.11): the second compressor (microphones), and eight more spare words;
-                                   5 (21.11): the second compressor in up to three parts, first in the chain, meters per part */
+                                   5 (21.11): the second compressor in up to three parts, first in the chain, meters per part;
+                                   6 (28.11): the resonance suppressor's settings and its picture in the meters */
 #define RTA_SLOTS   16
 #define RTA_BANDS   12
 #define RTA_RING    4096        /* mono samples of the output, for the spectrum */
+#define RTA_RSPTS   6           /* the points of the resonance suppressor's sensitivity curve */
+#define RTA_RSCELLS 64          /* its picture: cells from 200 Hz to 16 kHz, even on a log scale */
 
 /* flags */
 #define RTA_ON      1u          /* the whole effect */
@@ -33,6 +36,9 @@
 #define RTA_TONE    4096u       /* 28.11: the microphone's tone mended by the own network's third answer (the voice of a poor
                                    microphone brought towards a studio one's); its strength (0..100 %) in bits 24..31 of
                                    mute. An effect without it (older, or weights without that answer) leaves the tone alone */
+#define RTA_RESO    8192u       /* 28.11 (layout 6): the resonance suppressor (rtreso.h) in the 48 kHz path's last frame, after
+                                   the denoiser, the room and the tone: rsPts, rsDepth, rsSharp, rsAttackMs, rsReleaseMs, rsLearn */
+#define RTA_RESOLISTEN 16384u   /* ...what it cuts goes out instead of what it leaves (to find a resonance by ear); never saved */
 
 /* band types */
 enum { RTA_OFF = 0, RTA_BELL = 1, RTA_LOWSHELF = 2, RTA_HIGHSHELF = 3, RTA_HIGHPASS = 4, RTA_LOWPASS = 5, RTA_NOTCH = 6 };
@@ -47,7 +53,7 @@ typedef struct RtaBand { uint32_t type; float freq, gainDb, q; } RtaBand;       
 /* the compressor's settings of one part of the sound */
 typedef struct RtaCompBand { float thrDb, ratio, attackMs, releaseMs, kneeDb, makeupDb; } RtaCompBand;   /* 24 bytes */
 
-typedef struct RtaParams                                                             /* 456 bytes */
+typedef struct RtaParams                                                             /* 600 bytes */
 {
     uint32_t flags;
     float preampDb;
@@ -86,9 +92,15 @@ typedef struct RtaParams                                                        
     RtaCompBand c2b[3];
     float c2Split, c2Split2, c2Mix, c2Char;
     float spare2[8];
+    /* 28.11 (layout 6), the resonance suppressor (RTA_RESO): its sensitivity curve, six points written as bands (a
+       kind of 1..5, the slope less one in bits 8..15; up = caught sooner and deeper there, a cut = left alone beyond
+       it); the depth, the sharpness and the learned part 0..100; attack and release in ms */
+    RtaBand rsPts[RTA_RSPTS];
+    float rsDepth, rsSharp, rsAttackMs, rsReleaseMs, rsLearn;
+    float spare3[7];
 } RtaParams;
 
-typedef struct RtaMeters                                                             /* 116 bytes, written by the effect */
+typedef struct RtaMeters                                                             /* 256 bytes, written by the effect */
 {
     uint32_t beat;              /* +1 on every block: the program sees the effect is alive */
     uint32_t rate, channels, frames;   /* frames: low 16 bits the last block's frames; 21.11 (version 4): high 16 bits the
@@ -106,6 +118,10 @@ typedef struct RtaMeters                                                        
     float c2Lv[3];              /* ...and the level each part reads, dB (-140 while off or not in parts) */
     float toneLo, toneHi;       /* 28.11 (version 11, in the two words that were spare): what the tone's answer does at its
                                    strength now, dB: the mean under 280 Hz and the mean from 5 to 12 kHz (0 while it is off) */
+    /* 28.11 (layout 6): what the resonance suppressor takes off, by cell, in tenths of a dB (0..255): all of it (the
+       deepest lately), and the learned part of it */
+    uint8_t rsCut[RTA_RSCELLS], rsLearn[RTA_RSCELLS];
+    float spareM[3];
 } RtaMeters;
 
 typedef struct RtaSlot

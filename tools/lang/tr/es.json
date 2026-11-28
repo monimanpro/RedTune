@@ -2422,5 +2422,22 @@
 "w120b3d07":" dB, fondo ",
 "w6d2bc073":" dB. Los ajustes están aplicados; Ctrl+Z devuelve los anteriores",
 "w90e895ad":"Después del procesamiento Windows añade otros ",
-"w5dd2d1fe":" dB (el volumen del micrófono): el limitador ya no es la última etapa"
+"w5dd2d1fe":" dB (el volumen del micrófono): el limitador ya no es la última etapa",
+"wd72990cd":"Resonancias",
+"w736ed0ad":"Baja por sí solo lo que sobresale de la voz como un pico estrecho: el timbre metálico del micrófono y de la sala, las notas ásperas",
+"w0dd9e62c":"Recuerda lo que sobresale siempre en la misma frecuencia y lo quita de forma permanente",
+"we7d2a843":"Con cuánta antelación y profundidad se aprieta lo que sobresale: más es más uniforme, pero la voz pierde brillo",
+"w03358ca6":"Nitidez",
+"wa1b7e937":"Qué picos tan estrechos atrapa: más da cortes puntuales, menos da cortes anchos y suaves",
+"w4cbd6984":"Resonancias permanentes",
+"w2cc453f0":"Escuchar lo recortado",
+"wf21deda4":"Al micrófono solo va lo que el supresor quita: así se oye dónde está la resonancia. Se apaga solo cuando la página se cierra",
+"w688e98f9":"El efecto es de una compilación anterior: el supresor de resonancias funcionará tras reiniciar el sonido de Windows",
+"w9d3244f6":"Retorno",
+"w756e0c76":"El supresor de resonancias está apagado",
+"wa2c60d57":"Ataque: en cuánto tiempo el corte gana profundidad cuando suena una resonancia",
+"w23f37a3e":"Retorno: en cuánto tiempo el corte se suelta cuando la resonancia se apaga",
+"w4727e7d8":"Punto arriba: ahí las resonancias se atrapan antes y más hondo; abajo: menos; más allá de un corte no se toca nada. Arriba se ve lo que se recorta ahora",
+"w34e84ab8":" · aún no ha encontrado nada permanente",
+"w80b1e5c1":" · encontró: "
 }

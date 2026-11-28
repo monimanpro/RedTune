@@ -77,6 +77,15 @@ namespace RedTune
         readonly Toggle tnT = new Toggle();
         readonly Slider tnAmt = new Slider(0, 100, 100, "%") { WarpToKnob = true, Step = 5 };
         Row tnRow, tnAmtRow;
+        // 28.11 (the user: «динамический подавитель спектральных резонансов типа Soothe 2 … настраивать как эквалайзер»):
+        // the resonance suppressor (RTA_RESO), after the tone: its switch, its picture with the sensitivity curve
+        // (ResoGraph), depth and sharpness, the learned part, and «what is cut goes out» for finding a resonance by ear
+        readonly Toggle rsT = new Toggle(), rsLearnT = new Toggle(), rsListenT = new Toggle();
+        readonly Slider rsDepth = new Slider(0, 100, 50, "%") { WarpToKnob = true, Step = 5 }, rsSharp = new Slider(0, 100, 50, "%") { WarpToKnob = true, Step = 5 };
+        readonly ResoGraph rgraph = new ResoGraph();
+        Row rsRow, rsDepthRow, rsSharpRow, rsLearnRow, rsListenRow;
+        const string RsSub = "Сам прижимает то, что торчит в голосе узким пиком: звон микрофона и комнаты, резкие ноты";
+        const string RsLearnSub = "Запоминает, что торчит на одной частоте всё время, и убирает это постоянно";
         const string TnSub = "Выравнивает звучание микрофона под студийный: возвращает низ и верх, убирает призвуки; своя сеть Red Tune";
         // 21.11 (the user): the de-esser, its own section after the equalizer
         readonly Toggle dsT = new Toggle();
@@ -262,6 +271,18 @@ namespace RedTune
             tnAmtRow = Row("Сила", "Насколько сильно править тембр: меньше — ближе к звуку самого микрофона", tnAmt);
             tnT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.Tone = tnT.Checked; Push(); ShowFlow(); };
             tnAmt.Changed += (o, e) => { if (loading || dev == null) return; p.ToneAmount = tnAmt.Value; Push(); };
+            rsRow = Row("Резонансы", RsSub, rsT);
+            Add(rgraph);
+            rsDepthRow = Row("Сила", "Насколько рано и глубоко прижимать то, что торчит: больше — ровнее, но голос теряет яркость", rsDepth);
+            rsSharpRow = Row("Острота", "Насколько узкие пики ловить: больше — точечные срезы, меньше — широкие и мягкие", rsSharp);
+            rsLearnRow = Row("Постоянные резонансы", RsLearnSub, rsLearnT);
+            rsListenRow = Row("Слушать срезанное", "В микрофон идёт только то, что подавитель убирает: так слышно, где резонанс. Выключается само, когда страница закрыта", rsListenT);
+            rsT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.Reso = rsT.Checked; if (!p.Reso && p.ResoListen) { p.ResoListen = false; loading = true; rsListenT.Set(false); loading = false; } rgraph.Dim = !p.Reso; rgraph.Invalidate(); Push(); ShowFlow(); };
+            rsDepth.Changed += (o, e) => { if (loading || dev == null) return; p.ResoDepth = rsDepth.Value; Push(); };
+            rsSharp.Changed += (o, e) => { if (loading || dev == null) return; p.ResoSharp = rsSharp.Value; Push(); };
+            rsLearnT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.ResoLearn = rsLearnT.Checked; Push(); };
+            rsListenT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.ResoListen = rsListenT.Checked; Push(); };
+            rgraph.Changed += (o, e) => { if (loading || dev == null) return; Push(); ShowPreset(); };
             gateRow = Row("Гейт", GateSub, gateT);
             gThrRow = Row("Порог", "Тише этого звук глушится", gThr);
             gRangeRow = Row("Глубина", "Насколько тише становится звук под порогом", gRange);
@@ -537,6 +558,9 @@ namespace RedTune
             }
             if (dsHzRow != null && (dsLabel.Visible != mic || dsRow.Visible != mic || dsHzRow.Visible != ds || dsThrRow.Visible != ds || dsRangeRow.Visible != ds))
             { dsLabel.Visible = dsRow.Visible = mic; dsHzRow.Visible = dsThrRow.Visible = dsRangeRow.Visible = ds; Relayout(); }
+            bool rs = mic && rsT.Checked;
+            if (rsRow != null && (rsRow.Visible != g || rgraph.Visible != rs || rsDepthRow.Visible != rs || rsSharpRow.Visible != rs || rsLearnRow.Visible != rs || rsListenRow.Visible != rs))
+            { rsRow.Visible = g; rgraph.Visible = rsDepthRow.Visible = rsSharpRow.Visible = rsLearnRow.Visible = rsListenRow.Visible = rs; Relayout(); }
             if (gateLabel.Visible != g || gateRow.Visible != g || gThrRow.Visible != sliders || gRangeRow.Visible != sliders || gRelRow.Visible != sliders || monRow.Visible != g
                 || dnRow.Visible != g || dnAmtRow.Visible != dn || dnModelRow.Visible != dn || drRow.Visible != g || drAmtRow.Visible != dr || drModelRow.Visible != dr || tnRow.Visible != g || tnAmtRow.Visible != tn)
             { gateLabel.Visible = gateRow.Visible = monRow.Visible = dnRow.Visible = drRow.Visible = g; gThrRow.Visible = gRangeRow.Visible = gRelRow.Visible = sliders; dnAmtRow.Visible = dnModelRow.Visible = dn; drAmtRow.Visible = drModelRow.Visible = dr; tnRow.Visible = g; tnAmtRow.Visible = tn; Relayout(); }
@@ -609,6 +633,9 @@ namespace RedTune
             dnT.Set(sp.Denoise); dnAmt.Value = (int)Math.Round(sp.DenoiseAmount); dnModel.Selected = sp.DenoiseModel; ShowDenoise();
             drT.Set(sp.Dereverb); drAmt.Value = (int)Math.Round(sp.DereverbAmount); drModel.Selected = sp.DereverbModel == 1 ? 1 : 0; ShowDereverb();
             tnT.Set(sp.Tone); tnAmt.Value = (int)Math.Round(sp.ToneAmount);
+            sp.ResoListen = false;   // not a setting: never comes with settings shown anew
+            rsT.Set(sp.Reso); rsDepth.Value = (int)Math.Round(sp.ResoDepth); rsSharp.Value = (int)Math.Round(sp.ResoSharp); rsLearnT.Set(sp.ResoLearn); rsListenT.Set(false);
+            rgraph.P = sp; rgraph.Dim = !sp.Reso; rgraph.Invalidate();
             chrSeg.Selected = sp.CompChar; colAmt.Value = (int)Math.Round(sp.ColorAmt); ShowColor();
             mixS.Value = (int)Math.Round(sp.Mix);
             c2T.Set(sp.Comp2); c2Seg.Selected = sp.C2Char; c2Mix.Value = (int)Math.Round(sp.C2Mix); ShowComp2();
@@ -664,7 +691,10 @@ namespace RedTune
         void EndListen()
         {
             cgraph.ClearListen();
-            if (dev == null || p.Mute == 0) return;
+            // 28.11: the same for «Слушать срезанное» of the resonance suppressor (only what it cuts goes out)
+            bool rsWas = p != null && p.ResoListen;
+            if (rsWas) { p.ResoListen = false; bool was = loading; loading = true; rsListenT.Set(false); loading = was; }
+            if (dev == null || (p.Mute == 0 && !rsWas)) return;
             p.Mute = 0;
             if (!Dry && state.Attached) AudioFx.Write(dev.Id, p);
         }
@@ -716,6 +746,18 @@ namespace RedTune
             loading = was;
             ShowFlow();
             AutoScrollPosition = new Point(0, dnRow.Top - AutoScrollPosition.Y - Theme.S(60));
+        }
+
+        // the same for the resonance suppressor (RT_RS_DEMO=1): shown switched on, with a cut in its picture
+        public void DemoReso()
+        {
+            if (rsRow == null || p == null) return;
+            bool was = loading; loading = true;
+            rsT.Set(true); p.Reso = true; rgraph.Dim = false;
+            if (p.ResoPts.Count > 2) { p.ResoPts[2].Gain = 6; p.ResoPts[2].Q = 2; }
+            loading = was;
+            ShowFlow(); rgraph.Demo();
+            AutoScrollPosition = new Point(0, rsRow.Top - AutoScrollPosition.Y - Theme.S(60));
         }
 
         // the same for the reverb remover (RT_DR_DEMO=<0|1>): shown switched on with that way of working
@@ -852,6 +894,18 @@ namespace RedTune
             // what this control shows itself in: the EQ picture draws itself (EqGraph.Fire)
             ShowPreset(); Dim(from == eqT, from != graph && from != eqT, due, !(from is Toggle));
         }
+
+        // what the learned part of the resonance suppressor holds now: its three deepest peaks, or that it has none
+        static string ResoFound(SoundMeters m)
+        {
+            var l = m.RsLearn; var tops = new List<int>();
+            for (int c = 0; c < l.Length; c++)
+                if (l[c] >= 1f && (c == 0 || l[c] >= l[c - 1]) && (c == l.Length - 1 || l[c] > l[c + 1])) tops.Add(c);
+            if (tops.Count == 0) return L.T(" · пока ничего постоянного не нашёл");
+            var best = tops.OrderByDescending(c => l[c]).Take(3).OrderBy(c => c);
+            return L.T(" · нашёл: ") + string.Join(", ", best.Select(c => EqGraph.Hz(RoundHz2(SoundMeters.RsCellHz(c + 0.5))) + " −" + Math.Round(l[c]).ToString(CultureInfo.InvariantCulture) + " " + L.T("дБ")));
+        }
+        static double RoundHz2(double f) { double k = Math.Pow(10, Math.Floor(Math.Log10(f)) - 1); return Math.Round(f / k) * k; }
 
         void Push()
         {
@@ -993,6 +1047,12 @@ namespace RedTune
                     : Math.Abs(m.ToneLo) < 0.05f && Math.Abs(m.ToneHi) < 0.05f ? L.T(TnSub) + L.T(" · слушает голос…")
                     : L.T(TnSub) + L.T(" · сейчас: низ ") + m.ToneLo.ToString("+0;−0;0", CultureInfo.InvariantCulture) + L.T(" дБ, верх ") + m.ToneHi.ToString("+0;−0;0", CultureInfo.InvariantCulture) + L.T(" дБ");
                 if (tnRow.Sub != tsub) tnRow.SetSub(tsub);
+                // the resonance suppressor: an older effect has none; the learned part says what it holds
+                bool rsLive = alive && p.Reso && p.On && state.Attached;
+                string rssub = rsLive && m.Version < 12 ? "Обработчик старой сборки: подавитель резонансов заработает после перезапуска звука Windows" : RsSub;
+                if (rsRow.Sub != rssub) rsRow.SetSub(rssub);
+                string lsub = rsLive && p.ResoLearn && m.Version >= 12 ? L.T(RsLearnSub) + ResoFound(m) : RsLearnSub;
+                if (rsLearnRow.Sub != lsub) rsLearnRow.SetSub(lsub);
                 // the output went away or would not open: the switch goes off and says why
                 var err = MicListen.MonitorError;
                 if (monT.Checked && !MicListen.Monitor && !monAsking) { loading = true; monT.Set(false); loading = false; monRow.SetSub(err != null ? L.T("Не слышно: ") + err : MonSub); }
@@ -1047,7 +1107,13 @@ namespace RedTune
             if (m != null && m.Beat != lastBeat) { lastBeat = m.Beat; quiet = 0; } else if (quiet < 1000) quiet++;
             bool alive = m != null && quiet < 15;
             meter.Set(alive, alive ? m.InPeak : 0, alive ? m.OutPeak : 0, alive && p.On && p.Comp ? m.GrDb : 0, alive && p.On && p.Limit ? m.LimDb : 0);
-            if (alive && p.On) { graph.Rate = m.Rate > 8000 ? m.Rate : 48000; graph.Feed(AudioFx.Spectrum(dev.Id)); } else graph.Feed(null);
+            var spc = alive && p.On ? AudioFx.Spectrum(dev.Id) : null;
+            if (spc != null) { graph.Rate = m.Rate > 8000 ? m.Rate : 48000; graph.Feed(spc); } else graph.Feed(null);
+            if (rgraph.Visible)
+            {
+                bool rsOn = alive && p.On && p.Reso && mic && m.Version >= 12;
+                rgraph.Rate = graph.Rate; rgraph.Feed(spc, rsOn ? m.RsCut : null, rsOn ? m.RsLearn : null);
+            }
             // 21.11 (the user: the de-esser's band on the picture lagged): how deep it takes the band down, at the spectrum's pace
             float dsNow = alive && p.DeEss && p.On && m.Version >= 6 ? Math.Min(0, m.DsDb) : 0;
             if (graph.DsDb != dsNow) { graph.DsDb = dsNow; graph.InvalidateLive(); }

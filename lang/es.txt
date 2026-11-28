@@ -415,6 +415,23 @@ w	247c9fbd	El efecto es de una compilación anterior: el timbre funcionará tras
 w	6a6e511d	 · escuchando la voz…
 w	ae193165	 · ahora: graves 
 w	5308e692	 dB, agudos 
+w	d72990cd	Resonancias
+w	736ed0ad	Baja por sí solo lo que sobresale de la voz como un pico estrecho: el timbre metálico del micrófono y de la sala, las notas ásperas
+w	0dd9e62c	Recuerda lo que sobresale siempre en la misma frecuencia y lo quita de forma permanente
+w	e7d2a843	Con cuánta antelación y profundidad se aprieta lo que sobresale: más es más uniforme, pero la voz pierde brillo
+w	03358ca6	Nitidez
+w	a1b7e937	Qué picos tan estrechos atrapa: más da cortes puntuales, menos da cortes anchos y suaves
+w	4cbd6984	Resonancias permanentes
+w	2cc453f0	Escuchar lo recortado
+w	f21deda4	Al micrófono solo va lo que el supresor quita: así se oye dónde está la resonancia. Se apaga solo cuando la página se cierra
+w	688e98f9	El efecto es de una compilación anterior: el supresor de resonancias funcionará tras reiniciar el sonido de Windows
+w	9d3244f6	Retorno
+w	756e0c76	El supresor de resonancias está apagado
+w	a2c60d57	Ataque: en cuánto tiempo el corte gana profundidad cuando suena una resonancia
+w	23f37a3e	Retorno: en cuánto tiempo el corte se suelta cuando la resonancia se apaga
+w	4727e7d8	Punto arriba: ahí las resonancias se atrapan antes y más hondo; abajo: menos; más allá de un corte no se toca nada. Arriba se ve lo que se recorta ahora
+w	34e84ab8	 · aún no ha encontrado nada permanente
+w	80b1e5c1	 · encontró: 
 w	73ea02f5	Pódcast
 w	41a47982	Para mi voz
 w	ac65d110	Medición interrumpida

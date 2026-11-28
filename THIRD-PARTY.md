@@ -26,7 +26,9 @@ is Red Tune's own network, and the open recordings it was trained on are named a
 The model «Red Tune» of «Sound → Microphone» is a network of Red Tune's own (the code in `native\apo\rtnet.h`, the
 trained weights in `native\apo\rtnet_weights.h`, built into `audio\RedTuneApo.dll`). No recording is part of the
 build; the weights were trained on mixes of clean voices, noises and rooms from these open collections, with thanks
-to their authors:
+to their authors (the resonance suppressor of the same tab, `native\apo\rtreso.h`, carries only a table of averages
+made from the same voices, `rtreso_typ.h`: what a voice's spectrum looks like over a long time, 240 speakers of VCTK
+and the LibriVox read speech):
 
 - **Microsoft Deep Noise Suppression Challenge, the fullband data of the ICASSP 2022 challenge** (Dubey et al.,
   «ICASSP 2022 Deep Noise Suppression Challenge») — https://github.com/microsoft/DNS-Challenge. Used from it: the

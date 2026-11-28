@@ -415,6 +415,23 @@ w	247c9fbd	Bộ xử lý là bản cũ: chỉnh âm sắc sẽ hoạt động sa
 w	6a6e511d	 · đang nghe giọng nói…
 w	ae193165	 · hiện tại: trầm 
 w	5308e692	 dB, cao 
+w	d72990cd	Cộng hưởng
+w	736ed0ad	Tự ép xuống những gì nhô ra khỏi giọng nói thành đỉnh hẹp: tiếng vang của micro và căn phòng, những nốt chói
+w	0dd9e62c	Ghi nhớ những gì luôn nhô ra ở cùng một tần số và loại bỏ nó thường xuyên
+w	e7d2a843	Ép sớm và sâu đến đâu những gì nhô ra: nhiều hơn thì đều hơn, nhưng giọng mất độ sáng
+w	03358ca6	Độ sắc
+w	a1b7e937	Bắt các đỉnh hẹp đến mức nào: nhiều hơn thì cắt đúng điểm, ít hơn thì cắt rộng và mềm
+w	4cbd6984	Cộng hưởng thường trực
+w	2cc453f0	Nghe phần bị cắt
+w	f21deda4	Chỉ phần bộ nén cộng hưởng loại bỏ mới đi vào micro: nhờ vậy nghe được cộng hưởng nằm ở đâu. Tự tắt khi trang đóng
+w	688e98f9	Hiệu ứng thuộc bản dựng cũ: bộ nén cộng hưởng sẽ hoạt động sau khi khởi động lại âm thanh của Windows
+w	9d3244f6	Nhả
+w	756e0c76	Bộ nén cộng hưởng đang tắt
+w	a2c60d57	Tấn công: mức cắt sâu xuống nhanh đến đâu khi cộng hưởng vang lên
+w	23f37a3e	Nhả: mức cắt buông ra nhanh đến đâu khi cộng hưởng lắng xuống
+w	4727e7d8	Điểm lên trên: cộng hưởng ở đó bị bắt sớm và sâu hơn; xuống dưới: ít hơn; ngoài đường cắt thì không đụng tới gì. Phía trên là phần đang bị cắt lúc này
+w	34e84ab8	 · chưa tìm thấy gì thường trực
+w	80b1e5c1	 · đã tìm thấy: 
 w	73ea02f5	Podcast
 w	41a47982	Theo giọng của tôi
 w	ac65d110	Đã dừng đo

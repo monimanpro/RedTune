@@ -2422,5 +2422,22 @@
 "w120b3d07":" dB, fundo ",
 "w6d2bc073":" dB. As configurações foram aplicadas; Ctrl+Z traz as anteriores de volta",
 "w90e895ad":"Depois do processamento o Windows acrescenta mais ",
-"w5dd2d1fe":" dB (o volume do microfone): o limitador já não é a última etapa"
+"w5dd2d1fe":" dB (o volume do microfone): o limitador já não é a última etapa",
+"wd72990cd":"Ressonâncias",
+"w736ed0ad":"Abaixa sozinho o que sobressai da voz como um pico estreito: o zumbido do microfone e da sala, as notas ásperas",
+"w0dd9e62c":"Lembra o que sobressai sempre na mesma frequência e tira isso de forma permanente",
+"we7d2a843":"Quão cedo e fundo se aperta o que sobressai: mais fica mais uniforme, mas a voz perde brilho",
+"w03358ca6":"Nitidez",
+"wa1b7e937":"Quão estreitos são os picos que apanha: mais dá cortes pontuais, menos dá cortes largos e suaves",
+"w4cbd6984":"Ressonâncias permanentes",
+"w2cc453f0":"Ouvir o que é cortado",
+"wf21deda4":"Para o microfone vai só o que o supressor tira: assim se ouve onde está a ressonância. Desliga sozinho quando a página é fechada",
+"w688e98f9":"O efeito é de uma compilação antiga: o supressor de ressonâncias funciona depois de reiniciar o som do Windows",
+"w9d3244f6":"Retorno",
+"w756e0c76":"O supressor de ressonâncias está desligado",
+"wa2c60d57":"Ataque: em quanto tempo o corte ganha profundidade quando uma ressonância soa",
+"w23f37a3e":"Retorno: em quanto tempo o corte se solta quando a ressonância some",
+"w4727e7d8":"Ponto para cima: ali as ressonâncias são apanhadas mais cedo e mais fundo; para baixo: menos; além de um corte nada é tocado. Em cima vê-se o que é cortado agora",
+"w34e84ab8":" · ainda não encontrou nada permanente",
+"w80b1e5c1":" · encontrou: "
 }
