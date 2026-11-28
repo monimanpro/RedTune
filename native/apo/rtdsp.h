@@ -15,35 +15,16 @@
 //   the "air", is left alone) is turned down while its power stands out of the whole sound's (both over ~5 ms, all channels together) by
 //   more than dsThrDb: an "s" or "sh" is mostly top, a vowel tens of dB less. Twice the excess is taken off, at most
 //   dsRangeDb, in ~0.5 ms, back over ~60 ms. Relative, so the threshold means the same on a quiet microphone.
-// 21.11, the denoiser: RNNoise 0.2 (Jean-Marc Valin, Xiph.Org, BSD-3; rnnoise\), a small recurrent network that tells a voice
-//   from noise band by band, in blocks of 10 ms at 48 kHz. Its state is made outside (ns, off the sound thread). Once it has
-//   been switched on it stays in the chain, so the sound is late by one block from then on and switching it does not jump
-//   in time; off, it is skipped and only the untouched sound passes through its delay line. Other rates are resampled to
-//   48 kHz and back (linear: the voice is far below where that matters). The strength mixes the cleaned sound with the
-//   untouched one, delayed alike.
-//   (fixed 21.11 with the reverb remover: RNNoise 0.2 gives back the block from two blocks before, it looks one block
-//   ahead, so at a strength under 100 % the untouched sound was mixed in 10 ms off and the voice was doubled. The mix is
-//   now made inside the 48 kHz path, with the untouched block the network's output stands for.)
-// 21.11, the reverb remover (the user, after Supertone Clear): late reverberation taken off band by band, the method of
-//   Lebart, Boucher, Denbigh (2001) as Habets wrote it up (2007): in a room the sound dies away exponentially, so what
-//   the room still holds of the sound 50 ms ago is that sound turned down by its decay; that part is reverberation and
-//   is taken off by a Wiener gain (decision-directed, Ephraim-Malah) with a floor. Frames of 20 ms every 10 ms (a
-//   square-root Hann window, its squares sum to one, so with the gains at 1 the sound comes out exactly as it went in).
+// The denoiser and the room: Red Tune's own network (rtnet.h, 27.11), in blocks of 10 ms at 48 kHz. Once switched on
+//   the 48 kHz path stays in the chain, so the sound is late by its blocks from then on and switching does not jump in
+//   time; other rates are resampled to 48 kHz and back (linear: the voice is far below where that matters). 29.11 (the
+//   user: «снести сторонние шумодавы, и простой режим дереверберации»): RNNoise and DeepFilterNet 3, the two other
+//   models of the denoiser, and the plain reverb remover (Lebart/Habets, a Wiener gain on the late reverberation) are
+//   gone; the room is taken off by the network's second answer. The remover's frame (20 ms every 10 ms, a square-root
+//   Hann window) stays: the resonance suppressor works on it, and without the network the room's time is heard in it.
 //   The room's reverb time is heard, not asked: sound in a room cannot die away faster than the room lets it, so the
 //   steepest decays after words (a quarter of the last sixteen) tell the room's time.
-//   The 48 kHz path is: the network (2 blocks late) -> the strength mix -> the reverb remover (1 block late) -> out.
-// 21.11, DeepFilterNet 3 (Hendrik Schroeter, MIT/Apache-2.0; dfn\, through rtdf.lib) as the other model of the denoiser
-//   (RTA_DFN): better than RNNoise in noise (the bench in RedTune-devtools\denoise-compare: +3..5 dB SI-SDR on a real
-//   voice), dearer (about 4 % of a core) and three blocks late by itself. Its engine allocates memory as it works, so it
-//   does not run on the sound thread: a worker thread of the owner (DfWork) takes each block from a small queue and
-//   gives it back two blocks later; a block not back in time goes out untouched (dfMiss), never late. Its strength is
-//   its attenuation limit, the same depth the RNNoise mix gives: -20 log10(1 - strength).
-//   (fixed 21.11, the user: «it cuts my voice off». The model was trained on sound of ordinary loudness; on a quiet
-//   microphone (peaks under -30 dBFS, the user's at -39) it takes the voice for silence and mutes everything: the
-//   bench in RedTune-devtools\denoise-compare had a real voice 35..54 dB down there, where RNNoise did not care. So the
-//   sound going to it is lifted to an ordinary level (the voice's upper level held at -25 dBFS, never turned down, at
-//   most +60 dB) and what comes back is put down again by exactly the gain its block went with: the model's output of
-//   a block stands for the input three blocks before it, sample for sample, and the gain is a ramp within each block.)
+//   The 48 kHz path is: the network (2 blocks late) -> the frame (1 block late) -> out.
 // Plain C++ with no Windows in it, so the same code runs inside the effect (apo.cpp) and on the test bench (apotest.cpp).
 // Nothing here allocates, locks or waits: Process() is called on the sound thread of Windows.
 //
@@ -89,13 +70,12 @@
 #include <string.h>
 #include <stdint.h>
 #include "shared.h"
-#include "rnnoise/include/rnnoise.h"
 #include <atomic>
 #include <chrono>
 #include <xmmintrin.h>
 /* 27.11: Red Tune's own trained network (rtnet.h), the third model of the denoiser. Its weights are a generated header
-   (RedTune-devtools\denoiser\export.py); without that file here the effect is built without the model and the flag
-   RTA_OWN falls back to RNNoise. */
+   (RedTune-devtools\denoiser\export.py); without that file here the effect is built without it and has no denoiser
+   and no room remover (29.11: the other models are gone). */
 #if !defined(RTD_NO_OWN) && defined(__has_include)
 #include "rtreso.h"
 #if __has_include("rtnet_weights.h")
@@ -108,14 +88,6 @@
 #define RTD_TONE        /* the weights have the tone's answer: the microphone's tone mended (RTA_TONE) */
 #endif
 #endif
-#endif
-#ifdef RTD_DFN
-extern "C" {
-    void* rtdf_create(float atten_lim_db);
-    float rtdf_process(void* st, const float* in, float* out);
-    void rtdf_set_atten(void* st, float lim_db);
-    void rtdf_free(void* st);
-}
 #endif
 
 #define RTD_MAXCH   8
@@ -135,12 +107,10 @@ extern "C" {
 #define RTD_NSBLOCK 480         /* the denoiser's block at 48 kHz */
 #define RTD_NSFIFO  4096        /* its output at the device's rate, waiting */
 #define RTD_NSDRY   6144        /* the untouched sound delayed alike (the whole 48 kHz path: up to 60 ms) */
-#define RTD_NSHIST  6           /* the untouched blocks kept: the network's output stands for one 2 (RNNoise) or 5 (DeepFilterNet) back */
-#define RTD_DFQ     8           /* DeepFilterNet's queue to and from its thread, blocks */
+#define RTD_NSHIST  6           /* the untouched blocks kept: the network's output stands for the one 2 back */
 #define RTD_FFT     1024        /* the reverb remover's frame: 960 samples (20 ms) padded to 1024 */
 #define RTD_FWIN    960
 #define RTD_BINS    513
-#define RTD_DRND    5           /* frames (10 ms each) back to where the late reverberation begins: 50 ms */
 #define RTD_DRRUN   160         /* the longest decay looked at, frames */
 #define RTD_CDLY    28          /* 21.11: the colour's delay, samples: 16 of the interpolation up, 12 of the filter down */
 #define RTD_CITAPS  32          /* ...its interpolation up: taps per point */
@@ -463,8 +433,7 @@ struct RtDsp
        sections' widths as the equalizer's cuts have them: rtd_cutq), lcMix its switch's glide. */
     bool micOrd; float aheadD[RTD_MAXCH][RTD_MAXAHEAD];
     RtdCoef lcC[RTD_SLOPES]; double lcS[RTD_SLOPES][RTD_MAXCH][2], lcHz, lcMix; int lcN;
-    /* 21.11, the denoiser (see the top of the file). ns: made and freed by the owner (after Init, which clears everything) */
-    DenoiseState* ns;
+    /* 21.11, the 48 kHz path (see the top of the file) */
     bool nsLive; double nsMix;
     float nsIn[RTD_NSBLOCK], nsOut[RTD_NSBLOCK]; int nsPos, nsOutPos, nsOutN;
     double upPhase, dnPhase; float upLast, dnLast;
@@ -472,7 +441,7 @@ struct RtDsp
     float nsDry[RTD_MAXCH][RTD_NSDRY]; int nsDPos;
     float vad, vadMeter; uint32_t nsUnder, nsBlocks;
     float nsHist[RTD_NSHIST][RTD_NSBLOCK]; int nsHi;   /* the untouched blocks, nsHi: where the current one goes */
-    int nsModel;                    /* the model the path runs: 0 RNNoise, 1 DeepFilterNet, 2 Red Tune's own (the path restarts when it changes) */
+    int nsModel;                    /* 2: the path runs on the own network; 0: without it (built without its weights) */
 #ifdef RTD_OWN
     /* 27.11, the own network: it runs on the sound thread as RNNoise does and is as late (two blocks). While the path
        runs on it (nsModel 2) every block goes through it: with both strengths at 0 it gives the sound back as it was
@@ -486,25 +455,12 @@ struct RtDsp
     RtNet own, ownR; double ownDn, ownRm, ownTn; bool nsRoom2;
 #endif
     float toneLoNow, toneHiNow;     /* what the tone's answer does now, dB: under 280 Hz, 5..12 kHz (the meters) */
-    double rmTo, tnTo; bool drNet;      /* the room by the network: its strength, and that the plain remover stands aside */
-    /* DeepFilterNet's queue: the sound thread publishes block s in dfIn[s % RTD_DFQ] and dfHead = s + 1; the worker gives
-       it back in dfOut with dfOutSeq = s. df: the model, made and freed by the owner's worker (Init clears the pointer). */
-    void* df; float dfIn[RTD_DFQ][RTD_NSBLOCK], dfOut[RTD_DFQ][RTD_NSBLOCK], dfSnr[RTD_DFQ];
-    std::atomic<uint32_t> dfInSeq[RTD_DFQ], dfOutSeq[RTD_DFQ], dfHead, dfWantA, dfLimBits;
-    uint32_t dfSeq, dfDone, dfMiss; float dfLimSet; bool dfSync, dfNoNet;
-    /* how long it takes (microseconds, the most lately): the model on one block, and a block from published to given back */
-    double dfPub[RTD_DFQ]; float dfRunMax, dfTurnMax;
-    /* the lift before the model: the voice's upper level (block RMS, held, falling 10 dB/s), the gain at the end of each
-       block (the ramp of block s goes from dfGain[(s-1)%Q] to dfGain[s%Q]) */
-    double dfEnv, dfGain[RTD_DFQ]; float dfLift;
-    static double Now() { return std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
-    void (*dfWake)(void*); void* dfWakeCtx;
-    float nsNet[RTD_NSBLOCK]; double dnMix, dnTo, drTo; bool drEst, nsNoNet; /* nsNoNet: the bench, the path without the network */
-    /* the reverb remover */
+    double rmTo, tnTo; bool drNet;      /* the room by the network: its strength, and that the network hears the room's time */
+    float nsNet[RTD_NSBLOCK]; double dnMix, dnTo; bool drEst, nsNoNet; /* nsNoNet: the bench, the path without the network */
+    /* the frame (the plain reverb remover's until 29.11): the resonance suppressor's, and the room's time without the network */
     float drWin[RTD_FWIN], drCos[RTD_FFT / 2], drSin[RTD_FFT / 2]; uint16_t drRev[RTD_FFT];
     float drRe[RTD_FFT], drIm[RTD_FFT], drPrev[RTD_NSBLOCK], drOlap[RTD_NSBLOCK];
-    float drPs[RTD_BINS], drHist[RTD_DRND][RTD_BINS], drGp[RTD_BINS], drPp[RTD_BINS], drG[RTD_BINS]; int drHi;
-    double drAmt, drT60, drFloor, drLastE, drRunStart, drRunMin; bool drFloorSet, drRun;
+    double drT60, drFloor, drLastE, drRunStart, drRunMin; bool drFloorSet, drRun;
     float drRunE[RTD_DRRUN]; int drRunN; float drTs[16]; int drTn, drTi; float drT60Meter;
     /* 28.11, the resonance suppressor (rtreso.h): it works on the reverb remover's frame, after it. rsTo: 1 on, 0 off
        (it glides inside); rsListen: what it cuts goes out instead */
@@ -587,9 +543,6 @@ struct RtDsp
         lpA = 1.0 - exp(-2 * 3.14159265358979323846 * 150.0 / (4 * rate));   /* the transformer's bass: under 150 Hz */
         opRelF = 1.0 - exp(-1.0 / (0.060 * rate)); opMemA = 1.0 - exp(-1.0 / (3.0 * rate)); chrWas = -1; tapeFor = -1;
         c2PowA = 1.0 - exp(-1.0 / (0.010 * rate)); c2ChrWas = -1; for (int i = 0; i < 3; i++) { c2G[i] = 1; c2LvNow[i] = -140; }
-        for (int i = 0; i < RTD_DFQ; i++) { dfInSeq[i].store(0xFFFFFFFFu); dfOutSeq[i].store(0xFFFFFFFFu); }
-        dfHead.store(0); dfWantA.store(0); dfLimBits.store(0); dfLimSet = -1;
-        dfEnv = 0.056; for (int i = 0; i < RTD_DFQ; i++) dfGain[i] = 1;
         Quiet();
         Recalc(1); Arrive();
     }
@@ -879,10 +832,8 @@ struct RtDsp
 
     /* the 48 kHz path comes into the chain: its delay from now on. The output waits for one block (a whole block at the
        device's rate and a little more, so the resampled output never runs dry), then the path's own delay. */
-    /* blocks back the network's output stands for: RNNoise 2; DeepFilterNet 3, and two more for its thread (21.11: a
-       microphone at 44.1 kHz came in calls of 448 frames, 487.6 samples at 48 kHz, so every ~0.64 s one call finished two
-       blocks and the second had no time on the thread: a click. Two blocks back leaves it at least a whole call.) */
-    static int NetBack(int model) { return model == 1 ? 5 : 2; }   /* 27.11: the own network is as late as RNNoise */
+    /* blocks back the network's output stands for: two (the path without it keeps the same delay) */
+    static int NetBack(int) { return 2; }
     void NsStart(int model, bool room2 = false)
     {
 #ifdef RTD_OWN
@@ -892,7 +843,7 @@ struct RtDsp
 #endif
         nsLive = true; nsMix = 0; nsPos = 0; nsOutN = 0; nsOutPos = 0; upPhase = dnPhase = 0; upLast = dnLast = 0;
         memset(nsOut, 0, sizeof(nsOut)); memset(nsDry, 0, sizeof(nsDry)); nsDPos = 0;
-        memset(nsHist, 0, sizeof(nsHist)); nsHi = 0; dnMix = 0; drAmt = 0; nsModel = model;
+        memset(nsHist, 0, sizeof(nsHist)); nsHi = 0; dnMix = 0; nsModel = model;
         memset(drPrev, 0, sizeof(drPrev)); memset(drOlap, 0, sizeof(drOlap)); reso.Reset();
         /* what the path adds at 48 kHz besides its block: the network, and the reverb remover's 480 */
         const int path = NetBack(model) * RTD_NSBLOCK + RTD_NSBLOCK + (room2 ? 2 * RTD_NSBLOCK : 0);
@@ -957,7 +908,9 @@ struct RtDsp
         drLastE = e;
     }
 
-    /* one 48 kHz block through the reverb remover; what comes out is the block before (the frame overlaps by half) */
+    /* one 48 kHz block through the frame; what comes out is the block before (the frame overlaps by half). 29.11: the
+       plain reverb remover is gone (the network takes the room off); the frame is opened for the resonance suppressor
+       and, without the network, to hear the room's time. Untouched, the windowed frame goes out as it came in. */
     void Dereverb(const float* blk, float* out)
     {
         float* re = drRe; float* im = drIm;
@@ -965,8 +918,7 @@ struct RtDsp
         for (int j = RTD_FWIN; j < RTD_FFT; j++) re[j] = 0;
         memset(im, 0, sizeof(drIm));
         memcpy(drPrev, blk, sizeof(drPrev));
-        Toward(&drAmt, drTo, 0.15);                                   /* the strength glides over ~70 ms */
-        if (drEst || drAmt > 0 || rsTo > 0 || reso.amt > 0)
+        if ((drEst && !drNet) || rsTo > 0 || reso.amt > 0)
         {
             Fft(re, im, false);
             if (drEst && !drNet)      /* (with the network taking the room off, the room is heard before it: NsPush48) */
@@ -974,42 +926,8 @@ struct RtDsp
                 double e = 0; for (int k = 6; k <= 85; k++) e += (double)re[k] * re[k] + (double)im[k] * im[k];
                 RoomTime(10 * log10(e + 1e-12));
             }
-            if (drAmt > 0)
-            {
-                const double decay = pow(10.0, -6.0 * RTD_DRND * 0.010 / drT60);   /* what is left of a sound after 50 ms (power) */
-                const double floorG = pow(10.0, -18.0 * drAmt / 20.0), beta = 0.5 + 1.5 * drAmt;
-                float* old = drHist[drHi];
-                for (int k = 0; k < RTD_BINS; k++)
-                {
-                    double P = (double)re[k] * re[k] + (double)im[k] * im[k];
-                    drPs[k] = (float)(0.5 * drPs[k] + 0.5 * P);
-                    double Pr = decay * old[k] + 1e-14;                 /* the late reverberation in this band now */
-                    old[k] = drPs[k];
-                    double gam = P / Pr;
-                    double xi = 0.9 * drGp[k] * drGp[k] * drPp[k] / Pr + 0.1 * (gam > 1 ? gam - 1 : 0);
-                    double G = xi / (xi + beta); if (G < floorG) G = floorG;
-                    drGp[k] = (float)G; drPp[k] = (float)P;
-                }
-                drHi = (drHi + 1) % RTD_DRND;
-                /* the gains smoothed over neighbouring bands, and falling over ~20 ms (rising at once, a word's onset stays) */
-                for (int k = 0; k < RTD_BINS; k++)
-                {
-                    double g = (drGp[k > 0 ? k - 1 : 0] + 2.0 * drGp[k] + drGp[k < RTD_BINS - 1 ? k + 1 : k]) * 0.25;
-                    double prev = drG[k] > 0 ? drG[k] : 1;
-                    if (g < prev) g = 0.5 * prev + 0.5 * g;
-                    drG[k] = (float)g;
-                }
-                for (int k = 0; k < RTD_BINS; k++) { re[k] *= drG[k]; im[k] *= drG[k]; if (k > 0 && k < RTD_FFT / 2) { re[RTD_FFT - k] *= drG[k]; im[RTD_FFT - k] *= drG[k]; } }
-            }
-            else
-            {
-                /* off: keep the history going (it is the sound's own power), so switching on does not start from nothing */
-                float* old = drHist[drHi];
-                for (int k = 0; k < RTD_BINS; k++) { double P = (double)re[k] * re[k] + (double)im[k] * im[k]; drPs[k] = (float)(0.5 * drPs[k] + 0.5 * P); old[k] = drPs[k]; drGp[k] = 1; drPp[k] = (float)P; drG[k] = 1; }
-                drHi = (drHi + 1) % RTD_DRND;
-            }
-            reso.Process(re, im, rsTo, rsListen);       /* 28.11: the resonances, on what the room's remover leaves (29.11: read
-                                                           through its own long window of the sound as it came into this frame) */
+            reso.Process(re, im, rsTo, rsListen);       /* 28.11: the resonances (29.11: read through their own long window
+                                                           of the sound as it came into this frame) */
             Fft(re, im, true);
             for (int j = 0; j < RTD_FWIN; j++) re[j] *= 1.0f / RTD_FFT;
         }
@@ -1019,67 +937,6 @@ struct RtDsp
         drT60Meter = drEst && drTn >= 3 ? (float)drT60 : 0;
     }
 
-    /* DeepFilterNet's side of the sound thread: block s to the worker, and the worker's output of block s - 2 back
-       (false: not back in time, or the model not made yet) */
-    inline bool DfExchange(const float* in, float* out, float* snr)
-    {
-        if (!dfWantA.load(std::memory_order_relaxed)) return false;   /* 21.11: the denoiser off: the model does not run at all */
-        const uint32_t s = dfSeq++, q = s % RTD_DFQ;
-        /* the lift: up to an ordinary level, a ramp from the last block's gain (down at once by up to 12 dB a block when
-           the voice comes, up by 0.2 dB a block, 20 dB a second, in the quiet) */
-        {
-            double e = 0; for (int i = 0; i < RTD_NSBLOCK; i++) e += (double)in[i] * in[i];
-            double rms = sqrt(e / RTD_NSBLOCK);
-            dfEnv = rms > dfEnv ? rms : dfEnv * 0.98855; if (dfEnv < 1e-5) dfEnv = 1e-5;   /* 0.98855 a block: 10 dB a second */
-            double want = 0.056 / dfEnv; if (want < 1) want = 1; if (want > 1000) want = 1000;
-            const double g0 = dfGain[(s + RTD_DFQ - 1) % RTD_DFQ];
-            double g1 = want < g0 * 0.2512 ? g0 * 0.2512 : want > g0 * 1.0233 ? g0 * 1.0233 : want;
-            dfGain[q] = g1; dfLift = (float)g1;
-            for (int i = 0; i < RTD_NSBLOCK; i++) dfIn[q][i] = (float)(in[i] * (g0 + (g1 - g0) * (i + 1) / RTD_NSBLOCK));
-        }
-        dfPub[q] = Now(); dfInSeq[q].store(s, std::memory_order_release);
-        dfHead.store(s + 1, std::memory_order_release);
-        if (dfSync) DfWork(); else if (dfWake) dfWake(dfWakeCtx);
-        if (s < 5) return false;
-        const uint32_t p = s - 2, r = p % RTD_DFQ;
-        if (dfOutSeq[r].load(std::memory_order_acquire) != p) { dfMiss++; return false; }
-        /* down again by the gain the input three blocks before went with, sample for sample */
-        const uint32_t b = p - 3;
-        const double g0 = dfGain[(b + RTD_DFQ - 1) % RTD_DFQ], g1 = dfGain[b % RTD_DFQ];
-        for (int i = 0; i < RTD_NSBLOCK; i++) out[i] = (float)(dfOut[r][i] / (g0 + (g1 - g0) * (i + 1) / RTD_NSBLOCK));
-        *snr = dfSnr[r];
-        return true;
-    }
-
-    /* the worker's side (the owner's thread, or the sound thread itself on the bench): every block published and not
-       done yet, in order; far behind, it skips to the newest. Without a model nothing is given back. */
-    void DfWork()
-    {
-        const uint32_t head = dfHead.load(std::memory_order_acquire);
-        if (head - dfDone > RTD_DFQ - 2) dfDone = head - 1;
-#ifdef RTD_DFN
-        float lim; { uint32_t b = dfLimBits.load(std::memory_order_relaxed); memcpy(&lim, &b, 4); }
-        if (df && lim != dfLimSet) { rtdf_set_atten(df, lim); dfLimSet = lim; }
-#endif
-        while (dfDone != head)
-        {
-            const uint32_t s = dfDone++, q = s % RTD_DFQ;
-            if (dfInSeq[q].load(std::memory_order_acquire) != s) continue;
-            if (dfNoNet)
-            {
-                /* the bench: the block from three before, as the model gives (its own delay), or silence */
-                const uint32_t o = s - 3, oq = o % RTD_DFQ;
-                if (s >= 3 && dfInSeq[oq].load(std::memory_order_acquire) == o) memcpy(dfOut[q], dfIn[oq], sizeof(dfOut[q])); else memset(dfOut[q], 0, sizeof(dfOut[q]));
-                dfSnr[q] = 0;
-            }
-#ifdef RTD_DFN
-            else if (df) { double t0 = Now(); dfSnr[q] = rtdf_process(df, dfIn[q], dfOut[q]); double t1 = Now(); if (t1 - t0 > dfRunMax) dfRunMax = (float)(t1 - t0); if (t1 - dfPub[q] > dfTurnMax) dfTurnMax = (float)(t1 - dfPub[q]); }
-#endif
-            else continue;
-            dfOutSeq[q].store(s, std::memory_order_release);
-        }
-    }
-
     /* one 48 kHz sample into the block; a full block goes through the path */
     inline void NsPush48(float v)
     {
@@ -1087,17 +944,8 @@ struct RtDsp
         if (nsPos < RTD_NSBLOCK) return;
         nsPos = 0;
         float* old = nsHist[(nsHi + RTD_NSHIST - NetBack(nsModel)) % RTD_NSHIST];   /* the block the network's output stands for */
-        bool got = false;
-        if (nsModel == 1)
-        {
-            /* DeepFilterNet: always fed while the path runs on it (its state follows the sound); its strength is its limit */
-            float snr = 0;
-            got = DfExchange(nsIn, nsNet, &snr);
-            if (got) vad = (float)((snr + 5.0) / 15.0 < 0 ? 0 : (snr + 5.0) / 15.0 > 1 ? 1 : (snr + 5.0) / 15.0);
-            else vad = 0;
-        }
 #ifdef RTD_OWN
-        else if (nsModel == 2)
+        if (nsModel == 2)
         {
             /* every block through it; the strengths glide inside (see RtNet own above) */
             Toward(&ownDn, nsNoNet ? 0 : dnTo, 0.25);
@@ -1107,27 +955,15 @@ struct RtDsp
             float top = 0; for (int b = 0; b < RTN_NB; b++) if (RTN_CENTRE[b] >= 6 && RTN_CENTRE[b] <= 72 && own.gain[b] > top) top = own.gain[b];
             vad = ownDn > 0 ? top : 0;
         }
+        else
 #endif
-        else if (ns && !nsNoNet && (dnMix > 0 || dnTo > 0))
-        {
-            float s[RTD_NSBLOCK]; for (int i = 0; i < RTD_NSBLOCK; i++) s[i] = nsIn[i] * 32768.f;
-            vad = rnnoise_process_frame(ns, nsNet, s);
-            for (int i = 0; i < RTD_NSBLOCK; i++) nsNet[i] *= (1.f / 32768.f);
-            got = true;
-        }
-        else vad = 0;
+            vad = 0;
         float blk[RTD_NSBLOCK];
-        const double dstep = 1.0 / (0.015 * 48000);
 #ifdef RTD_OWN
         if (nsModel == 2) { memcpy(blk, nsNet, sizeof(blk)); dnMix = ownDn; }   /* its strength is inside it */
         else
 #endif
-        for (int i = 0; i < RTD_NSBLOCK; i++)
-        {
-            Toward(&dnMix, got ? dnTo : 0, dstep);
-            double net = got ? nsNet[i] : old[i];
-            blk[i] = (float)(old[i] + (net - old[i]) * dnMix);
-        }
+        { memcpy(blk, old, sizeof(blk)); dnMix = 0; }                          /* without the network: the untouched block, as late */
         memcpy(nsHist[nsHi], nsIn, sizeof(nsIn)); nsHi = (nsHi + 1) % RTD_NSHIST;
 #ifdef RTD_OWN
         /* the room's answer as a stage of its own, after another denoiser; and the room's time, heard in the sound
@@ -1261,22 +1097,17 @@ struct RtDsp
             if (!settled) { if (!Glide(k)) settled = true; Recalc(k); }
             /* 21.11: the denoiser and the reverb remover first, into a chunk of their own (in and out may be the same buffer) */
             const bool on = (cur.flags & RTA_ON) != 0;
+            /* 29.11: the own network is the denoiser (RTA_DENOISE; the flags of the old models, RTA_DFN and RTA_OWN, mean
+               nothing any more), and the room is always taken off by its second answer (RTA_DEREVERB; RTA_ROOMNET too).
+               One pass gives every answer. An effect built without the network has neither. */
             int model = 0;
-#ifdef RTD_DFN
-            if (cur.flags & RTA_DFN) model = 1;
-#endif
 #ifdef RTD_OWN
-            if (cur.flags & RTA_OWN) model = 2;     /* 27.11: the own network; an effect built without it runs RNNoise instead */
+            model = 2;
 #endif
-            /* RNNoise needs its state; DeepFilterNet its worker (the model comes from there); the own network is part of this object */
-            const bool nsOn = on && (cur.flags & RTA_DENOISE) && (model != 0 || ns), drOn = on && (cur.flags & RTA_DEREVERB);
-            /* 27.11: the room taken off by the own network (its second answer). With the own network as the denoiser,
-               or with no denoiser, the path runs on it and one pass gives both answers; after RNNoise or DeepFilterNet
-               it is a stage of its own (two blocks more of delay). The stage is put in when it is needed and stays
-               until the path starts anew (taking it out would be a gap in the sound for 20 ms of delay less). */
+            const bool nsOn = on && (cur.flags & RTA_DENOISE) && model == 2, drOn = on && (cur.flags & RTA_DEREVERB);
             bool roomNet = false;
 #ifdef RTD_ROOMNET
-            roomNet = drOn && (cur.flags & RTA_ROOMNET) != 0;
+            roomNet = drOn;
 #endif
             /* 28.11: the tone mended by the network's third answer: it needs the network exactly as the room's answer
                does (netToo: the network works besides, or instead of, the denoiser) */
@@ -1298,23 +1129,13 @@ struct RtDsp
 #ifdef RTD_OWN
             else if (nsLive && room2 && !nsRoom2) NsStart(nsModel, true);
 #endif
-            dfWantA.store(nsLive && nsModel == 1 && nsOn ? 1u : 0u, std::memory_order_relaxed);   /* 21.11: only while the denoiser is on (its model is freed after a minute without) */
             if (nsLive)
             {
                 float tmp[RTD_CHUNK * RTD_MAXCH];
                 const double strength = nsOn ? ((cur.mute >> 8) & 0xFFu) * 0.01 : 0;
-                if (nsModel == 1)
-                {
-                    /* DeepFilterNet in full, its limit the depth the RNNoise mix would give (100 %: no limit) */
-                    dnTo = nsOn ? 1 : 0;
-                    float lim = strength >= 0.995 ? 100.f : (float)(-20.0 * log10(1.0 - strength)); if (lim < 0.5f) lim = 0.5f;
-                    uint32_t b; memcpy(&b, &lim, 4); dfLimBits.store(b, std::memory_order_relaxed);
-                }
-                else dnTo = strength;
-                /* the reverb remover's strength goes to the one that does the work: the plain one or the network */
+                dnTo = strength;
                 drNet = roomNet; rmTo = roomNet ? ((cur.mute >> 16) & 0xFFu) * 0.01 : 0;
                 tnTo = toneOn ? ((cur.mute >> 24) & 0xFFu) * 0.01 : 0;
-                drTo = drOn && !roomNet ? ((cur.mute >> 16) & 0xFFu) * 0.01 : 0;
                 drEst = drOn;
                 rsTo = rsOn ? 1 : 0; rsListen = rsOn && (cur.flags & RTA_RESOLISTEN) != 0;
                 if (rsOn)

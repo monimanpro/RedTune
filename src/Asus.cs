@@ -158,6 +158,14 @@ namespace RedTune
             return Has(RogMode) ? Set(RogMode, RogValue[mode], "режим производительности") : Set(VivoMode, VivoValue[mode], "режим производительности (Vivobook)");
         }
 
+        // the mode the firmware reports (0 quiet, 1 balanced, 2 performance), -1 when it answers nothing that is a mode
+        public static int GetMode()
+        {
+            bool rog = Has(RogMode);
+            int v = Get(rog ? RogMode : VivoMode);
+            return v < 0 || v > 2 ? -1 : Array.IndexOf(rog ? RogValue : VivoValue, v);
+        }
+
         public static int SetChargeLimit(int percent) { return Set(BatteryLimit, Math.Max(40, Math.Min(100, percent)), "предел заряда, %"); }
         public static int SetKeyboardLight(int level) { return Set(KbdLight, 0x80 | (Math.Max(0, Math.Min(3, level)) & 0x7F), "подсветка клавиатуры"); }
         public static int SetFnLock(bool on) { return Set(FnLock, on ? 1 : 0, "блокировка Fn"); }
@@ -170,7 +178,7 @@ namespace RedTune
             {
                 if (!Available) return;
                 if (s.AsusCharge >= 40 && s.AsusCharge < 100 && Has(BatteryLimit)) SetChargeLimit(s.AsusCharge);
-                if (s.AsusMode >= 0 && s.AsusMode <= 2 && HasModes) SetMode(s.AsusMode);
+                if (s.AsusMode >= 0 && s.AsusMode <= 3 && HasModes) SetMode(Math.Min(2, s.AsusMode)); // 3 = Red Tune's «Свой» on top of performance (FwMode)
             }
             catch (Exception ex) { try { Store.Log("ASUS, при запуске: " + ex.Message); } catch { } }
         }

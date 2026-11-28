@@ -14,7 +14,14 @@ namespace RedTune
         // 18.11: the page in tabs under the preset (the page had grown to forty rows in one column). A row belongs to the tab
         // it was made in (tabOf); rows that come and go for reasons of their own (the currents, the overclocking rows) say
         // so through Want, and show only while their tab is the one on screen.
-        readonly PageTabs tabs = new PageTabs(0, "Процессор", "Видеокарта", "Вентиляторы", "Схемы питания", "Кривые");
+        static readonly string[] TabNames = { "Процессор", "Видеокарта", "Вентиляторы", "Схемы питания", "Кривые" };
+        // 28.11 (ASUS, FwMode): the tabs this machine has, by their number above; «Видеокарта» needs Lenovo's limits or an
+        // NVIDIA card (its presets), «Вентиляторы» Lenovo's fan control
+        readonly int[] tabKeys = Enumerable.Range(0, 5).Where(i => i != 1 && i != 2 || i == 1 && (Hw.GameZone || Hw.Nvidia) || i == 2 && Hw.GameZone).ToArray();
+        readonly PageTabs tabs;
+        // without Lenovo the preset's limits go to the processor itself (FwMode): STAPM, slow and fast on an APU
+        static bool Asus { get { return !Hw.GameZone; } }
+        static bool AsusApu { get { return Asus && (Hw.SimCpu ? !AmdPower.ClassOf(Hw.Cpu).Hx : Smu.Apu); } } // a simulated chip by its class, as AmdPower.Check
         readonly System.Collections.Generic.Dictionary<Control, int> tabOf = new System.Collections.Generic.Dictionary<Control, int>();
         readonly System.Collections.Generic.Dictionary<Control, bool> wish = new System.Collections.Generic.Dictionary<Control, bool>();
         int tab, tabMark;
@@ -133,16 +140,34 @@ namespace RedTune
         {
             this.power = power; this.curve = curve; this.fans = fans; this.settings = settings;
             presetRow = Row("Пресет своего режима", "", presetBtn);
-            Add(tabs); tabs.Picked += ShowTab;
+            tabs = new PageTabs(0, tabKeys.Select(k => TabNames[k]).ToArray());
+            Add(tabs); tabs.Picked += i => ShowTab(tabKeys[i]);
             Footer = bar = new FooterBar(resetBtn, saveBtn, applyBtn);
             gestureEnd.Tick += (o, e) => { if (Control.MouseButtons != MouseButtons.None) return; gestureEnd.Stop(); gesture = false; }; // a run of changes ends
             Disposed += (o, e) => gestureEnd.Dispose();
 
             tabMark = Controls.Count; // the rows from here on go to the tabs, in the order of EndTab
-            cpuLong = SliderRow("Долгосрочное ограничение мощности", "Непрерывная мощность процессора", Limits.CpuLong, "W");
-            cpuShort = SliderRow("Краткосрочное ограничение мощности", "Пиковая мощность на короткое время", Limits.CpuShort, "W");
-            cpuPeak = SliderRow("Предельная пиковая мощность", "Максимум на мгновенных нагрузках", Limits.CpuPeak, "W");
+            if (AsusApu)
+            {
+                cpuLong = SliderRow("STAPM — средняя мощность", "Средняя мощность под долгой нагрузкой", Limits.CpuLong, "W");
+                cpuShort = SliderRow("Медленный предел (slow PPT)", "Следующие минуты нагрузки, пока не вступит STAPM", Limits.CpuShort, "W");
+                cpuPeak = SliderRow("Быстрый предел (fast PPT)", "Первые секунды нагрузки", Limits.CpuPeak, "W");
+            }
+            else if (Asus)
+            {
+                cpuLong = SliderRow("Долгосрочное ограничение мощности", "Непрерывная мощность процессора", Limits.CpuLong, "W");
+                cpuShort = SliderRow("Краткосрочное ограничение мощности", "Пиковая мощность на короткое время", Limits.CpuShort, "W");
+                cpuPeak = SliderRow("PPT — мощность процессора", "Предел мощности (на Dragon Range — быстрый)", Limits.CpuPeak, "W");
+                Want(cpuLong.Parent, false); Want(cpuShort.Parent, false); // one PPT on desktop silicon
+            }
+            else
+            {
+                cpuLong = SliderRow("Долгосрочное ограничение мощности", "Непрерывная мощность процессора", Limits.CpuLong, "W");
+                cpuShort = SliderRow("Краткосрочное ограничение мощности", "Пиковая мощность на короткое время", Limits.CpuShort, "W");
+                cpuPeak = SliderRow("Предельная пиковая мощность", "Максимум на мгновенных нагрузках", Limits.CpuPeak, "W");
+            }
             cpuCross = SliderRow("Долгосрочное ограничение при нагрузке ЦП+ГП", "Мощность процессора, когда работает и видеокарта", Limits.CpuCross, "W");
+            if (Asus) Want(cpuCross.Parent, false); // Lenovo's own limit
             cpuTemp = SliderRow("Ограничение температуры ЦП", "Выше — процессор сбрасывает частоту", Limits.CpuTemp, "°C");
             tdcRow = Row("TDC — длительный ток", "Сейчас / предел, который процессор держит долго · только для сведения", tdcVal);
             edcRow = Row("EDC — пиковый ток", "Сейчас / предел на коротких пиках · только для сведения", edcVal);
@@ -163,11 +188,13 @@ namespace RedTune
             foreach (var sl in new[] { pboScalar, pboBoost, allCore }) sl.Changed += (s, e) => Edited();
 
             EndTab(0); // «Процессор» ends, «Видеокарта»: its limits (the GPU presets join them below)
+            int gpuFrom = Controls.Count;
             Row("Dynamic Boost", "Добавка к видеокарте по загрузке процессора", gpuBoost);
             Row("Настраиваемый TGP", "Мощность видеокарты сверх базовой", gpuTgp);
             gpuTemp = SliderRow("Ограничение температуры ГП", "Выше — видеокарта сбрасывает частоту", Limits.GpuTemp, "°C");
             gpuTotal = SliderRow("Общая целевая мощность процессора от сети", "Порог, с которого мощность перераспределяется на видеокарту", Limits.GpuTotal, "W");
             Row("Dynamic Boost ГП на ЦП", "Сколько видеокарта может забрать у процессора", gpuToCpu);
+            if (Asus) for (int k = gpuFrom; k < Controls.Count; k++) Want(Controls[k], false); // Lenovo's graphics limits
 
             EndTab(1);
             fanOnRow = Row("Своя кривая вентиляторов", FanOnSub, fanOn);
@@ -315,7 +342,7 @@ namespace RedTune
             Section(header);
             Row("С этим пресетом", "Включается вместе с пресетом в режиме «Свой»", mine);
             var names = new[] { "Тихий", "Баланс", "Макс" };
-            for (int i = 0; i < 3; i++) { Row(names[i], "Включается при переходе в этот режим (Fn+Q, главная)", modes[i]); int k = i; modes[i].Changed += (s, e) => save(k); }
+            for (int i = 0; i < 3; i++) { Row(names[i], Asus ? "Включается при переходе в этот режим (главная, мини-панель)" : "Включается при переходе в этот режим (Fn+Q, главная)", modes[i]); int k = i; modes[i].Changed += (s, e) => save(k); }
         }
 
         internal void PretendFanCurveOn() { fanOn.Checked = true; }
@@ -323,8 +350,8 @@ namespace RedTune
 
         public void ShowTab(int i)
         {
-            if (i < 0 || i > 4) return;
-            tab = i; tabs.Selected = i;
+            if (i < 0 || i > 4 || !tabKeys.Contains(i)) return;
+            tab = i; tabs.Selected = Array.IndexOf(tabKeys, i);
             SuspendLayout();
             foreach (var kv in tabOf) kv.Key.Visible = kv.Value == i && Wanted(kv.Key);
             ResumeLayout();
@@ -352,6 +379,7 @@ namespace RedTune
         {
             if (biosOcChecked) return;
             biosOcChecked = true;
+            if (Asus) return; // Lenovo's overclocking rows
             Task.Run(() =>
             {
                 bool on = Lenovo.BiosOcOn;
@@ -1179,7 +1207,8 @@ namespace RedTune
             Collect();
             bool dirty = !edit.SameAs(selected) || CfgDirty;
             bool active = selected.Name == power.Data.Active;
-            presetRow.SetSub(active ? "Активный: включается в режиме «Свой» (Fn+Q или главная)" : "Выбран, но не активный: «Применить» сделает его активным");
+            presetRow.SetSub(Asus && !settings.Expert ? "Лимиты процессора пишутся только с «Экспертными функциями» (Настройки); без них «Свой» — это режим «Макс» и схема"
+                : active ? (Asus ? "Активный: включается в режиме «Свой» (главная или мини-панель)" : "Активный: включается в режиме «Свой» (Fn+Q или главная)") : "Выбран, но не активный: «Применить» сделает его активным");
             bar.SetStatus(dirty ? "Есть несохранённые изменения" : power.LastError != null ? "Ошибка: " + power.LastError : "Сохранено");
             saveBtn.Enabled = dirty;
             undoDirty = dirty;
@@ -1217,10 +1246,13 @@ namespace RedTune
             var m = Page.Menu();
             var undo = m.Items.Add("Отменить изменения", null, (s, e) => { if (CfgDirty) UndoCfgEdits(); Select(selected); });
             undo.Enabled = undoDirty;
-            m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("Как в режиме «Тихий»", null, (s, e) => FromMode(Lenovo.Quiet));
-            m.Items.Add("Как в режиме «Баланс»", null, (s, e) => FromMode(Lenovo.Balance));
-            m.Items.Add("Как в режиме «Макс»", null, (s, e) => FromMode(Lenovo.Performance));
+            if (!Asus) // the factory modes' values come from Lenovo's firmware
+            {
+                m.Items.Add(new ToolStripSeparator());
+                m.Items.Add("Как в режиме «Тихий»", null, (s, e) => FromMode(Lenovo.Quiet));
+                m.Items.Add("Как в режиме «Баланс»", null, (s, e) => FromMode(Lenovo.Balance));
+                m.Items.Add("Как в режиме «Макс»", null, (s, e) => FromMode(Lenovo.Performance));
+            }
             if (selected.Name == PowerService.TuneName)
             {
                 m.Items.Add(new ToolStripSeparator());

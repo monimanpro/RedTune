@@ -8,8 +8,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Red Tune")]
 [assembly: AssemblyDescription("Питание, кривая и настройки ноутбуков на AMD Ryzen")]
 [assembly: AssemblyProduct("Red Tune")]
-[assembly: AssemblyVersion("0.5.3.0")]
-[assembly: AssemblyFileVersion("0.5.3.0")]
+[assembly: AssemblyVersion("0.5.4.0")]
+[assembly: AssemblyFileVersion("0.5.4.0")]
 
 namespace RedTune
 {
@@ -57,7 +57,7 @@ namespace RedTune
 
             // --hw-report <file>: what Hw finds and which sections it would show (RT_HW_SIM simulates another machine), a check
             i = at("--hw-report");
-            if (i >= 0 && i + 1 < args.Length) { Hw.Detect(); System.IO.File.WriteAllText(args[i + 1], Hw.Report() + "\r\nМеню: " + string.Join(", ", new[] { "home", "power", "curve", "dist", "ram", "device", "display", "startup", "clean", "comp", "settings", "about" }.Where(Hw.PageFits)) + "\r\nПитание: " + (Hw.LenovoPower ? "Lenovo" : Hw.Amd ? "лимиты AMD (SMU)" : "—") + "\r\nКоротко: " + Hw.Short() + "\r\n", new System.Text.UTF8Encoding(true)); return 0; }
+            if (i >= 0 && i + 1 < args.Length) { Hw.Detect(); System.IO.File.WriteAllText(args[i + 1], Hw.Report() + "\r\nМеню: " + string.Join(", ", new[] { "home", "power", "curve", "dist", "ram", "device", "display", "startup", "clean", "comp", "settings", "about" }.Where(Hw.PageFits)) + "\r\nПитание: " + (Hw.LenovoPower ? "Lenovo" : FwMode.Asus ? "режимы ASUS + лимиты AMD (SMU)" : Hw.Amd ? "лимиты AMD (SMU)" : "—") + "\r\nКоротко: " + Hw.Short() + "\r\n", new System.Text.UTF8Encoding(true)); return 0; }
             // --update-check <file> [--download]: what GitHub's latest release says (Updater.Latest), and with --download the
             // setup fetched and checked against GitHub's SHA-256 (into %TEMP%\RedTune-Update; nothing is installed)
             i = at("--update-check");
@@ -562,7 +562,7 @@ namespace RedTune
             if (i >= 0 && i + 1 < args.Length) { System.IO.File.WriteAllText(args[i + 1], WinPower.CpuRoundTrip(), new System.Text.UTF8Encoding(true)); return 0; }
             // --tune-preset-dry <file>: what the tuning preset «00 Тюнинг» would hold by the rule of 18.11, here and on a machine with one weak preset (nothing is saved), a check
             i = at("--tune-preset-dry");
-            if (i >= 0 && i + 1 < args.Length) { System.IO.File.WriteAllText(args[i + 1], PowerService.TunePresetText(new PowerService().Data), new System.Text.UTF8Encoding(true)); return 0; }
+            if (i >= 0 && i + 1 < args.Length) { Hw.Detect(); System.IO.File.WriteAllText(args[i + 1], PowerService.TunePresetText(new PowerService().Data), new System.Text.UTF8Encoding(true)); return 0; } // 29.11: Hw first, or the ranges (Limits) take the non-Lenovo branch
             // --plan-ui-check <file>: the plan block of the power page on a copy of the active plan (made and deleted by the check): changes wait for «Записать в схему», a check
             i = at("--plan-ui-check");
             if (i >= 0 && i + 1 < args.Length) { var s1 = Store.LoadSettings(); Comp.S = s1; Theme.Init(s1.UiScale); L.Set(s1.Language); Hw.Detect(); PagePng.PlanUiCheck(args[i + 1], s1); return 0; }

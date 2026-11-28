@@ -57,12 +57,12 @@ namespace RedTune
             appsRow.Visible = false; appsRow.Cursor = Cursors.Hand;
             appsRow.Click += (s, e) => openApps();
             fix.Click += (s, e) => openApps();
-            modeRow = Row("Режим питания", "Fn+Q переключает по кругу", mode, custom, presetDrop);
+            modeRow = Row("Режим питания", FwMode.KeyHint, mode, custom, presetDrop);
             modeRow.SetGapBefore(custom, Theme.S(4));
             modeRow.KeepWithPrevious(presetDrop);
             custom.MinItemWidth = mode.ItemWidth;
             mode.SizeChanged += (s, e) => custom.MinItemWidth = mode.ItemWidth; // another language
-            modeRow.Visible = Hw.LenovoPower; // power modes come from Lenovo's firmware interface
+            modeRow.Visible = Hw.ModePower; // power modes: Lenovo's firmware interface, or ASUS's modes + Red Tune's «Свой» (FwMode, 28.11)
             presetDrop.Visible = false;
             presetDrop.Changed += (s, e) =>
             {
@@ -117,7 +117,7 @@ namespace RedTune
                 string err = null;
                 // Notify: the firmware sends no event for a mode set by a program, so the mode's plan, curve and graphics
                 // card preset are applied from here (16.11)
-                try { Lenovo.SetPowerMode(m); Store.Log("режим питания -> " + m); power.Notify(); } catch (Exception ex) { err = ex.Message; }
+                try { FwMode.Set(m); Store.Log("режим питания -> " + m); power.Notify(); } catch (Exception ex) { err = ex.Message; }
                 BeginInvoke((Action)(() => { if (err != null) modeRow.SetSub("Не удалось: " + err); Tick(); }));
             });
         }
@@ -131,7 +131,7 @@ namespace RedTune
                 int m = -1;
                 try { sensors.Update(true); } catch { }
                 try { disks.Update(); } catch { }
-                try { m = Lenovo.GetPowerMode(); } catch { }
+                try { if (Hw.ModePower) m = FwMode.Get(); } catch { }
                 try
                 {
                     BeginInvoke((Action)(() =>
@@ -155,7 +155,7 @@ namespace RedTune
             presetDrop.Visible = m == Lenovo.Custom;
             FillPresets();
             var p = power.Active;
-            modeRow.SetSub(m == Lenovo.Extreme ? "Сейчас: Экстремальный · Fn+Q переключает по кругу" : m < 0 ? "Не удалось прочитать режим" : "Fn+Q переключает по кругу");
+            modeRow.SetSub(m == Lenovo.Extreme ? "Сейчас: Экстремальный · Fn+Q переключает по кругу" : m < 0 ? "Не удалось прочитать режим" : FwMode.KeyHint);
         }
 
         void FillPresets()

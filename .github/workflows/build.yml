@@ -1,5 +1,5 @@
 # Builds Red Tune on GitHub's Windows machine from the sources in this repository: the program, both native libraries
-# (the auto-tune load and the sound effect with RNNoise and DeepFilterNet, its test bench included) and the installer.
+# (the auto-tune load and the sound effect with Red Tune's own network, its test bench included) and the installer.
 # - every push and pull request: the installer and bin\ as an artifact of the run (Actions → the run → Artifacts)
 # - a tag v<version>: also a DRAFT release with the installer; it becomes public only when published by hand
 name: Build
@@ -27,15 +27,6 @@ jobs:
           # the native builds keep their objects in %TEMP%; point it at the folder the cache keeps
           "TEMP=${{ runner.temp }}" >> $env:GITHUB_ENV
           "TMP=${{ runner.temp }}" >> $env:GITHUB_ENV
-
-      - name: Cache the DeepFilterNet build
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~\.cargo\registry
-            ~\.cargo\git
-            ${{ runner.temp }}\redtune-apo-obj\dfn
-          key: dfn-${{ runner.os }}-${{ hashFiles('native/apo/dfn/Cargo.lock', 'native/apo/dfn/src/**', 'native/apo/dfn/DeepFilterNet/libDF/src/**') }}
 
       - name: Install Inno Setup
         shell: pwsh

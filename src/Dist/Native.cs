@@ -66,7 +66,7 @@ namespace RedTune.Dist
         {
             var ps = System.IO.Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
             var cmd = "try { (Get-Process -Id " + pid + " -ErrorAction Stop).ProcessorAffinity = [IntPtr]" + (long)mask + "; exit 0 } catch { exit 1 }";
-            var psi = new System.Diagnostics.ProcessStartInfo(ps, "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"" + cmd + "\"")
+            var psi = new System.Diagnostics.ProcessStartInfo(ps, "-NoProfile -NonInteractive -Command \"" + cmd + "\"") // 28.11: no «-ExecutionPolicy Bypass» (antiviruses flag it; -Command needs none)
             {
                 UseShellExecute = false, CreateNoWindow = true,
             };

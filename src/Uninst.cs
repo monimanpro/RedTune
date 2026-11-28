@@ -461,12 +461,13 @@ namespace RedTune
 
         internal class Pkg { public string Full, Name, Family, Version, Root, StartName; public bool Framework, FromStore; public DateTime Date; }
 
-        // PowerShell (the Appx module) is the plain way to the packages from .NET Framework; the script goes encoded, the
-        // answer comes back in UTF-8, one tab-separated line per package
+        // PowerShell (the Appx module) is the plain way to the packages from .NET Framework; the answer comes back in UTF-8,
+        // one tab-separated line per package. 28.11: the script goes as plain text after -Command. It went base64 after
+        // -EncodedCommand with «-ExecutionPolicy Bypass» (needless for -Command), and the friend's antivirus (RAV Endpoint
+        // Protection) stopped exactly that as «Suspicious.Argument»: hidden commands are what malware sends
         static string Ps(string script, int timeoutMs, out int exit, out string err)
         {
-            var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " +
-                Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes("[Console]::OutputEncoding = [Text.Encoding]::UTF8; $ProgressPreference = 'SilentlyContinue'; " + script)))
+            var psi = new ProcessStartInfo(PsExe, "-NoProfile -NonInteractive -Command " + PsArg("[Console]::OutputEncoding = [Text.Encoding]::UTF8; $ProgressPreference = 'SilentlyContinue'; " + script))
             { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = System.Text.Encoding.UTF8 };
             using (var p = Process.Start(psi))
             {
@@ -475,6 +476,26 @@ namespace RedTune
                 if (!p.WaitForExit(timeoutMs)) { try { p.Kill(); } catch { } exit = -1; err = "timeout"; return outText; }
                 exit = p.ExitCode; err = errTask.Result; return outText;
             }
+        }
+
+        // Windows' own powershell.exe, not one a PATH may put first
+        internal static string PsExe { get { return System.IO.Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"); } }
+
+        // one command-line argument as Windows splits them (CommandLineToArgvW): in quotes, a quote as \", the backslashes
+        // before a quote (and before the closing one) doubled
+        internal static string PsArg(string s)
+        {
+            var sb = new System.Text.StringBuilder("\"");
+            int slashes = 0;
+            foreach (char c in s)
+            {
+                if (c == '\\') { slashes++; continue; }
+                if (c == '"') { sb.Append('\\', slashes * 2 + 1); sb.Append('"'); }
+                else { sb.Append('\\', slashes); sb.Append(c); }
+                slashes = 0;
+            }
+            sb.Append('\\', slashes * 2);
+            return sb.Append('"').ToString();
         }
 
         // the user's packages that can be removed (no system ones); frameworks only when asked; with the name Start shows

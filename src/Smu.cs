@@ -42,6 +42,11 @@ namespace RedTune
             public uint GetRsmu, GetMp1, SetRsmu, SetMp1;    // the curve
             public uint Ppt, Tdc, Edc;                       // the RSMU limits (mW, mA)
             public bool Apu;                                 // STAPM / fast / slow through MP1 (RyzenAdj's 0x14..0x16) instead
+            // 28.11 (the friend's 5600H answered for all 16 slots): the laptop APUs (ZenStates-Core's TYPE_APU0..2) read a
+            // core's curve value with the core's number itself as the argument, not the slot mask; writing keeps the mask
+            public bool CoreIndex;
+            // the core disable fuse (SMN) and the bit its 8-slot mask starts at; 0: not known, the cores are found by asking
+            public uint CoreFuse; public int FuseShift;
             public Tbl Table;
             public bool Curve { get { return GetRsmu != 0 || GetMp1 != 0; } }
         }
@@ -59,8 +64,8 @@ namespace RedTune
         static Family Zen4(string code) { return new Family { Code = code, Rsmu = RsmuCpu, Mp1 = Mp1Cpu, Ppt = 0x56, Tdc = 0x57, Edc = 0x58, GetRsmu = 0xD5, SetRsmu = 0x06, Table = Tbl.Cpu }; }
         // Raven Ridge .. Dali: the curve can be set (0x58) but not read back, so the app leaves it alone
         static Family Apu0(string code) { return new Family { Code = code, Rsmu = RsmuApu, Mp1 = Mp1Apu, Ppt = 0x2F, Tdc = 0x34, Edc = 0x36, Table = Tbl.ApuOld }; }
-        static Family Apu1(string code, bool apu) { return new Family { Code = code, Rsmu = RsmuApu, Mp1 = Mp1Apu, Ppt = 0x33, Tdc = 0x38, Edc = 0x3A, Apu = apu, Table = Tbl.Apu }; }
-        static Family Apu2(string code, Box mp1, Tbl table = Tbl.Apu) { return new Family { Code = code, Rsmu = RsmuApu, Mp1 = mp1, Ppt = 0x33, Tdc = 0x38, Edc = 0x3A, Apu = true, GetRsmu = 0xE1, SetRsmu = 0x53, SetMp1 = 0x4B, Table = table }; }
+        static Family Apu1(string code, bool apu) { return new Family { Code = code, Rsmu = RsmuApu, Mp1 = Mp1Apu, Ppt = 0x33, Tdc = 0x38, Edc = 0x3A, Apu = apu, CoreIndex = true, Table = Tbl.Apu }; }
+        static Family Apu2(string code, Box mp1, Tbl table = Tbl.Apu) { return new Family { Code = code, Rsmu = RsmuApu, Mp1 = mp1, Ppt = 0x33, Tdc = 0x38, Edc = 0x3A, Apu = true, CoreIndex = true, GetRsmu = 0xE1, SetRsmu = 0x53, SetMp1 = 0x4B, Table = table }; }
 
         // by the CPUID family and model, as ZenStates-Core tells the code names apart; where it looks at the package
         // (CPUID is not reachable from here) the model name decides instead
@@ -94,11 +99,13 @@ namespace RedTune
                     case 0x11: f = Zen4("Genoa"); break;
                     case 0x18: f = Zen4("StormPeak"); break;
                     case 0x61: f = Zen4(Regex.IsMatch(cpu, @"\d{4}HX\b", RegexOptions.IgnoreCase) ? "DragonRange" : "Raphael"); break;
-                    case 0x50: f = Apu1("Cezanne", true); f.GetRsmu = 0xC3; f.SetRsmu = 0x52; break;
+                    // Cezanne: ZenStates-Core writes through MP1 0x54 first; the fuse 0x5D448 [18:11] (its note: checked on a 5300G)
+                    case 0x50: f = Apu1("Cezanne", true); f.GetRsmu = 0xC3; f.SetRsmu = 0x52; f.SetMp1 = 0x54; f.CoreFuse = 0x5D448; f.FuseShift = 11; break;
                     case 0x44: f = Apu2("Rembrandt", Mp1Phoenix); break;
-                    case 0x74: case 0x75: f = Apu2(Regex.IsMatch(cpu, @"\b8\d{3}") ? "HawkPoint" : "Phoenix", Mp1Phoenix); break;
+                    // Phoenix / Hawk Point: the fuse 0x5D528 [14:7] (ZenStates-Core, checked on an 8400F)
+                    case 0x74: case 0x75: f = Apu2(Regex.IsMatch(cpu, @"\b8\d{3}") ? "HawkPoint" : "Phoenix", Mp1Phoenix); f.CoreFuse = 0x5D528; f.FuseShift = 7; break;
                     case 0x78: f = Apu2("Phoenix2", Mp1Phoenix); break;
-                    case 0x7C: f = Apu2("HawkPoint", Mp1Phoenix); break;
+                    case 0x7C: f = Apu2("HawkPoint", Mp1Phoenix); f.CoreFuse = 0x5D528; f.FuseShift = 7; break;
                 }
             else if (family == 0x1A)
                 switch (model)
@@ -210,10 +217,23 @@ namespace RedTune
 
         static int Get(Family f, int slot, out int value)
         {
-            uint arg = Mask(slot);
+            uint arg = f.CoreIndex ? (uint)slot : Mask(slot);
             int st = f.GetRsmu != 0 ? Send(f.Rsmu, f.GetRsmu, ref arg) : Send(f.Mp1, f.GetMp1, ref arg);
-            value = (int)arg;
+            value = (short)(arg & 0xFFFF); // the value is 16 bits, a negative one in two's complement (as it is written)
             return st;
+        }
+
+        // the slots of the cores that are on, from the core disable fuse (a set bit = the core is off); null when the
+        // family's fuse is not known or it can't be read or it disagrees with Windows' core count
+        static int[] FuseSlots(Family f)
+        {
+            if (f.CoreFuse == 0) return null;
+            uint v = 0; bool ok = false;
+            if (!Tctl.Hold(5000, () => ok = Tctl.ReadReg(f.CoreFuse, out v)) || !ok || v == 0xFFFFFFFF) { Store.Log("кривая: фьюз ядер 0x" + f.CoreFuse.ToString("X") + " не прочитан"); return null; }
+            uint off = (v >> f.FuseShift) & 0xFF;
+            var on = Enumerable.Range(0, 8).Where(i => (off & (1u << i)) == 0).ToArray();
+            Store.Log("кривая: фьюз ядер 0x" + f.CoreFuse.ToString("X") + " = 0x" + v.ToString("X8") + ", выключены 0x" + off.ToString("X2") + ", ядра в ячейках " + string.Join(",", on));
+            return on.Length == Hw.Cores || Hw.Simulated ? on : null;
         }
 
         static int Set(Family f, int slot, int value)
@@ -243,10 +263,23 @@ namespace RedTune
                 }
                 return r;
             }
+            var fused = FuseSlots(f);
+            if (fused != null)
+            {
+                var r = new int[fused.Length];
+                for (int i = 0; i < fused.Length; i++)
+                {
+                    int st = Get(f, fused[i], out r[i]);
+                    if (st != Done) throw new Exception("Чтение кривой, ядро " + (i + 1) + ": " + Why(st));
+                }
+                slots = fused;
+                return r;
+            }
+            int probe = f.CoreIndex ? 8 : 16; // an APU has one die of up to 8 cores
             for (int attempt = 1; ; attempt++)
             {
                 var found = new List<int>(); var values = new List<int>(); int last = Done;
-                for (int slot = 0; slot < 16; slot++)
+                for (int slot = 0; slot < probe; slot++)
                 {
                     int v, st = Get(f, slot, out v);
                     if (st == RegFailed || st == BusBusy) throw new Exception("Чтение кривой: " + Why(st));
@@ -300,6 +333,17 @@ namespace RedTune
         // ---------- the power limits ----------
         // the families whose power is three limits (STAPM, fast, slow) through MP1: the laptop APUs since Renoir
         public static bool Apu { get { var f = Detect(); return f != null && f.Apu && f.Mp1.Msg != 0; } }
+
+        // 28.11: the temperature limit of an APU (RyzenAdj's tctl-temp, MP1 0x19 from Renoir on; °C as it is); OK or why not
+        public static string SetTctl(int celsius)
+        {
+            var f = Detect();
+            if (f == null) return "UNKNOWN_CPU";
+            if (!Apu) return "NOT_APU";
+            uint arg = (uint)celsius;
+            int st = Send(f.Mp1, 0x19, ref arg);
+            return st == Done ? "OK" : Why(st);
+        }
 
         // which of PPT, TDC, EDC, STAPM, fast, slow this processor takes (AmdPower.Keys order)
         public static bool[] Can()

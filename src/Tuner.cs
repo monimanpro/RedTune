@@ -205,6 +205,9 @@ namespace RedTune
         Thread thread;
         CancellationTokenSource cts;
         public Func<bool> Simulate;      // tests only: the round result without loading anything
+        // 29.11: «Свой» + «00 Тюнинг» on for the run and what stood before back after it (MainForm: PowerService.EnterTuning /
+        // LeaveTuning); called on this thread, never in a simulation
+        public Action Enter, Leave;
 
         public Tuner(Settings s)
         {
@@ -360,6 +363,7 @@ namespace RedTune
         void Loop(CancellationToken stop, bool afterBoot)
         {
             SetThreadExecutionState(0x80000001); // keep the PC awake
+            if (Simulate == null && Enter != null) try { Enter(); } catch (Exception ex) { Store.Log("автотюн: «" + PowerService.TuneName + "» не включился: " + ex.Message); }
             // 14.11: for the whole tune Windows' clock cap is lifted («maximum processor frequency» of the scheme in effect:
             // on the first tune a 4500 MHz cap kept every core out of 4.5–5.45 GHz, so that part of the curve was never
             // tested). Put back when the tune stops; after a reset, at the app's next start (CoreCurve.RestoreIfLeft).
@@ -430,6 +434,7 @@ namespace RedTune
                 if (Simulate == null)
                 {
                     try { Smu.Write(ActiveValues()); } catch (Exception ex) { Store.Quiet("автотюн: возврат активной кривой", ex); }
+                    if (Leave != null) try { Leave(); } catch (Exception ex) { Store.Log("автотюн: прежний режим не вернулся: " + ex.Message); }
                     SetThreadExecutionState(0x80000000);
                     CoreCurve.CapEnd();
                 }

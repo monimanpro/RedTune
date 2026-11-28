@@ -57,7 +57,7 @@ namespace RedTune
         public int OverlayCorner = 0, OverlaySize = 1; // the place: 0..3 the corners, 4 top centre, 5 bottom centre; the size: 0 small .. 4 huge
         public string OverlayItems = Overlay.DefaultItems; // 27.11: what it shows, comma-separated keys of Overlay.Items
         public bool OverlayColumn = false;                 // a row per group instead of one line
-        public int AsusMode = -1, AsusCharge = 0, AsusLight = -1; // ASUS laptops (19.11): the performance mode (0 quiet, 1 balanced, 2 performance), the charge limit in percent and the keyboard light picked here; -1 / 0 = not picked
+        public int AsusMode = -1, AsusCharge = 0, AsusLight = -1; // ASUS laptops (19.11): the performance mode (0 quiet, 1 balanced, 2 performance, 3 «Свой» of Red Tune: FwMode), the charge limit in percent and the keyboard light picked here; -1 / 0 = not picked
         public bool CompByFreq = false;         // «Звук»: the compressor's picture shows the bands across the frequencies instead of the last seconds (19.11)
         public bool OsdFollow = false;          // on the monitor of the window in front instead of the main one (16.11)
         public string OsdPosition = "bottom";   // bottom, top, center, bottomleft, bottomright, topleft, topright
@@ -177,7 +177,7 @@ namespace RedTune
                     case "OsdAllMonitors": s.OsdAllMonitors = b; break;
                     case "OsdFollow": s.OsdFollow = b; break;
                     case "CompByFreq": s.CompByFreq = b; break;
-                    case "AsusMode": { int n; if (int.TryParse(v, out n) && n >= -1 && n <= 2) s.AsusMode = n; break; }
+                    case "AsusMode": { int n; if (int.TryParse(v, out n) && n >= -1 && n <= 3) s.AsusMode = n; break; }
                     case "AsusCharge": { int n; if (int.TryParse(v, out n) && n >= 0 && n <= 100) s.AsusCharge = n; break; }
                     case "AsusLight": { int n; if (int.TryParse(v, out n) && n >= -1 && n <= 3) s.AsusLight = n; break; }
                     case "OverlayOn": s.OverlayOn = b; break;

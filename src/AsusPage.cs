@@ -26,7 +26,7 @@ namespace RedTune
             var note = Row("Функции ASUS ещё не проверены на настоящем ноутбуке", "Написаны по отчёту одной модели. Если переключатель не сработал, пришлите отчёт из «О программе»: ответ прошивки записан в журнал");
             note.WarnStyle = true;
 
-            if (Asus.HasModes)
+            if (Asus.HasModes && !FwMode.Asus) // 28.11: the modes moved to «Главная» and «Питание» (FwMode), with «Свой» and its presets
             {
                 Section("Производительность");
                 var mode = new Segmented("Тихий", "Баланс", "Производительный");

@@ -70,34 +70,20 @@ namespace RedTune
         Row lcRow, lcSlopeRow;
         readonly Segmented lcSeg = new Segmented("12", "24", "36", "48");   // dB per octave
         const string LcSub = "Убирает гул вентиляторов и стола до гейта и компрессоров: они перестают на него реагировать";
-        // 21.11 (the user's wish): the denoiser (RNNoise) before the gate, in the same section
+        // 21.11 (the user's wish): the denoiser before the gate, in the same section. 29.11 (the user: «снести сторонние
+        // шумодавы»): the choice of model (RNNoise, DeepFilterNet 3, Red Tune) is gone, Red Tune's own network is the one
         readonly LampButton dnT = new LampButton();
         readonly Slider dnAmt = new Slider(0, 100, 100, "%") { WarpToKnob = true, Step = 5 };
         Row dnRow;
-        const string DnSub = "Нейросеть RNNoise убирает шум и во время речи: вентилятор, клавиатуру, улицу, гул";
-        // 21.11 (the user): the model of the denoiser, RNNoise or DeepFilterNet 3
-        // 27.11: the third model, Red Tune's own trained network (RTA_OWN; RedTune-devtools\denoiser)
-        readonly Segmented dnModel = new Segmented("RNNoise", "DeepFilterNet", "Red Tune");
-        Row dnModelRow;
-        const string DnSubDfn = "Нейросеть DeepFilterNet убирает шум и во время речи: вентилятор, клавиатуру, улицу, гул";
         const string DnSubOwn = "Собственная нейросеть Red Tune убирает шум и во время речи: вентилятор, клавиатуру, улицу, гул";
-        static readonly string[] DnModelSubs = {
-            "RNNoise: лёгкая, 1 % ядра",
-            "DeepFilterNet: чище в шуме, но 4 % ядра и на 30 мс позже",
-            "Red Tune: своя сеть — чистит как DeepFilterNet, лёгкая как RNNoise" };
-        string DnSubNow { get { return p != null && p.DenoiseModel == 1 ? DnSubDfn : p != null && p.DenoiseModel == 2 ? DnSubOwn : DnSub; } }
+        string DnSubNow { get { return DnSubOwn; } }
         // 21.11 (the user, after Supertone Clear): the reverb remover, after the denoiser
         readonly LampButton drT = new LampButton();
         readonly Slider drAmt = new Slider(0, 100, 70, "%") { WarpToKnob = true, Step = 5 };
         Row drRow;
         const string DrSub = "Убирает гулкий хвост комнаты после слов; сколько звучит комната, слышит сам";
-        // 27.11 (the user: «добавить удаление реверба»): who takes the room off, the plain remover or Red Tune's own
-        // network (its second answer, RTA_ROOMNET)
-        readonly Segmented drModel = new Segmented("Простой", "Red Tune");
-        Row drModelRow;
-        static readonly string[] DrModelSubs = {
-            "Простой: по затуханию звука, без нейросети",
-            "Red Tune: своя сеть — отличает голос от отзвука; с шумодавом другой модели на 20 мс позже" };
+        // 27.11 (the user: «добавить удаление реверба»): the room taken off by Red Tune's own network (its second answer);
+        // 29.11 the plain remover and the choice between the two are gone (the user: «снести … простой режим дереверберации»)
         // 28.11 (the user: «чтобы был не гул, а как будто качественная запись»): the microphone's tone mended by the own
         // network's third answer (RTA_TONE), after the reverb remover
         readonly LampButton tnT = new LampButton();
@@ -286,14 +272,10 @@ namespace RedTune
             // 29.11: the blocks in the order the sound goes (see the fields above; the strip that showed the chain at a
             // glance above them was taken out the same evening on the user's word)
             cleanLabel = Section("Чистка голоса");
-            dnRow = Row("Шумодав", DnSub, dnAmt, dnT);
-            dnModelRow = Row("Модель", DnModelSubs[0], dnModel);    // the words of the chosen model (ShowDenoise): all three in one line did not fit beside three buttons
-            dnModel.Changed += (o, e) => { if (loading || dev == null || dnModel.Selected < 0) return; p.DenoiseModel = dnModel.Selected; Push(); ShowDenoise(); };
+            dnRow = Row("Шумодав", DnSubOwn, dnAmt, dnT);
             dnT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.Denoise = dnT.Checked; Push(); ShowFlow(); };
             dnAmt.Changed += (o, e) => { if (loading || dev == null) return; p.DenoiseAmount = dnAmt.Value; Push(); };
             drRow = Row("Дереверб", DrSub, drAmt, drT);   // 29.11 (the user: «давай не будем называть дереверб ревербом? вводит в заблуждение»)
-            drModelRow = Row("Способ", DrModelSubs[0], drModel);
-            drModel.Changed += (o, e) => { if (loading || dev == null || drModel.Selected < 0) return; p.DereverbModel = drModel.Selected; Push(); ShowDereverb(); };
             drT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.Dereverb = drT.Checked; Push(); ShowFlow(); };
             drAmt.Changed += (o, e) => { if (loading || dev == null) return; p.DereverbAmount = drAmt.Value; Push(); };
             tnRow = Row("Тембр", TnSub, tnAmt, tnT);
@@ -424,8 +406,8 @@ namespace RedTune
                 blocks.Add(b);
                 head.FoldClick += (o, e) => { if (!mic) return; if (!openMic.Remove(key)) openMic.Add(key); ShowFlow(); };
             };
-            block("dn", dnRow, true, () => p != null && p.Denoise, new Control[] { dnModelRow });
-            block("dr", drRow, true, () => p != null && p.Dereverb, new Control[] { drModelRow });
+            block("dn", dnRow, true, () => p != null && p.Denoise, new Control[0]);
+            block("dr", drRow, true, () => p != null && p.Dereverb, new Control[0]);
             block("tn", tnRow, true, () => p != null && p.Tone, new Control[0]);
             block("rs", rsRow, true, () => p != null && p.Reso, new Control[] { rgraph, rsSharpRow, rsListenRow });
             block("lc", lcRow, true, () => p != null && p.LowCut, new Control[] { lgraph, lcSlopeRow });
@@ -577,21 +559,11 @@ namespace RedTune
             dgraph.P = p; dgraph.Dim = !p.DeEss; dgraph.Invalidate();
         }
 
-        // the denoiser's words follow its model (the strength means a mix for RNNoise, a depth for DeepFilterNet)
+        // the denoiser's words (the live line comes from the meters' tick)
         void ShowDenoise()
         {
             if (dnRow == null || p == null) return;
             if (dnRow.Sub != DnSubNow) dnRow.SetSub(DnSubNow);
-            string ms = DnModelSubs[p.DenoiseModel < 0 || p.DenoiseModel > 2 ? 0 : p.DenoiseModel];
-            if (dnModelRow.Sub != ms) dnModelRow.SetSub(ms);
-        }
-
-        // the reverb remover's way in words
-        void ShowDereverb()
-        {
-            if (drModelRow == null || p == null) return;
-            string ms = DrModelSubs[p.DereverbModel == 1 ? 1 : 0];
-            if (drModelRow.Sub != ms) drModelRow.SetSub(ms);
         }
 
         // off, and the switch shows it (another tab, the page left, another microphone)
@@ -709,8 +681,8 @@ namespace RedTune
             onT.Set(sp.On && state.Attached); eqT.Set(sp.Eq); compT.Set(sp.Comp); limT.Set(sp.Limit);
             lcT.Set(sp.LowCut); lcHz.Value = (int)Math.Round(sp.LowCutHz); lcSeg.Selected = Math.Max(1, Math.Min(4, sp.LowCutSlope)) - 1; ceilS.Value = (int)Math.Round(sp.Ceil * 2);
             gateT.Set(sp.Gate); gThr.Value = (int)Math.Round(sp.GateThr); gRange.Value = (int)Math.Round(sp.GateRange); gRel.Value = (int)Math.Round(sp.GateRelease);
-            dnT.Set(sp.Denoise); dnAmt.Value = (int)Math.Round(sp.DenoiseAmount); dnModel.Selected = sp.DenoiseModel; ShowDenoise();
-            drT.Set(sp.Dereverb); drAmt.Value = (int)Math.Round(sp.DereverbAmount); drModel.Selected = sp.DereverbModel == 1 ? 1 : 0; ShowDereverb();
+            dnT.Set(sp.Denoise); dnAmt.Value = (int)Math.Round(sp.DenoiseAmount); ShowDenoise();
+            drT.Set(sp.Dereverb); drAmt.Value = (int)Math.Round(sp.DereverbAmount);
             tnT.Set(sp.Tone); tnAmt.Value = (int)Math.Round(sp.ToneAmount);
             sp.ResoListen = false;   // not a setting: never comes with settings shown anew
             rsT.Set(sp.Reso); rsDepth.Value = (int)Math.Round(sp.ResoDepth); rsSharp.Value = (int)Math.Round(sp.ResoSharp); rsListenT.Set(false);
@@ -806,13 +778,13 @@ namespace RedTune
         }
 
         // for the off-screen render: the compressor's picture with a sound in it, scrolled into view
-        // --page-png sound with RT_MIC=1 RT_DN_DEMO=<0..2>: the denoiser shown switched on with that model, for a look at
-        // its rows (27.11: the third model). On the off-screen page only: nothing is sent to the effect, nothing is saved.
+        // --page-png sound with RT_MIC=1 RT_DN_DEMO=<any>: the denoiser shown switched on, for a look at its rows (29.11:
+        // one model, the number is not used). On the off-screen page only: nothing is sent to the effect, nothing is saved.
         public void DemoDenoise(int model)
         {
             if (dnRow == null || p == null) return;
             bool was = loading; loading = true;
-            dnT.Set(true); dnModel.Selected = model; p.DenoiseModel = model;
+            dnT.Set(true);
             loading = was;
             OpenBlock("dn"); ShowDenoise();
             AutoScrollPosition = new Point(0, dnRow.Top - AutoScrollPosition.Y - Theme.S(60));
@@ -853,14 +825,14 @@ namespace RedTune
             AutoScrollPosition = new Point(0, lcRow.Top - AutoScrollPosition.Y - Theme.S(160));
         }
 
-        // the same for the reverb remover (RT_DR_DEMO=<0|1>): shown switched on with that way of working
+        // the same for the reverb remover (RT_DR_DEMO=<any>): shown switched on (29.11: one way of working)
         public void DemoDereverb(int model)
         {
             if (drRow == null || p == null) return;
             bool was = loading; loading = true;
-            drT.Set(true); drModel.Selected = model == 1 ? 1 : 0; p.DereverbModel = drModel.Selected;
+            drT.Set(true);
             loading = was;
-            OpenBlock("dr"); ShowDereverb();
+            OpenBlock("dr");
             AutoScrollPosition = new Point(0, dnRow.Top - AutoScrollPosition.Y - Theme.S(60));
         }
 
@@ -1121,14 +1093,13 @@ namespace RedTune
                 // the denoiser: an older effect has none; otherwise whether it hears a voice right now
                 string dsub = !alive || !p.Denoise || !p.On || !state.Attached ? DnSubNow
                     : m.Version < 3 ? "Обработчик старой сборки: шумодав заработает после перезапуска звука Windows"
-                    : p.DenoiseModel == 1 && m.Version < 5 ? "Обработчик старой сборки: DeepFilterNet заработает после перезапуска звука Windows"
-                    : p.DenoiseModel == 2 && m.Version < 9 ? "Обработчик старой сборки: сеть Red Tune заработает после перезапуска звука Windows"
+                    : m.Version < 9 ? "Обработчик старой сборки: сеть Red Tune заработает после перезапуска звука Windows"
                     : m.Vad > 0.5f ? L.T(DnSubNow) + L.T(" · сейчас: голос") : L.T(DnSubNow) + L.T(" · сейчас: только шум");
                 if (dnRow.Sub != dsub) dnRow.SetSub(dsub);
                 // the reverb remover: an older effect has none; otherwise the room's time once it has heard a few words
                 string rsub = !alive || !p.Dereverb || !p.On || !state.Attached ? DrSub
                     : m.Version < 4 ? "Обработчик старой сборки: дереверб заработает после перезапуска звука Windows"
-                    : p.DereverbModel == 1 && m.Version < 10 ? "Обработчик старой сборки: дереверб сетью Red Tune заработает после перезапуска звука Windows"
+                    : m.Version < 10 ? "Обработчик старой сборки: дереверб сетью Red Tune заработает после перезапуска звука Windows"
                     : m.Room > 0 ? L.T(DrSub) + L.T(" · комната звучит ") + m.Room.ToString("0.0", CultureInfo.InvariantCulture) + L.T(" с")
                     : L.T(DrSub) + L.T(" · слушает комнату…");
                 if (drRow.Sub != rsub) drRow.SetSub(rsub);

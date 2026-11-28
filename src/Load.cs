@@ -24,13 +24,68 @@ namespace RedTune
         [DllImport("winmm.dll")] static extern uint timeEndPeriod(uint ms);
 
         // next to the program (tools\p95); otherwise the folder picked on the Components page (P95Path)
-        public static readonly string[] P95Defaults = { Path.Combine(Path.GetDirectoryName(System.Windows.Forms.Application.ExecutablePath), "tools", "p95") };
+        public static readonly string[] P95Defaults = { Path.Combine(Path.GetDirectoryName(System.Windows.Forms.Application.ExecutablePath), "tools", "p95"), Path.Combine(Store.DataDir, "prime95") }; // the second: an archive from Downloads unpacked (FindP95); not "p95", where the per-core copies live
         static readonly Regex P95Error = new Regex(@"FATAL ERROR|Hardware failure|ILLEGAL SUMOUT|SUM\(INPUTS\)|Rounding was|Possible hardware", RegexOptions.Compiled);
 
         public static string P95Dir(Settings s)
         {
             if (!string.IsNullOrEmpty(s.P95Path) && File.Exists(Path.Combine(s.P95Path, "prime95.exe"))) return s.P95Path;
-            return P95Defaults.FirstOrDefault(d => File.Exists(Path.Combine(d, "prime95.exe")));
+            var dir = P95Defaults.FirstOrDefault(d => File.Exists(Path.Combine(d, "prime95.exe")));
+            if (dir != null) return dir;
+            try { return FindP95(); } catch (Exception ex) { Store.Log("Prime95: поиск в «Загрузках»: " + ex.Message); return null; }
+        }
+
+        // 28.11 (a 4PDA user: «прайм95 скачал по ссылке из проги», and the auto-tune still said «нет Prime95»): «Скачать»
+        // only opens mersenne.org, the archive stays in Downloads. So Downloads and the desktop are looked at too: a folder
+        // there with «p95» or «prime» in its name (and the folders inside it) that holds prime95.exe is used as it is; else
+        // an archive p95*.zip lying there is unpacked once into %APPDATA%\RedTune\prime95 (one of P95Defaults). Nothing is saved
+        // in the settings: the next look finds the same place.
+        static string FindP95()
+        {
+            var roots = new List<string>();
+            try
+            {
+                using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"))
+                {
+                    var v = k == null ? null : k.GetValue("{374DE290-123F-4565-9164-39C4925E467B}") as string;
+                    if (!string.IsNullOrEmpty(v)) roots.Add(Environment.ExpandEnvironmentVariables(v));
+                }
+            }
+            catch { }
+            roots.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"));
+            roots.Add(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+            roots = roots.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            Func<string, bool> named = n => n.IndexOf("p95", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("prime", StringComparison.OrdinalIgnoreCase) >= 0;
+            foreach (var root in roots)
+                foreach (var d in Directory.EnumerateDirectories(root).Where(d => named(Path.GetFileName(d))))
+                {
+                    if (File.Exists(Path.Combine(d, "prime95.exe"))) return d;
+                    foreach (var sub in Directory.EnumerateDirectories(d)) if (File.Exists(Path.Combine(sub, "prime95.exe"))) return sub;
+                }
+            foreach (var root in roots)
+            {
+                var zip = Directory.EnumerateFiles(root, "p95*.zip").OrderByDescending(File.GetLastWriteTime).FirstOrDefault();
+                if (zip == null) continue;
+                var to = Path.Combine(Store.DataDir, "prime95");
+                using (var a = System.IO.Compression.ZipFile.OpenRead(zip))
+                {
+                    var exe = a.Entries.FirstOrDefault(e => e.Name.Equals("prime95.exe", StringComparison.OrdinalIgnoreCase));
+                    if (exe == null) continue;
+                    string prefix = exe.FullName.Substring(0, exe.FullName.Length - exe.Name.Length); // the folder inside the archive, if any
+                    Directory.CreateDirectory(to);
+                    foreach (var e in a.Entries)
+                    {
+                        if (e.Name.Length == 0 || !e.FullName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                        var target = Path.GetFullPath(Path.Combine(to, e.FullName.Substring(prefix.Length)));
+                        if (!target.StartsWith(Path.GetFullPath(to) + "\\", StringComparison.OrdinalIgnoreCase)) continue; // no way out of the folder
+                        Directory.CreateDirectory(Path.GetDirectoryName(target));
+                        System.IO.Compression.ZipFileExtensions.ExtractToFile(e, target, true);
+                    }
+                }
+                Store.Log("Prime95: архив " + zip + " распакован в " + to);
+                if (File.Exists(Path.Combine(to, "prime95.exe"))) return to;
+            }
+            return null;
         }
 
         // ---------- the heavy load of the auto-tune: Prime95, or the program's own test (Stress) while it is on trial ----------

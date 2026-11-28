@@ -20,9 +20,10 @@
 /* 27.11: 9 = the own network is in this build (RTD_OWN, see rtdsp.h); a build without its weights stays 8;
    10 = its weights have the room's answer too (RTD_ROOMNET: the reverb remover by the network, RTA_ROOMNET) */
 #if defined(RTD_TONE)
-#define RTA_VERSION 13u     /* 28.11: the microphone's tone mended by the own network's third answer (RTA_TONE), meters toneLo / toneHi (11);
+#define RTA_VERSION 14u     /* 28.11: the microphone's tone mended by the own network's third answer (RTA_TONE), meters toneLo / toneHi (11);
                                12: the resonance suppressor (RTA_RESO, layout 6);
-                               13 (29.11): the low cut (RTA_LOWCUT) and the microphone's order (RTA_MICCHAIN) */
+                               13 (29.11): the low cut (RTA_LOWCUT) and the microphone's order (RTA_MICCHAIN);
+                               14 (29.11): RNNoise, DeepFilterNet and the plain reverb remover gone: the own network does both */
 #elif defined(RTD_ROOMNET)
 #define RTA_VERSION 10u
 #elif defined(RTD_OWN)
@@ -107,20 +108,16 @@ class RedTuneApo : public CBaseAudioProcessingObject, public IAudioSystemEffects
     HANDLE file, mapping; RtaShared* shared; bool canWrite;
     RtaSlot* slot; long lastSeq; uint32_t sinceLook;
     RtDsp* dsp;                     // made in LockForProcess, off the sound thread
-    DenoiseState* ns;               // 21.11: the denoiser's state (RNNoise), made with dsp
-    // 21.11, DeepFilterNet's worker: a thread of this object that runs the model on the blocks the sound thread queues
-    // (RtDsp::DfWork). The model is made the first time the denoiser asks for it (about a quarter of a second, on this
-    // thread); devices that never use it never load it. 21.11 (the user): a minute after the denoiser stopped asking for
-    // it (switched off, or RNNoise picked) it is freed again: 13.5 MB of Windows' sound process, 9.4 of them given back.
-    // RNNoise's state is 30 KB and stays.
-    HANDLE workEv, workTh; volatile bool workStop; void* dfModel; bool dfTried;
+    // a worker thread of this object: it looks for the shared file again when there was none in a form this build
+    // reads (21.11; until 29.11 it also ran DeepFilterNet, the denoiser's other model, now gone)
+    HANDLE workEv, workTh; volatile bool workStop;
     uint32_t tail;                  // frames of real sound still inside the effect after the input went silent
     uint32_t ringPos;
     uint32_t misses;                // interfaces asked for and not there (for the journal)
 
 public:
     RedTuneApo(IUnknown* unkOuter) : CBaseAudioProcessingObject(g_reg), refs(1), outer(unkOuter), haveEndpoint(false),
-        file(INVALID_HANDLE_VALUE), mapping(NULL), shared(NULL), canWrite(false), slot(NULL), lastSeq(-1), sinceLook(0), dsp(NULL), ns(NULL), workEv(NULL), workTh(NULL), workStop(false), dfModel(NULL), dfTried(false), tail(0), ringPos(0), misses(0)
+        file(INVALID_HANDLE_VALUE), mapping(NULL), shared(NULL), canWrite(false), slot(NULL), lastSeq(-1), sinceLook(0), dsp(NULL), workEv(NULL), workTh(NULL), workStop(false), tail(0), ringPos(0), misses(0)
     {
         memset(&endpoint, 0, sizeof(endpoint));
         InterlockedIncrement(&g_objects);
@@ -131,13 +128,9 @@ public:
     {
         Trace(L"object %p released", this);
         StopWorker();
-#ifdef RTD_DFN
-        if (dfModel) { rtdf_free(dfModel); dfModel = NULL; }
-#endif
         if (workEv) { CloseHandle(workEv); workEv = NULL; }
         Unmap();
         if (dsp) { VirtualFree(dsp, 0, MEM_RELEASE); dsp = NULL; }
-        if (ns) { rnnoise_destroy(ns); ns = NULL; }
         InterlockedDecrement(&g_objects);
     }
 
@@ -182,17 +175,13 @@ public:
         return hr;
     }
 
-    static void Wake(void* ev) { SetEvent((HANDLE)ev); }
     static DWORD WINAPI WorkMain(void* me) { ((RedTuneApo*)me)->Work(); return 0; }
     void Work()
     {
-        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
-        uint32_t loggedMiss = 0; DWORD lastLog = GetTickCount(), lastMap = GetTickCount(), unusedSince = 0;
+        DWORD lastMap = GetTickCount();
         while (!workStop)
         {
-            /* nothing to run: a look twice a second (the shared file, the model to make or free) instead of ten times */
-            bool busy = dsp && (dsp->dfWantA.load(std::memory_order_relaxed) || dfModel);
-            WaitForSingleObject(workEv, busy ? 100 : 500);
+            WaitForSingleObject(workEv, 500);
             if (workStop || !dsp) continue;
             // 21.11: no shared file in a form this build reads (Windows' sound came back before the program had made it
             // anew, after an update that changed its layout): looked for again every two seconds, off the sound thread
@@ -200,34 +189,6 @@ public:
             {
                 lastMap = GetTickCount(); Map();
                 if (shared) Trace(L"object %p: the shared file found again", this);
-            }
-#ifdef RTD_DFN
-            if (dsp->dfWantA.load(std::memory_order_relaxed) && !dfModel && !dfTried)
-            {
-                dfTried = true; DWORD t0 = GetTickCount();
-                dfModel = rtdf_create(100.f);
-                Trace(L"object %p: DeepFilterNet %s in %u ms", this, dfModel ? L"made" : L"NOT made", GetTickCount() - t0);
-            }
-            /* not asked for a minute: freed (DfWork runs here only, so nothing else holds it) */
-            if (dsp->dfWantA.load(std::memory_order_relaxed)) unusedSince = 0;
-            else if (dfModel)
-            {
-                if (!unusedSince) unusedSince = GetTickCount();
-                else if (GetTickCount() - unusedSince > 60000)
-                {
-                    dsp->df = NULL; rtdf_free(dfModel); dfModel = NULL; dfTried = false; unusedSince = 0;
-                    Trace(L"object %p: DeepFilterNet freed (a minute unused)", this);
-                }
-            }
-            dsp->df = dfModel;
-#endif
-            dsp->DfWork();
-            /* blocks that came back too late (they went out without the denoiser): into the journal, at most every 10 s */
-            if (dsp->dfMiss != loggedMiss && GetTickCount() - lastLog > 10000)
-            {
-                Trace(L"object %p: DeepFilterNet: %u blocks not back in time so far; the model at most %.1f ms a block, a block back at most %.1f ms",
-                      this, dsp->dfMiss, dsp->dfRunMax / 1000.0, dsp->dfTurnMax / 1000.0);
-                loggedMiss = dsp->dfMiss; lastLog = GetTickCount();
             }
         }
     }
@@ -335,11 +296,7 @@ public:
         }
         StopWorker();   // Init clears what the worker reads
         dsp->Init(GetFramesPerSecond(), (int)GetSamplesPerFrame());
-        // 21.11: the denoiser's state, made here off the sound thread, kept for the object's life (Init clears the pointer)
-        if (!ns) ns = rnnoise_create(NULL); else rnnoise_init(ns, NULL);
-        dsp->ns = ns;
-        dsp->df = dfModel; dsp->dfWake = Wake;
-        StartWorker(); dsp->dfWakeCtx = workEv;
+        StartWorker();
         if (!shared) Map();
         slot = NULL; lastSeq = -1; sinceLook = 0; tail = 0;
         Find();

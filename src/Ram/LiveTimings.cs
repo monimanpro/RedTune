@@ -66,7 +66,7 @@ namespace RedTune.Ram
             // the memory clock: DDR5 keeps it in MHz / 2 × 100, DDR4 as a ratio in thirds of 200 MHz
             uint head = reg(0x200);
             double mhz = ddr5 ? Bits(head, 15, 0) / 100.0 * 200 : Bits(head, 6, 0) / 3.0 * 200;
-            put("Frequency", (uint)Math.Round(mhz));
+            put("Frequency", (uint)(ddr5 ? Math.Round(mhz) : Math.Floor(mhz + 1e-6))); // 29.11: DDR4 3466.67 is named 3466, not 3467 (RamCore.Mt)
             d["GDM"] = Bits(head, ddr5 ? 18 : 11, ddr5 ? 18 : 11) == 1 ? "Enabled" : "Disabled";
             d["Cmd2T"] = Bits(head, ddr5 ? 17 : 10, ddr5 ? 17 : 10) == 1 ? "2T" : "1T";
             foreach (var f in Fields) put(f.Name, Bits(reg(f.Reg), f.Hi, f.Lo));

@@ -84,6 +84,16 @@ namespace RedTune
         public string GpuPerformance { get; set; } = "";
         // overclocking was switched on by us once: switching it off then writes 0 (never written otherwise)
         public bool OcWritten { get; set; }
+        // 28.11: "asus" — the presets were made on an ASUS from its processor's limits (FwMode). A file made there before
+        // (without Lenovo the page was not shown, its «01 Мой» held Lenovo's 50 W defaults) is made anew once
+        public string Kind { get; set; } = "";
+        // 29.11: which rule «00 Тюнинг» was last filled by (FillTune); 2 = the factory «Макс», temperatures ≤ 90 °C
+        public int TuneRule { get; set; }
+        // 29.11: the mode and the preset that stood before the auto-tune switched to «Свой» + «00 Тюнинг» (EnterTuning);
+        // -1: the auto-tune switched nothing. Kept in the file so a reset in the middle of a tune does not lose them
+        public int TunePrevMode { get; set; } = -1;
+        public string TunePrevPreset { get; set; } = "";
+        public string TunePrevPlan { get; set; } = ""; // the Windows plan that stood: back when the mode leaves «Тюнинг» on
     }
 
     // Ranges: what LLT offered on this laptop (its godmode.json min/max with its -20 W offset)
@@ -128,6 +138,14 @@ namespace RedTune
         // the lower of the two bottoms stays, and existing presets are not cut
         static int[] Range(uint feature, int min, int max)
         {
+            // 28.11: without Lenovo (ASUS, FwMode) the processor's class gives the power span (AmdPower), the temperature 60–100 °C
+            if (!Hw.GameZone)
+            {
+                var sp = AmdPower.ClassOf(Hw.Cpu).Ppt;
+                if (feature == Lenovo.CpuTempLimit) return new[] { 60, 100 };
+                if (feature == Lenovo.CpuLong || feature == Lenovo.CpuShort || feature == Lenovo.CpuPeak || feature == Lenovo.CpuCross) return new[] { sp.Min, sp.Max };
+                return new[] { min, max }; // the graphics ones: not used there, kept wide so a preset's numbers are never cut
+            }
             Load(); int[] r;
             return ranges.TryGetValue(feature | Custom, out r) ? new[] { Math.Min(r[0], min), Math.Max(r[1], Math.Min(r[0], min) + 1) } : new[] { min, max };
         }
@@ -162,10 +180,13 @@ namespace RedTune
         ManagementEventWatcher watcher;
         static readonly string FilePath = Path.Combine(Store.DataDir, "power.json");
 
+        public static PowerService Current; // the program's one service (MainForm), null in the check runs
+
         public PowerService()
         {
             ui = SynchronizationContext.Current ?? new SynchronizationContext();
             Data = Load();
+            Current = this; // 29.11: the auto-tune page reads whether «00 Тюнинг» is on already
         }
 
         public PowerPreset Active { get { return Data.Presets.FirstOrDefault(p => p.Name == Data.Active) ?? Data.Presets.FirstOrDefault(); } }
@@ -177,11 +198,12 @@ namespace RedTune
                 if (File.Exists(FilePath))
                 {
                     var s = new JavaScriptSerializer().Deserialize<PowerStore>(File.ReadAllText(FilePath, Encoding.UTF8));
-                    if (s != null && s.Presets.Count > 0) { if (MakeTunePreset(s)) Save(s); return s; }
+                    if (s != null && s.Presets.Count > 0 && (!FwMode.Asus || s.Kind == "asus")) { if (MakeTunePreset(s)) Save(s); return s; }
+                    if (s != null && FwMode.Asus) Store.Log("питание: пресеты сделаны без режимов ASUS — делаю заново из лимитов процессора");
                 }
             }
             catch (Exception ex) { Store.Log("power.json: " + ex.Message); }
-            var fresh = ImportLlt() ?? FromFirmware();
+            var fresh = FwMode.Asus ? FromAsus() : ImportLlt() ?? FromFirmware();
             try { MakeTunePreset(fresh); } catch (Exception ex) { Store.Log("пресет «" + TuneName + "»: " + ex.Message); }
             Save(fresh);
             return fresh;
@@ -197,7 +219,17 @@ namespace RedTune
         // missing, and the power page does not delete or rename it. Its limits come from FillTune.
         static bool MakeTunePreset(PowerStore s)
         {
-            if (s.Presets.Any(p => p.Name == TuneName)) { if (!s.TuneMade) { s.TuneMade = true; return true; } return false; }
+            var have = s.Presets.FirstOrDefault(p => p.Name == TuneName);
+            if (have != null)
+            {
+                bool changed = !s.TuneMade; s.TuneMade = true;
+                if (s.TuneRule < 2) // made by the rule before 29.11 (it could take a manual overclock preset): filled once by the new one
+                {
+                    string why = FillTune(s, have); s.TuneRule = 2; changed = true;
+                    Store.Log("питание: «" + TuneName + "» заполнен заново (" + why + "): " + have.CpuLong + " / " + have.CpuShort + " / " + have.CpuPeak + " W, " + have.CpuTemp + " °C");
+                }
+                return changed;
+            }
             var top = Strongest(s.Presets);
             var calm = s.Presets.OrderBy(p => p.CpuLong).First();
             var t = top.Clone();
@@ -205,7 +237,7 @@ namespace RedTune
             t.Plan = !string.IsNullOrEmpty(s.PlanBalance) ? s.PlanBalance : calm.Plan;
             string from = FillTune(s, t);
             s.Presets.Insert(0, t);
-            s.TuneMade = true;
+            s.TuneMade = true; s.TuneRule = 2;
             Store.Log("питание: создан пресет «" + TuneName + "» для автотюна (" + from + "): " + t.CpuLong + " / " + t.CpuShort + " / " + t.CpuPeak + " W, " + t.CpuTemp + " °C");
             return true;
         }
@@ -222,27 +254,33 @@ namespace RedTune
         // graphics limits are those of the user's most powerful preset (the factory mode has 100 °C; a user who set 90
         // does not work above it). Overclocking off, no curve and no graphics preset of its own. The fans and the plan
         // are left as they are. Returns where the values came from, for the log.
+        // 29.11 (the user, when the rule above took his manual overclock preset «04 High Max» as «the most powerful»: «да по
+        // максу его ноута, но давай все же лимиты температур снизим до 90»): every limit is the factory «Макс» mode of this
+        // laptop's firmware — the three power limits, ЦП+ГП, the graphics card's — within what the firmware accepts, and the
+        // two temperature limits no higher than 90 °C. The user's presets are not looked at. Where the firmware states no
+        // factory «Макс» (ASUS, FwMode), a limit keeps what the preset holds (made from the processor's own limits there).
+        public const int TuneTempCap = 90;
         public static string FillTune(PowerStore s, PowerPreset t)
         {
-            var others = s.Presets.Where(p => p.Name != TuneName && p != t).ToList();
-            var top = others.Count > 0 ? Strongest(others) : t;
             Dictionary<uint, int> f;
             try { f = Lenovo.ModeDefaults(Lenovo.Performance); } catch { f = new Dictionary<uint, int>(); }
-            Func<uint, int, int[], int> pick = (id, own, range) =>
+            Func<uint, int, int[], int> pick = (id, keep, range) =>
             {
-                int v; int best = f.TryGetValue(id, out v) && v > own ? v : own;
-                return Math.Max(range[0], Math.Min(range[1], best));
+                int v; int x = f.TryGetValue(id, out v) ? v : keep;
+                return range == null ? x : Math.Max(range[0], Math.Min(range[1], x));
             };
-            int cpuLong = pick(Lenovo.CpuLong, top.CpuLong, Limits.CpuLong), cpuShort = pick(Lenovo.CpuShort, top.CpuShort, Limits.CpuShort),
-                cpuPeak = pick(Lenovo.CpuPeak, top.CpuPeak, Limits.CpuPeak), cpuCross = pick(Lenovo.CpuCross, top.CpuCross, Limits.CpuCross);
+            int cpuLong = pick(Lenovo.CpuLong, t.CpuLong, Limits.CpuLong), cpuShort = pick(Lenovo.CpuShort, t.CpuShort, Limits.CpuShort),
+                cpuPeak = pick(Lenovo.CpuPeak, t.CpuPeak, Limits.CpuPeak), cpuCross = pick(Lenovo.CpuCross, t.CpuCross, Limits.CpuCross);
             // the limits keep their order: ЦП+ГП ≤ long ≤ short ≤ peak
             cpuShort = Math.Max(cpuShort, cpuLong); cpuPeak = Math.Max(cpuPeak, cpuShort); cpuCross = Math.Min(cpuCross, cpuLong);
             t.CpuLong = cpuLong; t.CpuShort = cpuShort; t.CpuPeak = cpuPeak; t.CpuCross = cpuCross;
-            t.CpuTemp = top.CpuTemp;
-            t.GpuBoost = top.GpuBoost; t.GpuTgp = top.GpuTgp; t.GpuTemp = top.GpuTemp; t.GpuTotal = top.GpuTotal; t.GpuToCpu = top.GpuToCpu;
+            t.CpuTemp = Math.Min(TuneTempCap, pick(Lenovo.CpuTempLimit, t.CpuTemp, Limits.CpuTemp));
+            t.GpuTemp = Math.Min(TuneTempCap, pick(Lenovo.GpuTempLimit, t.GpuTemp, Limits.GpuTemp));
+            t.GpuBoost = pick(Lenovo.GpuBoost, t.GpuBoost, null); t.GpuTgp = pick(Lenovo.GpuTgp, t.GpuTgp, null);
+            t.GpuTotal = pick(Lenovo.GpuTotal, t.GpuTotal, Limits.GpuTotal); t.GpuToCpu = pick(Lenovo.GpuToCpu, t.GpuToCpu, null);
             t.Curve = ""; t.GpuPreset = "";
             t.OcOn = false; t.AllCoreOn = false; t.AllCore = 0; t.PboBoost = 0; t.PboScalar = 1;
-            return "из «" + top.Name + "»" + (f.ContainsKey(Lenovo.CpuLong) ? " и заводского режима «Макс»" : "");
+            return (f.ContainsKey(Lenovo.CpuLong) ? "заводской режим «Макс»" : "заводской «Макс» не прочитался: лимиты мощности как были") + ", температуры не выше " + TuneTempCap + " °C";
         }
 
         // for --tune-preset-dry: what the rule gives here and on a machine with one weak preset; nothing is saved
@@ -275,6 +313,7 @@ namespace RedTune
 
         static void Save(PowerStore s)
         {
+            if (Hw.Simulated) return; // 28.11: a simulated machine (RT_HW_SIM, the off-screen renders) shares %APPDATA%\RedTune: never its presets
             Directory.CreateDirectory(Store.DataDir);
             File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(s), new UTF8Encoding(true));
         }
@@ -344,6 +383,51 @@ namespace RedTune
             return new PowerStore { Active = p.Name, Presets = { p } };
         }
 
+        // 28.11: an ASUS (FwMode): one preset from the limits the processor enforces now (its STAPM, slow and fast), 95 °C
+        static PowerStore FromAsus()
+        {
+            var sp = AmdPower.ClassOf(Hw.Cpu).Ppt;
+            var p = new PowerPreset { Name = L.T("01 Мой"), CpuLong = sp.Mid, CpuShort = sp.Mid, CpuPeak = sp.Mid, CpuCross = sp.Mid, CpuTemp = 95 };
+            try
+            {
+                if (!Hw.SimCpu && Tctl.Available)
+                {
+                    var now = Smu.Limits(); // STAPM, fast, slow
+                    if (now != null && now.Length >= 3 && now.All(w => w >= 3 && w <= 300))
+                    {
+                        if (Smu.Apu) { p.CpuLong = now[0]; p.CpuPeak = now[1]; p.CpuShort = now[2]; }
+                        else p.CpuLong = p.CpuShort = p.CpuPeak = now[1];
+                        p.CpuCross = p.CpuLong;
+                    }
+                }
+            }
+            catch (Exception ex) { Store.Log("питание ASUS: лимиты не прочитались: " + ex.Message); }
+            Store.Log("питание ASUS: пресет «" + p.Name + "» из лимитов процессора: " + p.CpuLong + " / " + p.CpuShort + " / " + p.CpuPeak + " W, " + p.CpuTemp + " °C");
+            return new PowerStore { Active = p.Name, Presets = { p }, Kind = "asus" };
+        }
+
+        // 28.11: ASUS's «Свой»: the firmware in performance, the preset's limits straight into the processor (as AmdPowerPage
+        // writes them: only with «Экспертные функции»). An APU takes STAPM = long, slow = short, fast = peak and the
+        // temperature limit; desktop silicon one PPT (the peak). Returns null, or what went wrong
+        string WriteAsus(PowerPreset p)
+        {
+            if (RedTune.Asus.GetMode() != 2) { RedTune.Asus.SetMode(2); Thread.Sleep(300); } // the limits after the mode: a mode change resets them
+            Guid plan;
+            if (Guid.TryParse(p.Plan, out plan)) WinPower.SetActive(plan);
+            if (FwMode.S == null || !FwMode.S.Expert) { Store.Log("питание ASUS: «" + p.Name + "» — лимиты не пишутся: выключены «Экспертные функции»"); return null; }
+            if (Hw.Simulated) return null;
+            bool apu = Smu.Apu;
+            var v = new int[6];
+            if (apu) { v[3] = p.CpuLong; v[4] = p.CpuPeak; v[5] = p.CpuShort; } else v[0] = p.CpuPeak;
+            var res = AmdPower.Apply(v, "пресет «" + p.Name + "»");
+            if (apu)
+            {
+                var t = Smu.SetTctl(Math.Max(60, Math.Min(100, p.CpuTemp)));
+                Store.Log("температура ЦП " + p.CpuTemp + " °C: " + t);
+            }
+            return res.Contains("✗") || res.StartsWith("Не удалось") ? res : null;
+        }
+
         void WantGpu(string name, bool atStart = false)
         {
             if (string.IsNullOrEmpty(name)) return;
@@ -365,6 +449,7 @@ namespace RedTune
         // writes the preset into the firmware (only meaningful in the custom mode) and switches the Windows plan
         void Write(PowerPreset p)
         {
+            if (FwMode.Asus) { WriteAsus(p); return; }
             Lenovo.SetFeature(Lenovo.CpuLong, p.CpuLong);
             Lenovo.SetFeature(Lenovo.CpuShort, p.CpuShort);
             Lenovo.SetFeature(Lenovo.CpuPeak, p.CpuPeak);
@@ -417,26 +502,126 @@ namespace RedTune
             var copy = p.Clone();
             Task.Run(() =>
             {
-                string err = null;
-                try
-                {
-                    // the mode is set here and its preset written right below: ModeNow must not do it a second time
-                    if (Lenovo.GetPowerMode() != Lenovo.Custom) { Lenovo.SetPowerMode(Lenovo.Custom); Thread.Sleep(500); lock (modeGate) lastMode = Lenovo.Custom; }
-                    Write(copy);
-                    int got = Lenovo.GetFeature(Lenovo.CpuLong);
-                    if (got != copy.CpuLong) err = "прошивка вернула " + got + " W вместо " + copy.CpuLong;
-                    Store.Log("питание: пресет «" + copy.Name + "» " + (err ?? "ok"));
-                    if (err == null) { WantCurve(copy.Curve); WantGpu(copy.GpuPreset); }
-                }
-                catch (Exception ex) { err = ex.Message; Store.Log("питание: " + err); }
+                string err = ApplyNow(copy);
                 Post(() => { LastError = err; if (done != null) done(err == null); });
             });
         }
 
+        // 29.11 (the user: «пусть автотюн сам включает свой пресет … обыватель просто хочет нажать на кнопку»): the auto-tune
+        // and the check of the curve run under «Свой» + «00 Тюнинг» whatever stood before; what stood is put back when they
+        // stop, finish or are paused. Called on the auto-tune's thread (Tuner.Enter / Leave), so the preset is written
+        // there and then; the pages hear of it through Changed.
+        // 29.11 (the user: «пусть схему тоже сама создает»): the Windows plan «Тюнинг» is made by the run itself when Windows
+        // has none (as the button on «Питание» makes it), or its values are written again, and «00 Тюнинг» gets it
+        public void EnsureTuningPlan(Settings st)
+        {
+            var t = Data.Presets.FirstOrDefault(p => p.Name == TuneName);
+            if (t == null || st == null) return;
+            try
+            {
+                var plans = WinPower.List(); Guid id;
+                if (!(Guid.TryParse(st.TunePlan ?? "", out id) && plans.Exists(p => p.Id == id)))
+                {
+                    var named = plans.FirstOrDefault(p => p.Name == "Тюнинг" || p.Name == L.T("Тюнинг"));
+                    id = named != null ? named.Id : Guid.Empty;
+                }
+                bool made = id == Guid.Empty; string report;
+                id = WinPower.MakeTuningPlan(L.T("Тюнинг"), L.T("Red Tune: для автотюна и проверки кривой. Без потолка частоты, минимум 5 %"), id, out report);
+                if (made) BrightnessSync.Now(); // a copy has its source's brightness (as the button does it)
+                if (st.TunePlan != id.ToString()) { st.TunePlan = id.ToString(); Store.SaveSettings(st); }
+                if (t.Plan != id.ToString()) { t.Plan = id.ToString(); Save(); }
+                Store.Log("автотюн: схема «Тюнинг» " + (made ? "создана" : "на месте, значения записаны заново") + " и стоит в «" + TuneName + "»");
+            }
+            catch (Exception ex) { Store.Log("автотюн: схема «Тюнинг» не создана: " + ex.Message); }
+        }
+
+        public void EnterTuning()
+        {
+            if (!Hw.ModePower) return;
+            var t = Data.Presets.FirstOrDefault(p => p.Name == TuneName);
+            if (t == null) return;
+            int now = -1; try { now = FwMode.Get(); } catch { }
+            if (Data.TunePrevMode < 0) // the first entry of this tune (after a reset the old values are still there)
+            {
+                if (now == Lenovo.Custom && Data.Active == TuneName) return; // already so, by the user's own choice: nothing to put back
+                Data.TunePrevMode = now < 0 ? Lenovo.Balance : now; Data.TunePrevPreset = Data.Active ?? "";
+                try { Data.TunePrevPlan = WinPower.Active().ToString(); } catch { Data.TunePrevPlan = ""; }
+            }
+            if (now == Lenovo.Custom && Data.Active == TuneName) { Save(); return; }
+            Data.Active = t.Name; Save();
+            string err = ApplyNow(t.Clone());
+            Store.Log("автотюн: включён «Свой» с «" + TuneName + "»" + (err != null ? " — " + err : "") + " (до этого: " + ModeLog(Data.TunePrevMode) + ", пресет «" + Data.TunePrevPreset + "»)");
+            Post(() => { LastError = err; });
+        }
+
+        public void LeaveTuning()
+        {
+            if (!Hw.ModePower || Data.TunePrevMode < 0) return;
+            int mode = Data.TunePrevMode; string preset = Data.TunePrevPreset ?? "", plan = Data.TunePrevPlan ?? "";
+            Data.TunePrevMode = -1; Data.TunePrevPreset = ""; Data.TunePrevPlan = "";
+            var p = Data.Presets.FirstOrDefault(x => x.Name == preset);
+            string err = null;
+            try
+            {
+                if (mode == Lenovo.Custom && p != null) { Data.Active = p.Name; Save(); err = ApplyNow(p.Clone()); }
+                else
+                {
+                    if (p != null) Data.Active = p.Name; // the preset «Свой» shows again, the mode it was not in
+                    Save();
+                    FwMode.Set(mode);
+                    OnMode(false); // the mode's plan, curve and graphics preset, as a mode picked on the home page
+                }
+            }
+            catch (Exception ex) { err = ex.Message; }
+            // the mode or preset had no plan of its own («Не менять»): «Тюнинг» would stay on, so the plan that stood comes back
+            try
+            {
+                Guid was, tune; var tp = Data.Presets.FirstOrDefault(x => x.Name == TuneName);
+                if (Guid.TryParse(plan, out was) && tp != null && Guid.TryParse(tp.Plan ?? "", out tune) && WinPower.Active() == tune && was != tune) WinPower.SetActive(was);
+            }
+            catch { }
+            Store.Log("автотюн: возвращён режим " + ModeLog(mode) + (p != null ? ", пресет «" + p.Name + "»" : "") + (err != null ? " — " + err : ""));
+            Post(() => { LastError = err; });
+        }
+
+        // makes the preset active in «Свой» and writes it; null or what went wrong (any thread)
+        string ApplyNow(PowerPreset copy)
+        {
+            {
+                string err = null;
+                try
+                {
+                    // the mode is set here and its preset written right below: ModeNow must not do it a second time
+                    if (FwMode.Get() != Lenovo.Custom) { FwMode.Set(Lenovo.Custom); Thread.Sleep(500); lock (modeGate) lastMode = Lenovo.Custom; }
+                    if (FwMode.Asus) err = WriteAsus(copy);
+                    else
+                    {
+                        Write(copy);
+                        int got = Lenovo.GetFeature(Lenovo.CpuLong);
+                        if (got != copy.CpuLong) err = "прошивка вернула " + got + " W вместо " + copy.CpuLong;
+                    }
+                    Store.Log("питание: пресет «" + copy.Name + "» " + (err ?? "ok"));
+                    if (err == null) { WantCurve(copy.Curve); WantGpu(copy.GpuPreset); }
+                }
+                catch (Exception ex) { err = ex.Message; Store.Log("питание: " + err); }
+                return err;
+            }
+        }
+
         // ---------- power mode changes (Fn+Q, the home page, other programs) ----------
+
+        System.Threading.Timer poll;
 
         public void Start()
         {
+            if (FwMode.Asus)
+            {
+                // 28.11: ASUS sends no event this app listens to for its modes: the mode is looked at every 2 s (a mode set
+                // by ASUS's own program is taken over in FwMode.Get)
+                poll = new System.Threading.Timer(_ => OnMode(), null, 2000, 2000);
+                Task.Run(() => OnMode());
+                return;
+            }
             try
             {
                 watcher = new ManagementEventWatcher(new ManagementScope(@"root\WMI"), new WqlEventQuery("SELECT * FROM LENOVO_GAMEZONE_SMART_FAN_MODE_EVENT"));
@@ -478,14 +663,14 @@ namespace RedTune
         void ModeNow(bool announce)
         {
             {
-                int m = Lenovo.GetPowerMode();
+                int m = FwMode.Get();
                 if (m == lastMode) return;
-                if (announce && lastMode != -1) Store.Log("Fn+Q: прошивка " + ModeLog(lastMode) + " → " + ModeLog(m));
+                if (announce && lastMode != -1) Store.Log((FwMode.Asus ? "режим: " : "Fn+Q: прошивка ") + ModeLog(lastMode) + " → " + ModeLog(m));
                 // 23.11 (the user: «кнопкой Fn+Q режим тихий не применяется»): from «Свой» the firmware's next step is not «Тихий»
                 // (the log of 16:39: three presses from «Свой» to «Свой», Тихий never reached), so the circle closes here too:
                 // the press after «Свой» gives «Тихий», whatever the firmware picked (it goes to «Баланс»). 23.11 later (the user):
                 // also with «Fn+Q включает «Свой»» off — that switch only decides whether «Свой» is in the circle
-                if (announce && lastMode == Lenovo.Custom && m != Lenovo.Quiet && m != Lenovo.Custom)
+                if (Hw.GameZone && announce && lastMode == Lenovo.Custom && m != Lenovo.Quiet && m != Lenovo.Custom)
                 {
                     try
                     {
@@ -497,7 +682,7 @@ namespace RedTune
                     }
                     catch (Exception ex) { Store.Log("Fn+Q: «Тихий» не включился: " + ex.Message); }
                 }
-                else if (announce && m == Lenovo.Quiet && (lastMode == Lenovo.Performance || lastMode == Lenovo.Extreme) && FnQCustom())
+                else if (Hw.GameZone && announce && m == Lenovo.Quiet && (lastMode == Lenovo.Performance || lastMode == Lenovo.Extreme) && FnQCustom())
                 {
                     try
                     {
@@ -532,6 +717,6 @@ namespace RedTune
 
         public static bool LltRunning { get { return Process.GetProcessesByName("Lenovo Legion Toolkit").Length > 0; } }
 
-        public void Dispose() { if (watcher != null) try { watcher.Stop(); watcher.Dispose(); } catch { } }
+        public void Dispose() { if (poll != null) poll.Dispose(); if (watcher != null) try { watcher.Stop(); watcher.Dispose(); } catch { } }
     }
 }

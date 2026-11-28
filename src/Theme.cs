@@ -283,12 +283,15 @@ namespace RedTune
                     using (var hb = new PathGradientBrush(hp) { CenterColor = a(light, (int)(70 * lit * (1f - 0.4f * press))), SurroundColors = new[] { a(light, 0) }, FocusScales = new PointF(0.55f, 0.55f) })
                         g.FillPath(hb, hp);
                 }
-            // the socket: a black hole whose lower edge catches a little light, the upper one is in shade
+            // the socket: a black hole. 29.11 (the user: «дырка черная ближе к верху … давай сделаем симметричной»): its edge
+            // was a gradient, black above and catching light below, and the dark ring read thicker at the top than at the
+            // bottom; now the edge is alike all round: a dark line and a faint light one just outside it
             using (var sb = new SolidBrush(Mix(Mix(Card, Color.Black, 0.78f), Mix(light, Color.Black, 0.72f), lit)))
                 g.FillEllipse(sb, circle(r));
-            using (var rim = new LinearGradientBrush(RectangleF.Inflate(circle(r), 1, 1), Color.FromArgb(150, 0, 0, 0), W(60), 90f))
-            using (var pen = new Pen(rim, 1.2f * px))
+            using (var pen = new Pen(Color.FromArgb(120, 0, 0, 0), 1.2f * px))
                 g.DrawEllipse(pen, circle(r));
+            using (var pen = new Pen(W(26), 1f * px))
+                g.DrawEllipse(pen, circle(r + 0.9f * px));
             // the lens; pushed in, it is smaller and shaded
             var pushed = g.Save();
             float deep = 1f - 0.14f * press;
@@ -300,7 +303,7 @@ namespace RedTune
                 var off0 = Mix(Card, Color.White, 0.10f); var off1 = Mix(Card, Color.Black, 0.35f);
                 using (var lb = new PathGradientBrush(lp)
                 {
-                    CenterPoint = new PointF(cx - lr * 0.15f, cy + lr * 0.2f),
+                    CenterPoint = new PointF(cx, cy), // 29.11: in the middle (it was low and left, the lens looked lit from below)
                     CenterColor = Mix(off0, light, lit),
                     SurroundColors = new[] { Mix(off1, Mix(light, Color.Black, 0.5f), lit) },
                 })
@@ -314,8 +317,9 @@ namespace RedTune
                 g.DrawArc(pen, circle(r * 0.60f), 95, 110);
             using (var pen = new Pen(a(Mix(Color.White, Mix(light, Color.White, 0.7f), lit), (int)(60 + 90 * lit)), r * 0.06f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                 g.DrawArc(pen, circle(r * 0.66f), 295, 70);
-            // the core, a little off the middle like a lamp seen through thick glass
-            float kr = r * 0.40f, kx = cx + r * 0.04f, ky = cy + r * 0.05f;
+            // the core, in the middle (29.11: it stood a little low and right, «like a lamp seen through thick glass», and the
+            // dark between it and the lens ring gathered at the top)
+            float kr = r * 0.40f, kx = cx, ky = cy;
             using (var kp = new GraphicsPath())
             {
                 kp.AddEllipse(kx - kr, ky - kr, kr * 2, kr * 2);

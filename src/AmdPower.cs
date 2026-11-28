@@ -120,7 +120,7 @@ namespace RedTune
         // the saved limits again (start, after sleep), only where this page is the power page
         public static void ApplySaved(Settings s, string why)
         {
-            if (Hw.LenovoPower || !Hw.Amd || !s.AmdPowerOn || !s.Expert || Safety.SafeStart) return; // safe start: «Применить сейчас» brings them
+            if (Hw.ModePower || !Hw.Amd || !s.AmdPowerOn || !s.Expert || Safety.SafeStart) return; // safe start: «Применить сейчас» brings them
             var v = Enumerable.Range(0, 6).Select(k => Saved(s, k)).ToArray();
             if (v.All(x => x <= 0)) return;
             Task.Run(() => Apply(v, why));

@@ -29,7 +29,7 @@ namespace RedTune
 
         public MainForm(Settings settings)
         {
-            this.settings = settings;
+            this.settings = settings; FwMode.S = settings; // before the power service: ASUS keeps the picked mode in the settings
             ResizeBegin += (s, e) => Page.LiveResize = true; // 23.11: see Page.LiveResize
             ResizeEnd += (s, e) => Page.EndLiveResize();
             curve = new CurveService(settings);
@@ -41,6 +41,8 @@ namespace RedTune
             StartDistribution();
             tuner = new Tuner(settings);
             tuner.ActiveValues = () => curve.Active.Values;
+            tuner.Enter = () => { if (Hw.ModePower) power.EnsureTuningPlan(settings); power.EnterTuning(); }; // 29.11: the run makes the plan «Тюнинг» and switches to «Свой» + «00 Тюнинг» itself
+            tuner.Leave = power.LeaveTuning;
             watch = new Watchdog(settings, curve, () => tuner.Running || CoreCurve.Measuring);
             watch.Notify = Warn;
             tuner.Finished = v =>
@@ -82,7 +84,7 @@ namespace RedTune
                     if (!Safety.SafeStart && settings.ApplyOnStart && !tuner.HasRun && curve.Presets.Any(p => !p.BuiltIn)) curve.EnsureActive("запуск", ok => { if (!ok) Warn("Кривая не применилась при запуске: " + curve.LastError); });
                 });
             SystemEvents.PowerModeChanged += OnPowerMode;
-            if (Hw.LenovoPower) power.Start(); // modes and presets come from Lenovo's GameZone
+            if (Hw.ModePower) power.Start(); // modes and presets: Lenovo's GameZone, or ASUS's modes + Red Tune's «Свой» (FwMode)
             fans = new FanControl(power, settings);
             if (Hw.Fans) fans.Start(); // the app's own fan curves need the firmware to take RPM
             AmdPower.ApplySaved(settings, "запуск"); // AMD laptops without Lenovo: the saved limits
@@ -127,7 +129,7 @@ namespace RedTune
             power.ModeChanged += m =>
             {
                 if (PowerService.LltRunning) return; // LLT shows its own
-                var name = m == Lenovo.Quiet ? "Тихий" : m == Lenovo.Balance ? "Баланс" : m == Lenovo.Performance ? "Макс" : m == Lenovo.Extreme ? "Экстремальный" : "Свой";
+                var name = FwMode.Name(m);
                 var p = power.Active;
                 Osd.Show("power", "Режим питания: " + L.T(name) + (m == Lenovo.Custom && p != null ? " · " + p.Name : ""));
             };
@@ -234,7 +236,7 @@ namespace RedTune
                     case "settings": p = new SettingsPage(settings, Relang, SetScale); break;
                     case "comp": p = new ComponentsPage(settings); break;
                     case "about": p = new AboutPage(settings); break;
-                    case "power": p = Hw.LenovoPower ? (Page)new PowerPage(power, curve, fans, settings) : new AmdPowerPage(settings); break; // without Lenovo: the AMD limits
+                    case "power": p = Hw.ModePower ? (Page)new PowerPage(power, curve, fans, settings) : new AmdPowerPage(settings); break; // without Lenovo: the AMD limits
                     case "device": p = Hw.AsusFw ? (Page)new AsusDevicePage(settings) : new DevicePage(settings); break; // each firmware has its own page
                     case "sound": p = new SoundPage(settings); break;
                     case "display": p = new DisplayPage(settings); break;
@@ -262,6 +264,8 @@ namespace RedTune
         void OnPowerMode(object sender, PowerModeChangedEventArgs e)
         {
             if (e.Mode == PowerModes.Resume) AmdPower.ApplySaved(settings, "после сна"); // AMD laptops without Lenovo: the limits again
+            // 28.11: ASUS's «Свой» keeps its limits in the processor, which forgets them in sleep (Lenovo's firmware keeps its own)
+            if (e.Mode == PowerModes.Resume && FwMode.Asus && power.Mode == Lenovo.Custom && power.Active != null && !Safety.SafeStart) power.Apply(power.Active);
             if (e.Mode == PowerModes.Resume && Hw.PageFits("gpu")) GpuAuto("после сна");
             if (e.Mode == PowerModes.Resume) { DisplayAuto.ApplyLater(settings, "после сна"); ColorKeep.Later("после сна"); } // 20.11: the screen's rate for the power source
             if (e.Mode == PowerModes.Resume && settings.ApplyOnStart) Later(8000, "после сна");
@@ -388,7 +392,7 @@ namespace RedTune
                 curve.EnsureActive("после безопасного запуска", ok => { if (!ok) Warn("Кривая не применилась: " + curve.LastError); else Osd.Show("curve", "Кривая «" + curve.Active.Name + "» применена"); });
             AmdPower.ApplySaved(settings, "после безопасного запуска");
             if (Hw.PageFits("gpu")) GpuAuto("после безопасного запуска");
-            if (Hw.LenovoPower && power.Mode == Lenovo.Custom && power.Active != null) power.Apply(power.Active);
+            if (Hw.ModePower && power.Mode == Lenovo.Custom && power.Active != null) power.Apply(power.Active);
         }
 
         void Warn(string text)
@@ -463,7 +467,7 @@ namespace RedTune
         {
             System.Threading.Tasks.Task.Run(() =>
             {
-                try { Lenovo.SetPowerMode(m); Store.Log("режим питания -> " + m + " (мини-панель)"); power.Notify(); }
+                try { FwMode.Set(m); Store.Log("режим питания -> " + m + " (мини-панель)"); power.Notify(); }
                 catch (Exception ex) { Store.Log("мини-панель: режим питания: " + ex.Message); }
             });
         }

@@ -125,6 +125,8 @@ namespace RedTune
         // (PPT / TDC / EDC or STAPM / fast / slow: Smu, the way UXTU does it with RyzenAdj)
         public static bool Power { get { return GameZone || Amd; } }
         public static bool LenovoPower { get { return GameZone; } }
+        // 28.11: the power page with modes and presets (PowerPage): Lenovo's GameZone, or an ASUS with its mode device (FwMode)
+        public static bool ModePower { get { return GameZone || FwMode.Asus; } }
         // the app's own fan curves write RPM through LENOVO_OTHER_METHOD
         public static bool Fans { get { return Features && FanWrite; } }
         // per-core Curve Optimizer through the SMU (Smu): any Ryzen from Zen 3 on, up to two chiplets of eight cores
@@ -152,7 +154,15 @@ namespace RedTune
         // 13.11: everything was tried on one laptop, a Lenovo Legion R7000P (machine type 83LT, Ryzen 9 8945HX). Elsewhere
         // the app works by the same rules, but the writes to the processor and the firmware were never seen working:
         // those parts say so (О программе → «Это устройство», the report).
-        public static bool VerifiedModel { get { return GameZone && MachineType.StartsWith("83LT", StringComparison.OrdinalIgnoreCase); } }
+        // 28.11 (the user, about a 4PDA owner of a Legion R9000P ADR10 = 83RV, the same Gen 10 AMD platform with the 8945HX:
+        // «давай сделаем что для его модели будет проверено»): the list of verified machine types. «Память» keeps its own
+        // check (RamCore: model + BIOS + layout), the graphics card its own (OwnGpu)
+        static readonly string[] VerifiedTypes = { "83LT", "83RV" };
+        public static bool VerifiedModel { get { return GameZone && VerifiedTypes.Any(t => MachineType.StartsWith(t, StringComparison.OrdinalIgnoreCase)); } }
+        // the very laptop everything was tried on (R7000P, 83LT)
+        public static bool HomeModel { get { return GameZone && MachineType.StartsWith("83LT", StringComparison.OrdinalIgnoreCase); } }
+        // the graphics card its curve was tried on
+        static bool OwnGpu { get { return Gpus.Any(n => n.IndexOf("RTX 5070 Laptop", StringComparison.OrdinalIgnoreCase) >= 0); } }
 
         // Dragon Range (7x45HX, 8x45HX): the processor family the SMU writes (curve, AMD limits) were tried on
         public static bool VerifiedCpu { get { return System.Text.RegularExpressions.Regex.IsMatch(Cpu, @"\b[78]\d45HX\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase); } }
@@ -161,6 +171,8 @@ namespace RedTune
         public static string Status(string key)
         {
             if (!PageFits(key)) return "hidden";
+            if (VerifiedModel && key == "gpu" && !OwnGpu) return "unverified"; // another card in a verified model (83RV: RTX 5070 Ti)
+            if (VerifiedModel && key == "ram" && !HomeModel) return "unverified"; // writes stay blocked off the tried BIOS (RamCore)
             if (VerifiedModel || key == "dist") return "ok"; // «Распределение» uses only Windows' own process APIs
             switch (key)
             {
@@ -177,7 +189,8 @@ namespace RedTune
             switch (key)
             {
                 case "curve": return "Кривая проверена только на Ryzen Dragon Range (7x45HX / 8x45HX). На этом процессоре должна работать, но не проверялась";
-                case "power": return LenovoPower ? "Режимы и лимиты Lenovo проверены только на Legion R7000P; у этой модели набор и диапазоны могут отличаться"
+                case "power": return FwMode.Asus ? "Режимы ASUS и лимиты процессора в режиме «Свой» на настоящем ноутбуке ещё не проверены"
+                    : LenovoPower ? "Режимы и лимиты Lenovo проверены только на Legion R7000P; у этой модели набор и диапазоны могут отличаться"
                     : "Запись лимитов проверена только на Dragon Range; на этом семействе — нет";
                 case "ram": return "Показ таймингов работает везде; запись проверена только на Legion R7000P и на других моделях заблокирована";
                 case "device": return AsusFw ? "Функции ASUS написаны по отчёту одной модели (Vivobook M3401) и на настоящем ноутбуке ещё не проверены" : "Функции Lenovo проверены только на Legion R7000P; у этой модели часть может отсутствовать";

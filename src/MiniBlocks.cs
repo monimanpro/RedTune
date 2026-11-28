@@ -298,8 +298,8 @@ namespace RedTune
         public class Kind { public string Key, Name, Sub; public Func<bool> Fits; }
         public static readonly Kind[] Kinds =
         {
-            new Kind { Key = "mode", Name = "Режим питания", Fits = () => Hw.LenovoPower },
-            new Kind { Key = "power", Name = "Пресет питания", Sub = "Включает режим «Свой»", Fits = () => Hw.LenovoPower },
+            new Kind { Key = "mode", Name = "Режим питания", Fits = () => Hw.ModePower },
+            new Kind { Key = "power", Name = "Пресет питания", Sub = "Включает режим «Свой»", Fits = () => Hw.ModePower },
             new Kind { Key = "curve", Name = "Кривая", Sub = "Пресет кривой", Fits = () => Hw.Curve },
             new Kind { Key = "gpu", Name = "Видеокарта", Sub = "Пресет видеокарты", Fits = () => Hw.Nvidia },
             new Kind { Key = "sound", Name = "Устройство вывода", Sub = "Куда играют все программы", Fits = () => true },
@@ -432,7 +432,7 @@ namespace RedTune
             filling = true;
             try
             {
-                bool lenovo = Hw.LenovoPower;
+                bool lenovo = Hw.ModePower; // Lenovo's modes or ASUS's (FwMode)
                 modeB.Wanted = lenovo && On("mode");
                 powerB.Wanted = lenovo && power.Mode == Lenovo.Custom && On("power"); // the presets of «Свой» only in «Свой»
                 if (lenovo)

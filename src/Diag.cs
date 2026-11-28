@@ -30,7 +30,7 @@ namespace RedTune
 
             sb.Append(Hw.Report());
             sb.AppendLine("Меню: " + string.Join(", ", new[] { "home", "power", "curve", "gpu", "ram", "clean", "display", "dist", "startup", "device", "comp", "settings", "about" }.Where(Hw.PageFits)));
-            sb.AppendLine("Питание: " + (Hw.LenovoPower ? "Lenovo" : Hw.Amd ? "лимиты AMD (SMU)" : "—") + " · экспертные функции: " + (s != null && s.Expert ? "вкл" : "выкл"));
+            sb.AppendLine("Питание: " + (Hw.LenovoPower ? "Lenovo" : FwMode.Asus ? "режимы ASUS + лимиты AMD (SMU)" : Hw.Amd ? "лимиты AMD (SMU)" : "—") + " · экспертные функции: " + (s != null && s.Expert ? "вкл" : "выкл"));
 
             part("Система", () =>
             {
@@ -160,7 +160,41 @@ namespace RedTune
                 foreach (var l in File.ReadAllLines(log, Encoding.UTF8).Reverse().Take(60).Reverse()) sb.AppendLine(l);
             });
 
-            return Clean(sb.ToString());
+            return Clean(sb.ToString()) + Dsdt(); // after the journal: the GitHub report is cut there, so it never carries it
+        }
+
+        // 28.11 (the user: the friend's ASUS fans «нужно уметь настраивать»): his firmware has no fan curve device, and
+        // what G-Helper does on such models goes through the laptop's embedded controller (EC), whose registers each model
+        // keeps in its own places. Those places and the methods that use them are in the ACPI table DSDT, so an ASUS's
+        // full report carries it: gzip, then base64, lines of 120. Only the DSDT: no other table is taken (MSDM, for
+        // one, holds the Windows key). Not added after the GitHub cut, never on other makers' machines.
+        [DllImport("kernel32.dll", SetLastError = true)] static extern uint GetSystemFirmwareTable(uint provider, uint id, byte[] buf, uint size);
+
+        static string Dsdt()
+        {
+            if (!Hw.AsusFw) return "";
+            var sb = new StringBuilder();
+            sb.AppendLine(); sb.AppendLine("=== ACPI: таблица DSDT (для вентиляторов; gzip + base64) ===");
+            try
+            {
+                const uint Acpi = 0x41435049, Id = 0x54445344; // 'ACPI', 'DSDT' (as the bytes stand in memory)
+                uint size = GetSystemFirmwareTable(Acpi, Id, null, 0);
+                if (size == 0) { sb.AppendLine("(не прочиталась, ошибка " + Marshal.GetLastWin32Error() + ")"); return sb.ToString(); }
+                var raw = new byte[size];
+                if (GetSystemFirmwareTable(Acpi, Id, raw, size) != size) { sb.AppendLine("(прочиталась не целиком)"); return sb.ToString(); }
+                byte[] packed;
+                using (var ms = new MemoryStream())
+                {
+                    using (var gz = new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionLevel.Optimal, true)) gz.Write(raw, 0, raw.Length);
+                    packed = ms.ToArray();
+                }
+                var b64 = Convert.ToBase64String(packed);
+                sb.AppendLine("байт: " + raw.Length + ", сжато: " + packed.Length);
+                for (int i = 0; i < b64.Length; i += 120) sb.AppendLine(b64.Substring(i, Math.Min(120, b64.Length - i)));
+                sb.AppendLine("=== конец DSDT ===");
+            }
+            catch (Exception ex) { sb.AppendLine("(не прочиталась: " + ex.Message + ")"); }
+            return sb.ToString();
         }
 
         // 27.11: the full report for the GitHub form («О программе → Отправить на GitHub» puts it on the clipboard, the
@@ -359,6 +393,8 @@ namespace RedTune
             Tuple.Create(0x00120075u, "режим производительности (ROG/TUF)"), Tuple.Create(0x00110019u, "режим производительности (Vivobook)"),
             Tuple.Create(0x00110018u, "режим вентилятора (старый)"), Tuple.Create(0x00110011u, "управление теплом"), Tuple.Create(0x00110012u, "управление вентилятором"),
             Tuple.Create(0x00110013u, "вентилятор ЦП, обороты"), Tuple.Create(0x00110014u, "вентилятор ГП, обороты"), Tuple.Create(0x00110031u, "средний вентилятор"),
+            Tuple.Create(0x00110022u, "диапазон вентилятора ЦП"), Tuple.Create(0x00110023u, "диапазон вентилятора ГП"),
+            Tuple.Create(0x00110026u, "минимум вентилятора ЦП"), Tuple.Create(0x00110027u, "минимум вентилятора ГП"), Tuple.Create(0x00110034u, "гистерезис вентиляторов"),
             Tuple.Create(0x00110024u, "кривая вентилятора ЦП"), Tuple.Create(0x00110025u, "кривая вентилятора ГП"), Tuple.Create(0x00110032u, "кривая среднего вентилятора"),
             Tuple.Create(0x00120094u, "температура ЦП"), Tuple.Create(0x00120097u, "температура ГП"),
             Tuple.Create(0x00120057u, "предел заряда батареи"), Tuple.Create(0x0012006Cu, "вид зарядки"),

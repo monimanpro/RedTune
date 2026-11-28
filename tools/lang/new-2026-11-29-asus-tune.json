@@ -1,0 +1,110 @@
+{
+ "w7e0a6802": {
+  "es": "Ahora: Extremo · Fn+Q cambia entre los modos",
+  "pt": "Agora: Extremo · Fn+Q alterna entre os modos",
+  "zh": "当前：极限 · Fn+Q 循环切换模式",
+  "ko": "현재: 익스트림 · Fn+Q로 모드 순환",
+  "th": "ตอนนี้: สุดขีด · Fn+Q สลับโหมดวนไป",
+  "vi": "Hiện tại: Cực hạn · Fn+Q chuyển vòng các chế độ",
+  "id": "Sekarang: Ekstrem · Fn+Q berganti mode secara bergilir"
+ },
+ "wc7ebe207": {
+  "es": "Modos del firmware de ASUS y preajustes propios de Red Tune",
+  "pt": "Modos do firmware da ASUS e predefinições próprias do Red Tune",
+  "zh": "ASUS 固件模式和 Red Tune 自己的预设",
+  "ko": "ASUS 펌웨어 모드와 Red Tune 자체 프리셋",
+  "th": "โหมดของเฟิร์มแวร์ ASUS และพรีเซ็ตของ Red Tune เอง",
+  "vi": "Các chế độ của firmware ASUS và preset riêng của Red Tune",
+  "id": "Mode firmware ASUS dan preset milik Red Tune sendiri"
+ },
+ "w4722176e": {
+  "es": "Los modos de ASUS y los límites del procesador del modo «Personalizado» aún no se han probado en un portátil real",
+  "pt": "Os modos da ASUS e os limites do processador do modo «Personalizado» ainda não foram testados em um notebook real",
+  "zh": "ASUS 模式以及«自定义»模式下的处理器限制尚未在真实笔记本电脑上试过",
+  "ko": "ASUS 모드와 «사용자» 모드의 프로세서 한도는 아직 실제 노트북에서 시험해 보지 않았습니다",
+  "th": "โหมดของ ASUS และขีดจำกัดโปรเซสเซอร์ของโหมด «กำหนดเอง» ยังไม่ได้ลองบนแล็ปท็อปจริง",
+  "vi": "Các chế độ ASUS và giới hạn bộ xử lý của chế độ «Tùy chỉnh» chưa được thử trên laptop thật",
+  "id": "Mode ASUS dan batas prosesor pada mode «Kustom» belum dicoba di laptop sungguhan"
+ },
+ "wf7b4c14e": {
+  "es": "Este modelo está en la lista de verificados: la misma plataforma que el Legion R7000P en el que se probó todo; lo que aún no está verificado aparece en «Componentes»",
+  "pt": "Este modelo está na lista de verificados: a mesma plataforma do Legion R7000P, no qual tudo foi testado; o que ainda não foi verificado aparece em «Componentes»",
+  "zh": "此型号在已验证列表中：与所有功能都试过的 Legion R7000P 是同一平台；尚未验证的内容列在«组件»中",
+  "ko": "이 모델은 검증된 목록에 있습니다: 모든 기능을 시험한 Legion R7000P와 같은 플랫폼입니다. 아직 검증되지 않은 것은 «구성 요소»에 나옵니다",
+  "th": "รุ่นนี้อยู่ในรายการที่ตรวจสอบแล้ว: แพลตฟอร์มเดียวกับ Legion R7000P ที่ทดลองทุกอย่างมาแล้ว ส่วนที่ยังไม่ได้ตรวจสอบแสดงอยู่ใน «ส่วนประกอบ»",
+  "vi": "Mẫu này nằm trong danh sách đã kiểm chứng: cùng nền tảng với Legion R7000P, máy đã thử mọi thứ; những gì chưa kiểm chứng có trong «Thành phần»",
+  "id": "Model ini ada di daftar yang sudah diverifikasi: platform yang sama dengan Legion R7000P tempat semuanya dicoba; yang belum diverifikasi tercantum di «Komponen»"
+ },
+ "w1c9eaa55": {
+  "es": "Se activa al elegir este modo (inicio, minipanel)",
+  "pt": "É ativado quando este modo é escolhido (início, minipainel)",
+  "zh": "选择此模式时启用（主页、迷你面板）",
+  "ko": "이 모드를 고르면 켜집니다(홈, 미니 패널)",
+  "th": "เปิดเมื่อเลือกโหมดนี้ (หน้าหลัก, แผงขนาดเล็ก)",
+  "vi": "Bật khi chọn chế độ này (trang chính, bảng mini)",
+  "id": "Menyala saat mode ini dipilih (beranda, panel mini)"
+ },
+ "we2bdd56e": {
+  "es": "Los límites del procesador solo se escriben con «Funciones expertas» activadas (Ajustes); sin ellas, «Personalizado» es el modo «Rendimiento» y el plan",
+  "pt": "Os limites do processador só são gravados com «Recursos avançados» ativados (Configurações); sem eles, «Personalizado» é o modo «Desempenho» e o plano",
+  "zh": "只有开启«专家功能»（设置）时才会写入处理器限制；未开启时，«自定义»就是«性能»模式加上计划",
+  "ko": "프로세서 한도는 «전문가 기능»이 켜져 있을 때만 기록됩니다(설정). 꺼져 있으면 «사용자»는 «성능» 모드와 계획일 뿐입니다",
+  "th": "ขีดจำกัดโปรเซสเซอร์จะถูกเขียนเฉพาะเมื่อเปิด «ฟีเจอร์ผู้เชี่ยวชาญ» (การตั้งค่า) ถ้าไม่เปิด «กำหนดเอง» ก็คือโหมด «ประสิทธิภาพ» กับแผน",
+  "vi": "Giới hạn bộ xử lý chỉ được ghi khi bật «Tính năng chuyên gia» (Cài đặt); khi tắt, «Tùy chỉnh» chỉ là chế độ «Hiệu năng» và gói nguồn",
+  "id": "Batas prosesor hanya ditulis bila «Fitur ahli» aktif (Pengaturan); tanpa itu, «Kustom» adalah mode «Performa» dan paketnya"
+ },
+ "w027c1bfd": {
+  "es": "Activo: se activa en el modo «Personalizado» (inicio o minipanel)",
+  "pt": "Ativo: é ativado no modo «Personalizado» (início ou minipainel)",
+  "zh": "当前使用：在«自定义»模式下启用（主页或迷你面板）",
+  "ko": "사용 중: «사용자» 모드에서 켜집니다(홈 또는 미니 패널)",
+  "th": "ใช้งานอยู่: เปิดในโหมด «กำหนดเอง» (หน้าหลักหรือแผงขนาดเล็ก)",
+  "vi": "Đang dùng: bật ở chế độ «Tùy chỉnh» (trang chính hoặc bảng mini)",
+  "id": "Aktif: menyala di mode «Kustom» (beranda atau panel mini)"
+ },
+ "wec17332d": {
+  "es": "«Personalizado» con «00 Ajuste» ya está activado",
+  "pt": "«Personalizado» com «00 Ajuste» já está ativo",
+  "zh": "已经是«自定义»加«00 调校»",
+  "ko": "이미 «사용자» 모드에 «00 튜닝»입니다",
+  "th": "เปิด «กำหนดเอง» กับ «00 ปรับจูน» อยู่แล้ว",
+  "vi": "Đã ở «Tùy chỉnh» với «00 Tinh chỉnh»",
+  "id": "Sudah «Kustom» dengan «00 Penyetelan»"
+ },
+ "wea6e7861": {
+  "es": "Durante el ajuste se activa «Personalizado» con «00 Ajuste»; después se vuelve a «",
+  "pt": "Durante o ajuste é ativado «Personalizado» com «00 Ajuste»; depois volta para «",
+  "zh": "调校期间会启用«自定义»加«00 调校»，结束后回到«",
+  "ko": "튜닝하는 동안 «사용자» 모드와 «00 튜닝»이 켜지고, 끝나면 다시 «",
+  "th": "ระหว่างปรับจูนจะเปิด «กำหนดเอง» กับ «00 ปรับจูน» แล้วกลับไปที่ «",
+  "vi": "Trong lúc tinh chỉnh sẽ bật «Tùy chỉnh» với «00 Tinh chỉnh»; sau đó trở lại «",
+  "id": "Selama penyetelan, «Kustom» dengan «00 Penyetelan» dinyalakan; setelah itu kembali ke «"
+ },
+ "w7303928e": {
+  "es": "Primero corrige esto: ",
+  "pt": "Corrija isto primeiro: ",
+  "zh": "请先处理：",
+  "ko": "먼저 이것을 해결하세요: ",
+  "th": "แก้ข้อนี้ก่อน: ",
+  "vi": "Hãy sửa điều này trước: ",
+  "id": "Perbaiki ini dulu: "
+ },
+ "wa04d3b09": {
+  "es": "Prime95: descomprime el archivo descargado y elige su carpeta (Ajustes → Componentes → «Elegir carpeta»), o elige allí la carga Red Tune Test. Un archivo p95….zip en Descargas lo descomprime Red Tune por sí mismo.",
+  "pt": "Prime95: descompacte o arquivo baixado e escolha a pasta dele (Configurações → Componentes → «Escolher pasta»), ou escolha lá a carga Red Tune Test. Um arquivo p95….zip em Downloads é descompactado pelo próprio Red Tune.",
+  "zh": "Prime95：请解压下载的压缩包并选择其文件夹（设置 → 组件 → «选择文件夹»），或在那里选择 Red Tune Test 负载。“下载”文件夹中的 p95….zip 压缩包会由 Red Tune 自动解压。",
+  "ko": "Prime95: 내려받은 압축 파일을 풀고 그 폴더를 고르세요(설정 → 구성 요소 → «폴더 선택»). 또는 거기서 Red Tune Test 부하를 고르세요. 다운로드 폴더의 p95….zip 압축 파일은 Red Tune이 직접 풉니다.",
+  "th": "Prime95: แตกไฟล์บีบอัดที่ดาวน์โหลดมาแล้วเลือกโฟลเดอร์ของมัน (การตั้งค่า → ส่วนประกอบ → «เลือกโฟลเดอร์») หรือเลือกโหลด Red Tune Test ที่นั่น ไฟล์ p95….zip ในโฟลเดอร์ดาวน์โหลด Red Tune จะแตกให้เอง",
+  "vi": "Prime95: giải nén tệp đã tải về và chọn thư mục của nó (Cài đặt → Thành phần → «Chọn thư mục»), hoặc chọn tải Red Tune Test ở đó. Tệp p95….zip trong thư mục Tải về sẽ được Red Tune tự giải nén.",
+  "id": "Prime95: ekstrak arsip yang diunduh lalu pilih foldernya (Pengaturan → Komponen → «Pilih folder»), atau pilih beban Red Tune Test di sana. Arsip p95….zip di folder Unduhan diekstrak sendiri oleh Red Tune."
+ },
+ "w6f1416b1": {
+  "es": " · GitHub requiere que inicies sesión; sin cuenta, usa «Informe completo a un archivo» y envía el archivo",
+  "pt": " · o GitHub exige login; sem conta, use «Relatório completo em arquivo» e envie o arquivo",
+  "zh": " · 需要登录 GitHub；没有账号时，请用«完整报告保存到文件»并发送该文件",
+  "ko": " · GitHub에 로그인해야 합니다. 계정이 없으면 «전체 보고서를 파일로»를 쓰고 그 파일을 보내 주세요",
+  "th": " · ต้องลงชื่อเข้าใช้ GitHub ถ้าไม่มีบัญชี ใช้ «รายงานฉบับเต็มลงไฟล์» แล้วส่งไฟล์มา",
+  "vi": " · cần đăng nhập GitHub; nếu không có tài khoản, hãy dùng «Báo cáo đầy đủ ra tệp» và gửi tệp đó",
+  "id": " · GitHub mengharuskan masuk; tanpa akun, gunakan «Laporan lengkap ke berkas» lalu kirim berkasnya"
+ }
+}

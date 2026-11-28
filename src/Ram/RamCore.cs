@@ -282,6 +282,12 @@ namespace RedTune.Ram
             catch { return null; }
         }
 
+        // 29.11 (the user: «у ддр4 … скорее 3466»): the BIOS gives the memory clock in whole MHz with the third cut off
+        // (1866 for 1866.67), so twice it fell one short of the name the speed goes by (3732 for DDR4-3733, 2132 for 2133,
+        // 2932 for 2933). The name is what n and a third (…33) or n and two thirds (…66, …67) MHz make, as kits and BIOS
+        // menus say it. Writing gives the BIOS speed / 2 (whole), which is its own number again: 3733 / 2 = 1866
+        internal static int Mt(int mhz) { int r = mhz % 100; return r == 66 ? mhz * 2 + 1 : r == 67 ? mhz * 2 - 1 : mhz * 2; }
+
         static List<int> DList(uint id)
         {
             var res = new List<int>();
@@ -410,12 +416,13 @@ namespace RedTune.Ram
                     d.UclkRaw = vb[LUclk]; d.UclkManual = d.UclkRaw != 0xFF;
                 }
                 if (!known && Experimental) StoredFromPending(d);
+                if (d.SpeedStored > 0) d.SpeedStored = Mt(d.SpeedStored / 2); // a speed kept before 29.11 as 3732 is the 3733 of the list now
                 int SpeedMin, SpeedMax, FclkMin, FclkMax;
                 Corridor(d.MemType, out SpeedMin, out SpeedMax, out FclkMin, out FclkMax);
                 var memId = aod != null ? Cmd(CmdMem) : null;
                 if (memId != null)
                 {
-                    d.SpeedAll = DList(memId.Value).Select(v => v * 2).Distinct().OrderBy(v => v).ToList();
+                    d.SpeedAll = DList(memId.Value).Select(Mt).Distinct().OrderBy(v => v).ToList();
                     d.SpeedList = d.SpeedAll.Where(v => v >= SpeedMin && v <= SpeedMax).ToList();
                     if (d.SpeedManual && d.SpeedStored > 0 && !d.SpeedList.Contains(d.SpeedStored)) { d.SpeedList.Add(d.SpeedStored); d.SpeedList.Sort(); }
                 }

@@ -82,18 +82,18 @@ namespace RedTune
         // sound is turned down by GateRange (dB, <= 0) and comes back down over GateRelease (ms) after a 150 ms hold
         public bool Gate;
         public float GateThr = -50, GateRange = -40, GateRelease = 150;
-        // 21.11, the denoiser (RNNoise in the effect; RTA_DENOISE, the strength in bits 8..15 of mute): how much of the
-        // cleaned sound replaces the untouched one, 0..100 %
+        // 21.11, the denoiser (RTA_DENOISE, the strength in bits 8..15 of mute): how deep the noise is taken off, 0..100 %
         public bool Denoise;
         public float DenoiseAmount = 100;
-        // 21.11 (the user): the denoiser's model: 0 RNNoise, 1 DeepFilterNet 3 (RTA_DFN); with it the strength is how deep the noise may go
-        public int DenoiseModel;
+        // the denoiser's model. 29.11 (the user: «снести сторонние шумодавы»): only Red Tune's own network is left (2, RTA_OWN);
+        // RNNoise (0) and DeepFilterNet 3 (1) are gone, a setting or preset that had them gets the network when read
+        public int DenoiseModel = 2;
         // 21.11, the reverb remover (RTA_DEREVERB, the strength in bits 16..23 of mute): how deep the room's tail is taken off
         public bool Dereverb;
         public float DereverbAmount = 70;
-        // 27.11 (the user: «добавить удаление реверба»): who takes the room off: 0 the plain remover (by the sound's decay),
-        // 1 Red Tune's own network, its second answer (RTA_ROOMNET; an effect without it runs the plain one)
-        public int DereverbModel;
+        // 27.11 (the user: «добавить удаление реверба»): who takes the room off. 29.11 (the user: «снести … простой режим
+        // дереверберации»): only Red Tune's own network is left (1, its second answer, RTA_ROOMNET); the plain remover (0) is gone
+        public int DereverbModel = 1;
         // 28.11 (the user: «чтобы был не гул, а как будто качественная запись»): the microphone's tone mended by the own
         // network's third answer (RTA_TONE, the strength in bits 24..31 of mute); microphones only
         public bool Tone;
@@ -342,8 +342,8 @@ namespace RedTune
                     case "pre": p.Preamp = f; break; case "thr": p.Thr = f; break; case "ratio": p.Ratio = f; break; case "att": p.Attack = f; break; case "rel": p.Release = f; break;
                     case "knee": p.Knee = f; break; case "mk": p.Makeup = f; break; case "mix": p.Mix = f; break; case "ceil": p.Ceil = f; break; case "xo": p.Split = f; break; case "xo2": p.Split2 = f; break;
                     case "gate": p.Gate = f != 0; break; case "gthr": p.GateThr = f; break; case "grange": p.GateRange = f; break; case "grel": p.GateRelease = f; break;
-                    case "dn": p.Denoise = f != 0; break; case "dns": p.DenoiseAmount = f; break; case "dnm": p.DenoiseModel = f >= 2 ? 2 : f >= 1 ? 1 : 0; break;
-                    case "dr": p.Dereverb = f != 0; break; case "drs": p.DereverbAmount = f; break; case "drm": p.DereverbModel = f >= 1 ? 1 : 0; break;
+                    case "dn": p.Denoise = f != 0; break; case "dns": p.DenoiseAmount = f; break; case "dnm": p.DenoiseModel = 2; break; /* 29.11: RNNoise / DeepFilterNet → the own network */
+                    case "dr": p.Dereverb = f != 0; break; case "drs": p.DereverbAmount = f; break; case "drm": p.DereverbModel = 1; break; /* 29.11: the plain remover → the network */
                     case "tn": p.Tone = f != 0; break; case "tns": p.ToneAmount = f; break;
                     case "rs": p.Reso = f != 0; break; case "rsd": p.ResoDepth = f; break; case "rss": p.ResoSharp = f; break; case "rsa": p.ResoAttack = f; break; case "rsr": p.ResoRelease = f; break; case "rsl": p.ResoLearn = f > 0; break;
                     case "ds": p.DeEss = f != 0; break; case "dshz": p.DeEssHz = f; break; case "dsthr": p.DeEssThr = f; break; case "dsrange": p.DeEssRange = f; break; case "dshz2": p.DeEssHz2 = f; break;
@@ -379,6 +379,7 @@ namespace RedTune
             Split2 = Split <= 0 || float.IsNaN(Split2) || Split2 < 200 ? 0 : Clamp(Split2, Math.Max(400, Split * 2), 12000);
             GateThr = Clamp(GateThr, -90, 0); GateRange = Clamp(GateRange, -90, 0); GateRelease = Clamp(GateRelease, 10, 2000);
             DenoiseAmount = Clamp(DenoiseAmount, 0, 100); DereverbAmount = Clamp(DereverbAmount, 0, 100); ToneAmount = Clamp(ToneAmount, 0, 100);
+            DenoiseModel = 2; DereverbModel = 1; // 29.11: the only models left
             DeEssHz = Clamp(DeEssHz, 2000, 16000); DeEssThr = Clamp(DeEssThr, -40, 0); DeEssRange = Clamp(DeEssRange, -24, 0);
             DeEssHz2 = Clamp(DeEssHz2, DeEssHz * 1.25f, 20000);
             CompChar = Math.Max(0, Math.Min(3, CompChar)); ColorType = Math.Max(0, Math.Min(4, ColorType)); ColorAmt = Clamp(ColorAmt, 0, 100);
