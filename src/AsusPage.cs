@@ -105,7 +105,7 @@ namespace RedTune
             int c = Asus.FanRpm(Asus.CpuFan), g = Asus.FanRpm(Asus.GpuFan);
             if (c >= 0) parts.Add("Процессорный вентилятор: " + c + " об/мин");
             if (g >= 0) parts.Add("второй: " + g + " об/мин");
-            return parts.Count > 0 ? string.Join(" · ", parts) + " · кривую вентиляторов прошивка этой модели задавать не даёт" : "Прошивка не ответила";
+            return parts.Count > 0 ? string.Join(" · ", parts) : "Прошивка не ответила";
         }
 
         static string Answer(int r, string sub)

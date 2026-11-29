@@ -2473,5 +2473,16 @@
 "wea6e7861":"Trong lúc tinh chỉnh sẽ bật «Tùy chỉnh» với «00 Tinh chỉnh»; sau đó trở lại «",
 "w7303928e":"Hãy sửa điều này trước: ",
 "wa04d3b09":"Prime95: giải nén tệp đã tải về và chọn thư mục của nó (Cài đặt → Thành phần → «Chọn thư mục»), hoặc chọn tải Red Tune Test ở đó. Tệp p95….zip trong thư mục Tải về sẽ được Red Tune tự giải nén.",
-"w6f1416b1":" · cần đăng nhập GitHub; nếu không có tài khoản, hãy dùng «Báo cáo đầy đủ ra tệp» và gửi tệp đó"
+"w6f1416b1":" · cần đăng nhập GitHub; nếu không có tài khoản, hãy dùng «Báo cáo đầy đủ ra tệp» và gửi tệp đó",
+"w7bf46ee8":"Đang khởi động trình trợ giúp của Red Tune cho quạt ASUS…",
+"wb4fe0b2b":"Firmware điều khiển quạt: MyASUS đang kiểm tra quạt",
+"wf2da3405":"Firmware điều khiển quạt: ",
+"w7eb33539":"trình điều khiển ASUS không chạy",
+"wa91c407d":"không mở được trình điều khiển ASUS",
+"w92e11d93":"trình điều khiển ASUS từ chối (cần SYSTEM)",
+"w00466153":"bộ điều khiển không có bảng quạt",
+"wef9eefbb":"bộ điều khiển không phản hồi",
+"w474ef982":"trình điều khiển ASUS: lỗi",
+"w244f4a4a":". BIOS không có lệnh đặt lại: không thể trả về Auto",
+"wb03db3a9":" dB, âm sắc đã được chỉnh theo micro. Cài đặt đã được áp dụng; Ctrl+Z để trả lại cài đặt cũ"
 }

@@ -22,13 +22,16 @@ namespace RedTune.Ram
     class TimingDef
     {
         public string Key, Cmd, Live, Label;
-        public TimingDef(string key, string live, string label) { Key = key; Cmd = "Set " + key; Live = live; Label = label; }
+        // 29.11 (the friend's ASUS, Cezanne, DDR4): a BIOS may name the command otherwise (Alt) or split one timing in
+        // two commands that take the same value (Alt + Also): tRFC is «Set Trfc» there, tRCD «Set Trcdrd» + «Set Trcdwr»
+        public string Alt, Also;
+        public TimingDef(string key, string live, string label, string alt = null, string also = null) { Key = key; Cmd = "Set " + key; Live = live; Label = label; Alt = alt; Also = also; }
     }
 
     class TimingRow
     {
         public string Key, Label;
-        public uint? Id;
+        public uint? Id, Id2;   // Id2: the second command of a timing the BIOS keeps in two (written with the same value)
         public int? Live, Min, Max;
         public int Step = 1;
         public int Stored;      // the value in the BIOS settings (meaningful when Manual)
@@ -83,9 +86,9 @@ namespace RedTune.Ram
     {
         public static readonly TimingDef[] T =
         {
-            new TimingDef("Tcl", "CL", "tCL"), new TimingDef("Trcd", "RCDRD", "tRCD"), new TimingDef("Trp", "RP", "tRP"),
+            new TimingDef("Tcl", "CL", "tCL"), new TimingDef("Trcd", "RCDRD", "tRCD", "Set Trcdrd", "Set Trcdwr"), new TimingDef("Trp", "RP", "tRP"),
             new TimingDef("Tras", "RAS", "tRAS"), new TimingDef("Trc", "RC", "tRC"), new TimingDef("Twr", "WR", "tWR"),
-            new TimingDef("Trfc1", "RFC", "tRFC"), new TimingDef("Trfc2", "RFC2", "tRFC2"), new TimingDef("TrfcSb", "RFCsb", "tRFCsb"),
+            new TimingDef("Trfc1", "RFC", "tRFC", "Set Trfc"), new TimingDef("Trfc2", "RFC2", "tRFC2"), new TimingDef("TrfcSb", "RFCsb", "tRFCsb"),
             new TimingDef("Trtp", "RTP", "tRTP"), new TimingDef("TrrdL", "RRDL", "tRRDL"), new TimingDef("TrrdS", "RRDS", "tRRDS"),
             new TimingDef("Tfaw", "FAW", "tFAW"), new TimingDef("TwtrL", "WTRL", "tWTRL"), new TimingDef("TwtrS", "WTRS", "tWTRS"),
             new TimingDef("TrdrdScL", "RDRDSCL", "tRDRDSCL"), new TimingDef("TrdrdSc", "RDRDSC", "tRDRDSC"), new TimingDef("TrdrdSd", "RDRDSD", "tRDRDSD"),
@@ -94,7 +97,12 @@ namespace RedTune.Ram
             new TimingDef("Trdwr", "RDWR", "tRDWR"),
         };
         const string CmdStart = "Command Buffer Start", CmdEnd = "Command Buffer End", CmdReset = "Reset Mem Para";
-        const string CmdMem = "Set Mem Clock", CmdFclk = "Set FCLK Frequency", CmdUclk = "Set UCLK DIV1";
+        const string CmdFclk = "Set FCLK Frequency", CmdUclk = "Set UCLK DIV1";
+        // the memory speed: «Set Mem Clock» on Dragon Range, «Set memory clock frequency» on Cezanne (29.11, the friend's
+        // ASUS: the speed stayed grey because only the first name was looked for)
+        static uint? MemCmd { get { return Cmd("Set Mem Clock") ?? Cmd("Set memory clock frequency"); } }
+        // a BIOS without «Reset Mem Para» cannot put anything back to Auto (the friend's ASUS)
+        public static bool HasReset { get { return Cmd(CmdReset) != null; } }
         const string AodGuid = "{5ed15dc0-edef-4161-9151-6014c4cc630c}";
 
         // the verified device and its BIOS settings layout: 0x3C speed flag (1 manual, FF Auto), 0x3D speed MT/s (u16),
@@ -220,6 +228,15 @@ namespace RedTune.Ram
                 string sim = (Environment.GetEnvironmentVariable("RT_RAM_SIM") ?? "").ToLowerInvariant();
                 try { var sf = Path.Combine(DataDir, "sim.txt"); if (sim.Length == 0 && File.Exists(sf)) sim = File.ReadAllText(sf).Trim().ToLowerInvariant(); } catch { }
                 if (sim.Contains("experimental")) verified = false;
+                // «cezanne»: the command names as the friend's ASUS BIOS has them (29.11): the speed «Set memory clock
+                // frequency», tRCD in two («Set Trcdrd», «Set Trcdwr»), tRFC «Set Trfc», no «Reset Mem Para»
+                if (sim.Contains("cezanne"))
+                {
+                    Func<string, string, bool> mv = (a, b) => { uint v; if (!cmds.TryGetValue(a, out v)) return false; cmds.Remove(a); cmds[b] = v; return true; };
+                    mv("Set Mem Clock", "Set memory clock frequency"); mv("Set Trfc1", "Set Trfc");
+                    uint rcd; if (cmds.TryGetValue("Set Trcd", out rcd)) { cmds.Remove("Set Trcd"); cmds["Set Trcdrd"] = rcd; cmds["Set Trcdwr"] = rcd; }
+                    cmds.Remove(CmdReset);
+                }
                 if (sim.Contains("unknownlayout")) layoutOk = false;
                 int timingCmds = T.Count(t => Cmd(t.Cmd) != null);
                 string mem; live.TryGetValue("Type", out mem); mem = mem ?? "";
@@ -386,14 +403,18 @@ namespace RedTune.Ram
                 for (int i = 0; i < T.Length; i++)
                 {
                     var t = T[i];
-                    uint? id = aod != null ? Cmd(t.Cmd) : null;
+                    uint? id = aod != null ? Cmd(t.Cmd) : null, id2 = null;
+                    if (aod != null && id == null && t.Alt != null) { id = Cmd(t.Alt); if (id != null && t.Also != null) { id2 = Cmd(t.Also); if (id2 == null) id = null; } }
                     int? live = Int(lv, t.Live);
                     if (id == null && live == null) continue;
-                    var row = new TimingRow { Key = t.Key, Label = t.Label, Id = id, Live = live, Stored = live ?? 0 };
+                    var row = new TimingRow { Key = t.Key, Label = t.Label, Id = id, Id2 = id2, Live = live, Stored = live ?? 0 };
                     if (id != null)
                     {
                         var rg = Pack("GetMinMaxSteppingValues", id.Value);
                         if (rg != null) { row.Min = Convert.ToInt32(rg["Min"]); row.Max = Convert.ToInt32(rg["Max"]); row.Step = Math.Max(1, Convert.ToInt32(rg["Stepping"])); }
+                        // a timing kept in two commands takes only what both of them take
+                        var rg2 = id2 != null && row.Min != null ? Pack("GetMinMaxSteppingValues", id2.Value) : null;
+                        if (rg2 != null) { row.Min = Math.Max(row.Min.Value, Convert.ToInt32(rg2["Min"])); row.Max = Math.Min(row.Max.Value, Convert.ToInt32(rg2["Max"])); }
                     }
                     if (known) { row.Stored = BitConverter.ToUInt16(vb, LTimings + 1 + 3 * i); row.Manual = vb[LTimings + 3 * i] == 1; }
                     d.Rows.Add(row);
@@ -419,7 +440,7 @@ namespace RedTune.Ram
                 if (d.SpeedStored > 0) d.SpeedStored = Mt(d.SpeedStored / 2); // a speed kept before 29.11 as 3732 is the 3733 of the list now
                 int SpeedMin, SpeedMax, FclkMin, FclkMax;
                 Corridor(d.MemType, out SpeedMin, out SpeedMax, out FclkMin, out FclkMax);
-                var memId = aod != null ? Cmd(CmdMem) : null;
+                var memId = aod != null ? MemCmd : null;
                 if (memId != null)
                 {
                     d.SpeedAll = DList(memId.Value).Select(Mt).Distinct().OrderBy(v => v).ToList();
@@ -446,7 +467,7 @@ namespace RedTune.Ram
             }
         }
 
-        public static bool HasSpeed(RamData d) { return Cmd(CmdMem) != null && d.SpeedList.Count > 0; }
+        public static bool HasSpeed(RamData d) { return MemCmd != null && d.SpeedList.Count > 0; }
         public static bool HasFclk(RamData d) { return Cmd(CmdFclk) != null && d.FclkList.Count > 0; }
         public static bool HasUclk { get { return Cmd(CmdUclk) != null; } }
 
@@ -485,7 +506,7 @@ namespace RedTune.Ram
                 }
             }
             bool speedCh = false, fclkCh = false, uclkCh = false;
-            if (Cmd(CmdMem) != null)
+            if (MemCmd != null)
             {
                 string from = d.SpeedManual ? d.SpeedStored.ToString() : "Auto";
                 if (w.Speed == null) { if (d.SpeedManual) { p.Diff.Add("Скорость: " + from + " → Auto"); p.Reset = true; } }
@@ -522,9 +543,13 @@ namespace RedTune.Ram
                 int? v; w.Timings.TryGetValue(r.Key, out v);
                 if (v == null) continue;
                 // after a reset every manual value goes again, without it only the changed ones
-                if (p.Reset || !r.Manual || v != r.Stored) p.Sets.Add(new AodCommand { Id = r.Id.Value, Arg = (uint)v.Value, Text = r.Label + "=" + v });
+                if (p.Reset || !r.Manual || v != r.Stored)
+                {
+                    p.Sets.Add(new AodCommand { Id = r.Id.Value, Arg = (uint)v.Value, Text = r.Label + "=" + v });
+                    if (r.Id2 != null) p.Sets.Add(new AodCommand { Id = r.Id2.Value, Arg = (uint)v.Value, Text = r.Label + "(2)=" + v });
+                }
             }
-            if (w.Speed != null && (p.Reset || speedCh) && Cmd(CmdMem) != null) p.Sets.Add(new AodCommand { Id = Cmd(CmdMem).Value, Arg = (uint)(w.Speed.Value / 2), Text = "speed=" + w.Speed });
+            if (w.Speed != null && (p.Reset || speedCh) && MemCmd != null) p.Sets.Add(new AodCommand { Id = MemCmd.Value, Arg = (uint)(w.Speed.Value / 2), Text = "speed=" + w.Speed });
             if (w.Fclk != null && (p.Reset || fclkCh) && Cmd(CmdFclk) != null) p.Sets.Add(new AodCommand { Id = Cmd(CmdFclk).Value, Arg = (uint)w.Fclk.Value, Text = "FCLK=" + w.Fclk });
             if (w.Uclk != null && (p.Reset || uclkCh) && Cmd(CmdUclk) != null) p.Sets.Add(new AodCommand { Id = Cmd(CmdUclk).Value, Arg = (uint)w.Uclk.Value, Text = "UCLK_DIV1=" + w.Uclk });
 
@@ -534,30 +559,30 @@ namespace RedTune.Ram
             // something is sent and the speed was to stay on Auto, the speed is sent too: the stored manual one if there
             // is one, otherwise the speed the memory runs at now. w is changed, so the check after the write and the
             // check after the reboot expect it.
-            if (w.Speed == null && p.Sets.Count > 0 && Cmd(CmdMem) != null)
+            if (w.Speed == null && p.Sets.Count > 0 && MemCmd != null)
             {
                 p.Diff.RemoveAll(x => x.StartsWith("Скорость: "));
                 if (d.SpeedManual && d.SpeedStored > 0)
                 {
                     w.Speed = d.SpeedStored;
                     p.Diff.Add("Скорость: остаётся " + w.Speed + " MT/s" + SpeedPinNote);
-                    if (p.Reset) p.Sets.Add(new AodCommand { Id = Cmd(CmdMem).Value, Arg = (uint)(w.Speed.Value / 2), Text = "speed=" + w.Speed });
+                    if (p.Reset) p.Sets.Add(new AodCommand { Id = MemCmd.Value, Arg = (uint)(w.Speed.Value / 2), Text = "speed=" + w.Speed });
                 }
                 else
                 {
                     if (d.SpeedLive == null) throw new Exception("рядом с ручными значениями этот BIOS сам переводит скорость в ручную, а узнать текущую скорость не удалось");
                     w.Speed = d.SpeedLive;
                     p.Diff.Add("Скорость: Auto → " + w.Speed + " MT/s" + SpeedPinNote);
-                    p.Sets.Add(new AodCommand { Id = Cmd(CmdMem).Value, Arg = (uint)(w.Speed.Value / 2), Text = "speed=" + w.Speed });
+                    p.Sets.Add(new AodCommand { Id = MemCmd.Value, Arg = (uint)(w.Speed.Value / 2), Text = "speed=" + w.Speed });
                 }
             }
             // experimental mode, settings format unknown: what the BIOS holds for the speed cannot be seen, and the trap
             // above (the speed turning "manual" with a stale number) cannot be noticed after the write either. So the speed
             // goes with every write, as the number chosen on the page (the running one unless it was changed).
-            if (!d.Known && p.Sets.Count > 0 && w.Speed != null && Cmd(CmdMem) != null && !p.Sets.Any(c => c.Text.StartsWith("speed=")))
+            if (!d.Known && p.Sets.Count > 0 && w.Speed != null && MemCmd != null && !p.Sets.Any(c => c.Text.StartsWith("speed=")))
             {
                 p.Diff.Add("Скорость: " + w.Speed + " MT/s" + SpeedBlindNote);
-                p.Sets.Add(new AodCommand { Id = Cmd(CmdMem).Value, Arg = (uint)(w.Speed.Value / 2), Text = "speed=" + w.Speed });
+                p.Sets.Add(new AodCommand { Id = MemCmd.Value, Arg = (uint)(w.Speed.Value / 2), Text = "speed=" + w.Speed });
             }
             return p;
         }
@@ -658,7 +683,7 @@ namespace RedTune.Ram
                         if (v == null) { if (flag != 0) wrong.Add(r.Label + ": должен быть Auto, а в BIOS " + val); }
                         else if (flag != 1 || val != v) wrong.Add(r.Label + ": просили " + v + ", в BIOS " + (flag == 1 ? val.ToString() : "Auto"));
                     }
-                    if (Cmd(CmdMem) != null)
+                    if (MemCmd != null)
                     {
                         byte sf = after[LSpeedFlag]; int sv = BitConverter.ToUInt16(after, LSpeed);
                         if (w.Speed == null) { if (sf == 1) wrong.Add("Скорость: должна быть Auto, а в BIOS " + sv); }

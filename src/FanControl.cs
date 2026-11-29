@@ -256,6 +256,10 @@ namespace RedTune
         public event Action<int, int> Sent; // a speed the firmware took: fan (0 CPU, 1 GPU), RPM; from the worker thread
 
         static FanControl current;
+        // 30.11: an ASUS without fan curves in its firmware: the same brain and curves, the temperature from the processor
+        // (PawnIO), the speeds from ASUS's firmware, the duties through Red Tune's SYSTEM helper (AsusFan)
+        static bool Asus { get { return !Hw.Features && AsusFan.Present; } }
+        readonly int[] given = new int[2]; // ASUS: the RPM last given per fan (0 = the firmware's), sent again every round as the helper's heartbeat
 
         public FanControl(PowerService power, Settings s) : this(() => power.Active, () => power.Mode, s) { }
 
@@ -277,6 +281,8 @@ namespace RedTune
         // the fans' own limits from LENOVO_FAN_TEST_DATA (here 1700..5100 for both fans)
         void ReadLimits()
         {
+            // ASUS: no table of limits to read; the top as the report saw it, the lowest the MyASUS test asks for (~30 %)
+            if (Asus) { MaxRpm = brain.MaxRpm = 5000; FirmwareMin = 1500; brain.MinRpm = MinRpm; return; }
             int max = MaxRpm, min = FirmwareMin;
             try
             {
@@ -312,7 +318,8 @@ namespace RedTune
             {
                 if (!Active) return;
                 Active = false;
-                foreach (var id in Ids) try { Lenovo.SetFeature(id, 0); } catch (Exception ex) { Store.Quiet("вентиляторы: отдать прошивке", ex); }
+                if (Asus) { given[0] = given[1] = 0; AsusFan.Want(new[] { -1, -1 }, 0); } // the helper gives them back
+                else foreach (var id in Ids) try { Lenovo.SetFeature(id, 0); } catch (Exception ex) { Store.Quiet("вентиляторы: отдать прошивке", ex); }
                 brain.Reset(); Target[0] = Target[1] = 0; panicSaid = false;
                 Store.Log("вентиляторы: управление отдано прошивке (" + why + ")");
             }
@@ -334,12 +341,22 @@ namespace RedTune
         void Cycle()
         {
             var p = presetNow();
-            string off = suspended || stop ? "пауза" : p == null || !p.FanCurveOn ? "кривая выключена" : p.FanMax ? "полная скорость" : modeNow() != Lenovo.Custom ? "не «Свой» режим" : null;
+            string off = suspended || stop ? "пауза" : p == null || !p.FanCurveOn ? "кривая выключена" : p.FanMax && !Asus ? "полная скорость" : modeNow() != Lenovo.Custom ? "не «Свой» режим" : null;
             if (off != null && !Active && !Watched) return; // the firmware drives the fans and nobody shows the numbers
 
-            int cpu = Temp(Lenovo.CpuTemp), gpu = Temp(Lenovo.GpuTemp);
+            int cpu, gpu;
+            if (Asus)
+            {
+                // the processor's own sensor for both fans: the second fan of a laptop without a graphics card cools the same heat pipes
+                cpu = Math.Max(0, Tctl.Read()); gpu = cpu;
+                for (int i = 0; i < 2; i++) Rpm[i] = Math.Max(0, global::RedTune.Asus.FanRpm(i == 0 ? global::RedTune.Asus.CpuFan : global::RedTune.Asus.GpuFan));
+            }
+            else
+            {
+                cpu = Temp(Lenovo.CpuTemp); gpu = Temp(Lenovo.GpuTemp);
+                for (int i = 0; i < 2; i++) { var r = Lenovo.GetFeature(Ids[i]); Rpm[i] = r == int.MinValue ? 0 : r; }
+            }
             CpuTemp = cpu; GpuTemp = gpu;
-            for (int i = 0; i < 2; i++) { var r = Lenovo.GetFeature(Ids[i]); Rpm[i] = r == int.MinValue ? 0 : r; }
             lock (gate)
             {
                 if (off != null) { Release(off); return; }
@@ -365,6 +382,11 @@ namespace RedTune
                     Target[i] = brain.Target[i];
                     if (order[i] >= 0 && !Give(i, order[i])) brain.Unsaid(i);
                 }
+                if (Asus)
+                {
+                    AsusFan.Want(given.Select(r => r <= 0 ? -1 : AsusFan.Duty(r, MaxRpm)).ToArray(), AsusFan.Duty(MinRpm, MaxRpm));
+                    AsusFan.EnsureHelper(); // started (once a quarter of a minute at most) while it has said nothing lately
+                }
             }
         }
 
@@ -372,6 +394,7 @@ namespace RedTune
         {
             try
             {
+                if (Asus) { given[i] = rpm; var hs = Sent; if (hs != null) try { hs(i, rpm); } catch { } return true; } // sent with the round (Cycle)
                 Lenovo.SetFeature(Ids[i], rpm);
                 var h = Sent; if (h != null) try { h(i, rpm); } catch { }
                 return true;

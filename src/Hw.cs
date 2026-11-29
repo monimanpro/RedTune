@@ -128,7 +128,7 @@ namespace RedTune
         // 28.11: the power page with modes and presets (PowerPage): Lenovo's GameZone, or an ASUS with its mode device (FwMode)
         public static bool ModePower { get { return GameZone || FwMode.Asus; } }
         // the app's own fan curves write RPM through LENOVO_OTHER_METHOD
-        public static bool Fans { get { return Features && FanWrite; } }
+        public static bool Fans { get { return Features && FanWrite || AsusFan.Present; } } // 30.11: or an ASUS through ASUS's own driver (AsusFan)
         // per-core Curve Optimizer through the SMU (Smu): any Ryzen from Zen 3 on, up to two chiplets of eight cores
         public static bool Curve { get { return Amd && Cpu.IndexOf("Ryzen", StringComparison.OrdinalIgnoreCase) >= 0 && !OldCore; } }
 
@@ -333,7 +333,7 @@ namespace RedTune
                 var st = Status(p.Item1);
                 sb.AppendLine((st == "ok" ? "✓ " : st == "unverified" ? "? " : "✗ ") + p.Item2 + (st == "hidden" ? " — " + WhyNot(p.Item1) : st == "unverified" ? " — не проверено" : ""));
             }
-            sb.AppendLine((Fans ? "✓ " : "✗ ") + "Своя кривая вентиляторов" + (Fans ? "" : " — прошивка не даёт задавать обороты"));
+            sb.AppendLine((Fans ? (AsusFan.Present ? "? " : "✓ ") : "✗ ") + "Своя кривая вентиляторов" + (AsusFan.Present ? " — через драйвер ASUS, не проверено" : Fans ? "" : AsusFw ? " — прошивка не даёт задавать обороты, а драйвера ASUS System Control Interface нет" : " — прошивка не даёт задавать обороты"));
             return sb.ToString();
         }
 

@@ -49,6 +49,7 @@ namespace RedTune
             if (!on)
             {
                 Tasks.Run("/Delete /TN \"" + TaskName + "\" /F", out code);
+                AsusFan.RemoveTask(); // 30.11: the SYSTEM helper's task goes with it (the uninstaller calls this)
                 return;
             }
             var user = WindowsIdentity.GetCurrent().Name;

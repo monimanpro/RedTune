@@ -2473,5 +2473,16 @@
 "wea6e7861":"Durante o ajuste é ativado «Personalizado» com «00 Ajuste»; depois volta para «",
 "w7303928e":"Corrija isto primeiro: ",
 "wa04d3b09":"Prime95: descompacte o arquivo baixado e escolha a pasta dele (Configurações → Componentes → «Escolher pasta»), ou escolha lá a carga Red Tune Test. Um arquivo p95….zip em Downloads é descompactado pelo próprio Red Tune.",
-"w6f1416b1":" · o GitHub exige login; sem conta, use «Relatório completo em arquivo» e envie o arquivo"
+"w6f1416b1":" · o GitHub exige login; sem conta, use «Relatório completo em arquivo» e envie o arquivo",
+"w7bf46ee8":"Iniciando o ajudante do Red Tune para as ventoinhas da ASUS…",
+"wb4fe0b2b":"O firmware controla as ventoinhas: o MyASUS está testando-as agora",
+"wf2da3405":"O firmware controla as ventoinhas: ",
+"w7eb33539":"o driver da ASUS não está em execução",
+"wa91c407d":"o driver da ASUS não abriu",
+"w92e11d93":"o driver da ASUS recusou (precisa de SYSTEM)",
+"w00466153":"o controlador não tem tabela de ventoinhas",
+"wef9eefbb":"o controlador não respondeu",
+"w474ef982":"driver da ASUS: erro",
+"w244f4a4a":". A BIOS não tem comando de redefinição: não dá para voltar ao Auto",
+"wb03db3a9":" dB, o timbre foi ajustado ao microfone. As configurações estão aplicadas; Ctrl+Z traz de volta as anteriores"
 }

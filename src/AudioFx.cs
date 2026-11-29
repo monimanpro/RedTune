@@ -344,7 +344,7 @@ namespace RedTune
                     case "gate": p.Gate = f != 0; break; case "gthr": p.GateThr = f; break; case "grange": p.GateRange = f; break; case "grel": p.GateRelease = f; break;
                     case "dn": p.Denoise = f != 0; break; case "dns": p.DenoiseAmount = f; break; case "dnm": p.DenoiseModel = 2; break; /* 29.11: RNNoise / DeepFilterNet → the own network */
                     case "dr": p.Dereverb = f != 0; break; case "drs": p.DereverbAmount = f; break; case "drm": p.DereverbModel = 1; break; /* 29.11: the plain remover → the network */
-                    case "tn": p.Tone = f != 0; break; case "tns": p.ToneAmount = f; break;
+                    case "tn": p.Tone = false; break; /* 30.11: «Тембр» removed (the user): an older line keeps it off */ case "tns": p.ToneAmount = f; break;
                     case "rs": p.Reso = f != 0; break; case "rsd": p.ResoDepth = f; break; case "rss": p.ResoSharp = f; break; case "rsa": p.ResoAttack = f; break; case "rsr": p.ResoRelease = f; break; case "rsl": p.ResoLearn = f > 0; break;
                     case "ds": p.DeEss = f != 0; break; case "dshz": p.DeEssHz = f; break; case "dsthr": p.DeEssThr = f; break; case "dsrange": p.DeEssRange = f; break; case "dshz2": p.DeEssHz2 = f; break;
                     case "cch": p.CompChar = (int)f; break; case "cauto": p.ColorAuto = f != 0; break; case "ctype": p.ColorType = (int)f; break; case "camt": p.ColorAmt = f; break;
@@ -380,6 +380,7 @@ namespace RedTune
             GateThr = Clamp(GateThr, -90, 0); GateRange = Clamp(GateRange, -90, 0); GateRelease = Clamp(GateRelease, 10, 2000);
             DenoiseAmount = Clamp(DenoiseAmount, 0, 100); DereverbAmount = Clamp(DereverbAmount, 0, 100); ToneAmount = Clamp(ToneAmount, 0, 100);
             DenoiseModel = 2; DereverbModel = 1; // 29.11: the only models left
+            Tone = false; // 30.11: «Тембр» removed: it pulled a bright microphone towards dark studio voices
             DeEssHz = Clamp(DeEssHz, 2000, 16000); DeEssThr = Clamp(DeEssThr, -40, 0); DeEssRange = Clamp(DeEssRange, -24, 0);
             DeEssHz2 = Clamp(DeEssHz2, DeEssHz * 1.25f, 20000);
             CompChar = Math.Max(0, Math.Min(3, CompChar)); ColorType = Math.Max(0, Math.Min(4, ColorType)); ColorAmt = Clamp(ColorAmt, 0, 100);
@@ -800,6 +801,21 @@ namespace RedTune
             return db;
         }
         public static int SpectrumSize { get { return FftN; } }
+        // 30.11: the whole ring (4096 samples) for «Под мой голос»'s tone: twice the detail at the bottom, where 2048 gave a
+        // 125 Hz third of one bin and the fit flipped sign
+        static double[] hann4096;
+        public static double[] SpectrumWide(Guid id)
+        {
+            const int N = Ring;
+            var x = Recent(id, N); if (x == null) return null;
+            if (hann4096 == null) hann4096 = Enumerable.Range(0, N).Select(i => 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / N)).ToArray();
+            var re = new double[N]; var im = new double[N];
+            for (int i = 0; i < N; i++) re[i] = x[i] * hann4096[i];
+            Fft(re, im);
+            var db = new double[N / 2];
+            for (int i = 0; i < db.Length; i++) db[i] = 10 * Math.Log10(Math.Max(1e-12, (re[i] * re[i] + im[i] * im[i]) * 16.0 / ((double)N * N)));
+            return db;
+        }
 
         static void Fft(double[] re, double[] im)
         {

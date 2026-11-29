@@ -32,7 +32,7 @@ Presets of your own power mode, each holding everything below, with step back an
 
 - **Processor** — power limits (sustained, short, peak), temperature limit, current limits. On laptops whose firmware offers a tuning interface the limits go through it; elsewhere they are written straight to the processor's management unit (PPT, TDC, EDC, or STAPM / fast / slow on mobile chips).
 - **Graphics card** — the card's power and temperature limits where the firmware exposes them, and which graphics preset goes with the power preset.
-- **Fans** — your own fan curves by temperature: one per fan or one for both, with a safety net (a critical temperature always wins), hysteresis and smoothing. In expert mode the curve can lead the fans below the firmware's stated minimum, from 1000 rpm (tried on a Legion R7000P: its fans hold down to ~800 rpm).
+- **Fans** — your own fan curves by temperature: one per fan or one for both, with a safety net (a critical temperature always wins), hysteresis and smoothing. In expert mode the curve can lead the fans below the firmware's stated minimum, from 1000 rpm (tried on a Legion R7000P: its fans hold down to ~800 rpm). On ASUS laptops whose firmware has no fan curves, the same curves run through ASUS's own driver (from ASUS System Control Interface, the one MyASUS uses) by a small helper of Red Tune; not yet confirmed on a real ASUS laptop.
 - **Power plans** — which Windows power plan belongs to each mode, and the plan's processor settings in one place: clock ceiling, boost mode, energy preference, minimum state, core parking, the plan's kind, and the Windows power mode laid over balanced plans.
 - **Curves** — which voltage curve belongs to each mode.
 
@@ -72,7 +72,7 @@ A sound effect of Red Tune's own that Windows runs for every program on the outp
 - **Equalizer** — 12 bands (bell, shelves, cuts, notch) drawn as a curve over the live spectrum; points are dragged, strips beside the plot give the same bands as faders and dials, with a slope dial for each: cuts from 12 to 48 dB per octave, steeper shelves, a bell that flattens into a plateau.
 - **Compressor** — in one, two or three frequency bands, each with its own threshold, ratio, knee, attack, release and make-up gain. A picture shows the transfer curve with draggable points, eight dials, and a monitor that is either the last ten seconds or the bands across the frequencies with their live levels. Bands can be soloed and muted for listening. Four characters (clean, FET, optical, tube) change how it reacts; an optional colour (tube, transistor, tape, transformer) adds harmonics, oversampled four times; a mix control gives parallel compression.
 - **Limiter** — a look-ahead limiter that measures the true peak of the wave, so the output never passes the ceiling and does not rasp.
-- **Microphone** — a chain for the input: Red Tune's own network, trained for this program (noise, the room's reverb and the microphone's tone), a resonance suppressor, a low cut, a gate, the equalizer, a de-esser, a pre-compressor, the compressor and the limiter. Every program that records from that microphone (calls, streaming, recording) gets the processed sound; a switch lets you hear yourself.
+- **Microphone** — a chain for the input: Red Tune's own network, trained for this program (noise and the room's reverb), a resonance suppressor, a low cut, a gate, the equalizer, a de-esser, a pre-compressor, the compressor and the limiter. Every program that records from that microphone (calls, streaming, recording) gets the processed sound; a switch lets you hear yourself. «For my voice» listens to 2 seconds of silence and 8 of speech and sets the «Podcast» preset to that microphone: the levels, and the equalizer that brings the microphone's colour to a full, clear podcast sound.
 - Presets, settings per device, step back and forward, a level meter, and a switch for a laptop maker's own sound effects that would otherwise add to Red Tune's.
 
 <img src="docs/screenshots/sound-eq.png" alt="Sound: the equalizer over the live spectrum">
@@ -111,7 +111,7 @@ Live timings and clocks, profiles, a memory test, and writing the memory speed a
 
 ### Settings
 - **General** — language, interface scale, start with Windows, close to the tray, update check, expert functions; a backup of all settings into one zip and back (from another computer the curve, memory timings and graphics card tuning stay out: they were found for that hardware); what the mini panel shows; notifications; the overlay.
-- **Device** (laptops with a supported firmware interface) — **Lenovo**: keyboard backlight, charging mode, USB power while asleep, the graphics card's working mode and the Fn keys. **ASUS**: the battery's charge limit, the keyboard backlight, the Fn lock and the fan speeds, each only where the laptop's firmware has it; the performance modes (quiet, balanced, performance) are on Home and Power, with Red Tune's own «Custom» mode and its presets on top, whose processor limits go straight to the processor. Written from the reports of one model (Vivobook Pro 14 OLED M3401) and not yet confirmed on a real ASUS laptop.
+- **Device** (laptops with a supported firmware interface) — **Lenovo**: keyboard backlight, charging mode, USB power while asleep, the graphics card's working mode and the Fn keys. **ASUS**: the battery's charge limit, the keyboard backlight, the Fn lock and the fan speeds (both fans also on Home), each only where the laptop's firmware has it; the performance modes (quiet, balanced, performance) are on Home and Power, with Red Tune's own «Custom» mode and its presets on top, whose processor limits go straight to the processor. Written from the reports of one model (Vivobook Pro 14 OLED M3401) and not yet confirmed on a real ASUS laptop.
 - **Components** — which sections work on this machine and what each part needs (PawnIO, the auto-tune's load).
 
 <img src="docs/screenshots/settings.png" alt="Settings">
@@ -196,6 +196,8 @@ Checks that write nothing to the hardware:
 | `RedTune.exe --comp-graph-check out.txt`, `--eq-strips-check`, `--motion-check`, `--sound-undo-check`, `--ui-edit-check` | the interface driven by mouse messages in a window of its own |
 | `RedTune.exe --simulate-tune …` | the auto-tune against a made-up processor |
 | `RedTune.exe --fan-check out.txt` | the fan curves' logic against made-up temperatures |
+| `RedTune.exe --asus-fan-check out.txt` | the commands for ASUS fans against what ASUS's own library sends |
+| `RedTune.exe --eq-fit-check out.txt` | «For my voice»: the equalizer fitted on recorded microphones |
 | `RedTune.exe --display-check out.txt` | every screen as Windows reports it: modes, colour, profiles, brightness |
 | `RedTune.exe --dist-check out.txt` | where programs land on the chiplets and what the suggestions offer |
 | `RedTune.exe --motion-frames out.txt` | how smoothly rows come and go |

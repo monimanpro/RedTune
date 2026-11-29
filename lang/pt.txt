@@ -1592,6 +1592,17 @@ w	ea6e7861	Durante o ajuste é ativado «Personalizado» com «00 Ajuste»; depo
 w	7303928e	Corrija isto primeiro: 
 w	a04d3b09	Prime95: descompacte o arquivo baixado e escolha a pasta dele (Configurações → Componentes → «Escolher pasta»), ou escolha lá a carga Red Tune Test. Um arquivo p95….zip em Downloads é descompactado pelo próprio Red Tune.
 w	6f1416b1	 · o GitHub exige login; sem conta, use «Relatório completo em arquivo» e envie o arquivo
+w	7bf46ee8	Iniciando o ajudante do Red Tune para as ventoinhas da ASUS…
+w	b4fe0b2b	O firmware controla as ventoinhas: o MyASUS está testando-as agora
+w	f2da3405	O firmware controla as ventoinhas: 
+w	7eb33539	o driver da ASUS não está em execução
+w	a91c407d	o driver da ASUS não abriu
+w	92e11d93	o driver da ASUS recusou (precisa de SYSTEM)
+w	00466153	o controlador não tem tabela de ventoinhas
+w	ef9eefbb	o controlador não respondeu
+w	474ef982	driver da ASUS: erro
+w	244f4a4a	. A BIOS não tem comando de redefinição: não dá para voltar ao Auto
+w	b03db3a9	 dB, o timbre foi ajustado ao microfone. As configurações estão aplicadas; Ctrl+Z traz de volta as anteriores
 f	7cb355d8	Sua pasta Temp: arquivos com mais de 
 f	c911db3c	 : arquivos com mais de 
 f	4f398e09	NVAPI: função inexistente 

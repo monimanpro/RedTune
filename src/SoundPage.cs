@@ -86,9 +86,6 @@ namespace RedTune
         // 29.11 the plain remover and the choice between the two are gone (the user: «снести … простой режим дереверберации»)
         // 28.11 (the user: «чтобы был не гул, а как будто качественная запись»): the microphone's tone mended by the own
         // network's third answer (RTA_TONE), after the reverb remover
-        readonly LampButton tnT = new LampButton();
-        readonly Slider tnAmt = new Slider(0, 100, 100, "%") { WarpToKnob = true, Step = 5 };
-        Row tnRow;
         // 28.11 (the user: «динамический подавитель спектральных резонансов типа Soothe 2 … настраивать как эквалайзер»):
         // the resonance suppressor (RTA_RESO), after the tone: its switch, its picture with the sensitivity curve
         // (ResoGraph), depth and sharpness, the learned part, and «what is cut goes out» for finding a resonance by ear
@@ -97,7 +94,6 @@ namespace RedTune
         readonly ResoGraph rgraph = new ResoGraph();
         Row rsRow, rsSharpRow, rsListenRow;
         const string RsSub = "Сам прижимает то, что торчит в голосе узким пиком: звон микрофона и комнаты, резкие ноты";
-        const string TnSub = "Выравнивает звучание микрофона под студийный: возвращает низ и верх, убирает призвуки; своя сеть Red Tune";
         // 21.11 (the user): the de-esser, its own section after the equalizer
         readonly LampButton dsT = new LampButton();
         // 21.11 (the user): the band from both sides, one track with two knobs
@@ -157,6 +153,8 @@ namespace RedTune
         const string FitSub = "Пресет «Подкаст» с порогами и громкостью под этот микрофон и голос: 2 секунды тишины, потом 8 секунд речи";
         bool fitOn; long fitStart; Guid fitDev; string fitSaid;   // fitSaid: how the last take ended (shown until the next one)
         readonly List<double> fitSil = new List<double>(), fitOut = new List<double>(), fitLv = new List<double>(), fitHeard = new List<double>();
+        // 30.11: the spectrum of each moment of the speech and its peak, for the equalizer fitted to the voice (PodcastFit.FitEq)
+        readonly List<double[]> fitSpec = new List<double[]>(); readonly List<double> fitSpecPeak = new List<double>(); double fitRate;
         // what Windows adds after the effect on the microphone shown, dB: a running mean of what a program gets (MicListen.Peak)
         // less the effect's own output, over the moments with sound; afterN: how many of them so far
         double afterDb; int afterN; string volSub;
@@ -278,9 +276,8 @@ namespace RedTune
             drRow = Row("Дереверб", DrSub, drAmt, drT);   // 29.11 (the user: «давай не будем называть дереверб ревербом? вводит в заблуждение»)
             drT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.Dereverb = drT.Checked; Push(); ShowFlow(); };
             drAmt.Changed += (o, e) => { if (loading || dev == null) return; p.DereverbAmount = drAmt.Value; Push(); };
-            tnRow = Row("Тембр", TnSub, tnAmt, tnT);
-            tnT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.Tone = tnT.Checked; Push(); ShowFlow(); };
-            tnAmt.Changed += (o, e) => { if (loading || dev == null) return; p.ToneAmount = tnAmt.Value; Push(); };
+            // 30.11: «Тембр» (the network's tone answer) is gone on the user's word: on a good microphone it cut the top by
+            // ~5 dB (it pulls every voice towards the dark studio set it learned from); the equalizer does that job better
             rsRow = Row("Резонансы", RsSub, rsDepth, rsT);
             Add(rgraph);
             rsSharpRow = Row("Острота", "Насколько узкие пики ловить: больше — точечные срезы, меньше — широкие и мягкие", rsSharp);
@@ -408,7 +405,6 @@ namespace RedTune
             };
             block("dn", dnRow, true, () => p != null && p.Denoise, new Control[0]);
             block("dr", drRow, true, () => p != null && p.Dereverb, new Control[0]);
-            block("tn", tnRow, true, () => p != null && p.Tone, new Control[0]);
             block("rs", rsRow, true, () => p != null && p.Reso, new Control[] { rgraph, rsSharpRow, rsListenRow });
             block("lc", lcRow, true, () => p != null && p.LowCut, new Control[] { lgraph, lcSlopeRow });
             block("gate", gateRow, true, () => p != null && p.Gate, new Control[] { gThrRow, gRangeRow, gRelRow });
@@ -683,7 +679,7 @@ namespace RedTune
             gateT.Set(sp.Gate); gThr.Value = (int)Math.Round(sp.GateThr); gRange.Value = (int)Math.Round(sp.GateRange); gRel.Value = (int)Math.Round(sp.GateRelease);
             dnT.Set(sp.Denoise); dnAmt.Value = (int)Math.Round(sp.DenoiseAmount); ShowDenoise();
             drT.Set(sp.Dereverb); drAmt.Value = (int)Math.Round(sp.DereverbAmount);
-            tnT.Set(sp.Tone); tnAmt.Value = (int)Math.Round(sp.ToneAmount);
+
             sp.ResoListen = false;   // not a setting: never comes with settings shown anew
             rsT.Set(sp.Reso); rsDepth.Value = (int)Math.Round(sp.ResoDepth); rsSharp.Value = (int)Math.Round(sp.ResoSharp); rsListenT.Set(false);
             rgraph.P = sp; rgraph.Dim = !sp.Reso; rgraph.Invalidate();
@@ -790,17 +786,6 @@ namespace RedTune
             AutoScrollPosition = new Point(0, dnRow.Top - AutoScrollPosition.Y - Theme.S(60));
         }
 
-        // the same for the tone (RT_TN_DEMO=1): shown switched on
-        public void DemoTone()
-        {
-            if (tnRow == null || p == null) return;
-            bool was = loading; loading = true;
-            tnT.Set(true); p.Tone = true;
-            loading = was;
-            ShowFlow();
-            AutoScrollPosition = new Point(0, dnRow.Top - AutoScrollPosition.Y - Theme.S(60));
-        }
-
         // the same for the resonance suppressor (RT_RS_DEMO=1): shown switched on, with a cut in its picture
         public void DemoReso()
         {
@@ -870,7 +855,7 @@ namespace RedTune
         {
             if (dev == null || !mic || busy) return;
             if (!state.Attached || !p.On) { fitSaid = "Сначала включи «Обработка звука» для этого микрофона"; ShowFit(); return; }
-            fitSil.Clear(); fitOut.Clear(); fitLv.Clear(); fitHeard.Clear();
+            fitSil.Clear(); fitOut.Clear(); fitLv.Clear(); fitHeard.Clear(); fitSpec.Clear(); fitSpecPeak.Clear(); fitRate = 0;
             var ms = SoundParams.Parse(PodcastFit.MeasureSettings); ms.On = true;
             if (!Dry && !AudioFx.Write(dev.Id, ms)) { fitSaid = "Микрофон не отвечает: обработчик не работает"; ShowFit(); return; }
             fitOn = true; fitDev = dev.Id; fitStart = clock.ElapsedMilliseconds; fitSaid = null;
@@ -902,18 +887,31 @@ namespace RedTune
             }
             if (t < PodcastFit.QuietSec + PodcastFit.TalkSec)
             {
-                if (t > PodcastFit.QuietSec + 0.3) { fitOut.Add(Db(m.OutPeak)); fitLv.Add(m.PartLv[0]); fitHeard.Add(Db(MicListen.Peak)); }
+                if (t > PodcastFit.QuietSec + 0.3)
+                {
+                    fitOut.Add(Db(m.OutPeak)); fitLv.Add(m.PartLv[0]); fitHeard.Add(Db(MicListen.Peak));
+                    var spec = AudioFx.SpectrumWide(fitDev); // the measuring chain's output: the voice after the network and the low cut
+                    if (spec != null) { fitSpec.Add(spec); fitSpecPeak.Add(Db(m.OutPeak)); }
+                    if (m.Rate > 8000) fitRate = m.Rate;
+                }
                 var s = L.T("Говори обычным голосом… ") + Math.Max(1, (int)Math.Ceiling(PodcastFit.QuietSec + PodcastFit.TalkSec - t));
                 if (fitRow.Sub != s) fitRow.SetSub(s);
                 return;
             }
-            var h = PodcastFit.Fit(fitSil, fitOut, fitLv, MicListen.Device == fitDev ? fitHeard : null, AudioFx.GetVolumeDb(fitDev));
+            // the moments of speech (within 25 dB of its loud peaks, as the level fit takes them) give the voice's tone
+            double[] thirds = null;
+            if (fitSpecPeak.Count > 0)
+            {
+                var sorted = fitSpecPeak.OrderBy(v => v).ToList(); double top = sorted[(int)Math.Round(0.95 * (sorted.Count - 1))];
+                thirds = PodcastFit.ThirdsOf(Enumerable.Range(0, fitSpec.Count).Where(i => fitSpecPeak[i] > top - 25).Select(i => fitSpec[i]).ToList(), fitRate);
+            }
+            var h = PodcastFit.Fit(fitSil, fitOut, fitLv, MicListen.Device == fitDev ? fitHeard : null, AudioFx.GetVolumeDb(fitDev), thirds);
             if (!h.Ok) { FitEnd("Не расслышал голос: говори ближе или громче и начни ещё раз"); return; }
             fitOn = false;
             bool keepOn = p.On;
             p = SoundParams.Parse(h.Text); p.On = keepOn; AudioFx.ByDevice[dev.Id] = p;
             fitSaid = L.T("Готово: речь ") + Math.Round(h.Speech).ToString(CultureInfo.InvariantCulture) + L.T(" дБ, фон ") + Math.Round(h.Floor).ToString(CultureInfo.InvariantCulture)
-                + L.T(" дБ. Настройки поставлены; Ctrl+Z вернёт прежние");
+                + (h.Eq != null ? L.T(" дБ, тембр подогнан под микрофон. Настройки поставлены; Ctrl+Z вернёт прежние") : L.T(" дБ. Настройки поставлены; Ctrl+Z вернёт прежние"));
             if (h.After != 0) { afterDb = h.After; afterN = 1000; ShowAfter(); }
             Show(p); Push(); ShowFit();
         }
@@ -1103,13 +1101,6 @@ namespace RedTune
                     : m.Room > 0 ? L.T(DrSub) + L.T(" · комната звучит ") + m.Room.ToString("0.0", CultureInfo.InvariantCulture) + L.T(" с")
                     : L.T(DrSub) + L.T(" · слушает комнату…");
                 if (drRow.Sub != rsub) drRow.SetSub(rsub);
-                // the tone: an older effect has none; otherwise what the answer does now at the bottom and at the top
-                // (nothing to say until it has heard the voice: both stay 0)
-                string tsub = !alive || !p.Tone || !p.On || !state.Attached ? TnSub
-                    : m.Version < 11 ? "Обработчик старой сборки: тембр заработает после перезапуска звука Windows"
-                    : Math.Abs(m.ToneLo) < 0.05f && Math.Abs(m.ToneHi) < 0.05f ? L.T(TnSub) + L.T(" · слушает голос…")
-                    : L.T(TnSub) + L.T(" · сейчас: низ ") + m.ToneLo.ToString("+0;−0;0", CultureInfo.InvariantCulture) + L.T(" дБ, верх ") + m.ToneHi.ToString("+0;−0;0", CultureInfo.InvariantCulture) + L.T(" дБ");
-                if (tnRow.Sub != tsub) tnRow.SetSub(tsub);
                 // the resonance suppressor: an older effect has none; the learned part says what it holds
                 bool rsLive = alive && p.Reso && p.On && state.Attached;
                 string rssub = rsLive && m.Version < 12 ? "Обработчик старой сборки: подавитель резонансов заработает после перезапуска звука Windows" : RsSub;

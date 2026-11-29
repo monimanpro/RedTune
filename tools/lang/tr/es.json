@@ -2473,5 +2473,16 @@
 "wea6e7861":"Durante el ajuste se activa «Personalizado» con «00 Ajuste»; después se vuelve a «",
 "w7303928e":"Primero corrige esto: ",
 "wa04d3b09":"Prime95: descomprime el archivo descargado y elige su carpeta (Ajustes → Componentes → «Elegir carpeta»), o elige allí la carga Red Tune Test. Un archivo p95….zip en Descargas lo descomprime Red Tune por sí mismo.",
-"w6f1416b1":" · GitHub requiere que inicies sesión; sin cuenta, usa «Informe completo a un archivo» y envía el archivo"
+"w6f1416b1":" · GitHub requiere que inicies sesión; sin cuenta, usa «Informe completo a un archivo» y envía el archivo",
+"w7bf46ee8":"Iniciando el ayudante de Red Tune para los ventiladores de ASUS…",
+"wb4fe0b2b":"El firmware controla los ventiladores: MyASUS los está probando ahora",
+"wf2da3405":"El firmware controla los ventiladores: ",
+"w7eb33539":"el controlador de ASUS no está en marcha",
+"wa91c407d":"el controlador de ASUS no se abrió",
+"w92e11d93":"el controlador de ASUS lo rechazó (necesita SYSTEM)",
+"w00466153":"el controlador embebido no tiene tabla de ventiladores",
+"wef9eefbb":"el controlador embebido no respondió",
+"w474ef982":"controlador de ASUS: error",
+"w244f4a4a":". La BIOS no tiene comando de restablecimiento: no se puede volver a Auto",
+"wb03db3a9":" dB, el timbre se ajustó al micrófono. Los ajustes están puestos; Ctrl+Z devuelve los anteriores"
 }

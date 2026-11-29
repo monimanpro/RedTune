@@ -185,7 +185,10 @@ namespace RedTune
             var cpuPower = M("Мощность", N(c.PowerW, "0") + (double.IsNaN(c.LimitW) ? "" : " / " + N(c.LimitW, "0")) + " W", c.PowerW / (double.IsNaN(c.LimitW) ? 65 : c.LimitW));
             cpu.Head = cpuLoad;
             cpu.Metrics = new[] { cpuClock, cpuTemp, cpuPower }.ToList();
-            if (fans) cpu.Metrics.Add(M("Вентилятор", c.FanRpm >= 0 ? c.FanRpm + " об/мин" : "—", c.FanRpm / 5500.0));
+            // 29.11: an ASUS without an NVIDIA card has no card for its second fan: both stand in the processor's card
+            int fan2 = !Nvidia && Hw.AsusFw ? sensors.Gpu.FanRpm : -1;
+            if (fans && fan2 >= 0) cpu.Metrics.Add(M("Вентиляторы", (c.FanRpm >= 0 ? c.FanRpm.ToString() : "—") + " / " + fan2 + " об/мин", Math.Max(c.FanRpm, fan2) / 5500.0));
+            else if (fans) cpu.Metrics.Add(M("Вентилятор", c.FanRpm >= 0 ? c.FanRpm + " об/мин" : "—", c.FanRpm / 5500.0));
             cpu.Fit();
 
             var g = sensors.Gpu;

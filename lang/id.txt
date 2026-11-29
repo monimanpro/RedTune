@@ -1592,6 +1592,17 @@ w	ea6e7861	Selama penyetelan, «Kustom» dengan «00 Penyetelan» dinyalakan; se
 w	7303928e	Perbaiki ini dulu: 
 w	a04d3b09	Prime95: ekstrak arsip yang diunduh lalu pilih foldernya (Pengaturan → Komponen → «Pilih folder»), atau pilih beban Red Tune Test di sana. Arsip p95….zip di folder Unduhan diekstrak sendiri oleh Red Tune.
 w	6f1416b1	 · GitHub mengharuskan masuk; tanpa akun, gunakan «Laporan lengkap ke berkas» lalu kirim berkasnya
+w	7bf46ee8	Memulai pembantu Red Tune untuk kipas ASUS…
+w	b4fe0b2b	Firmware mengendalikan kipas: MyASUS sedang mengujinya
+w	f2da3405	Firmware mengendalikan kipas: 
+w	7eb33539	driver ASUS tidak berjalan
+w	a91c407d	driver ASUS tidak bisa dibuka
+w	92e11d93	driver ASUS menolak (perlu SYSTEM)
+w	00466153	pengontrol tidak punya tabel kipas
+w	ef9eefbb	pengontrol tidak menjawab
+w	474ef982	driver ASUS: galat
+w	244f4a4a	. BIOS tidak punya perintah reset: tidak bisa kembali ke Auto
+w	b03db3a9	 dB, warna suara sudah disesuaikan dengan mikrofon. Pengaturan sudah dipasang; Ctrl+Z mengembalikan yang lama
 f	7cb355d8	Folder Temp Anda — file lebih tua dari 
 f	c911db3c	 — file lebih tua dari 
 f	4f398e09	NVAPI: tidak ada fungsi 

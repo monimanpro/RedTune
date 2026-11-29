@@ -8,8 +8,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Red Tune")]
 [assembly: AssemblyDescription("Питание, кривая и настройки ноутбуков на AMD Ryzen")]
 [assembly: AssemblyProduct("Red Tune")]
-[assembly: AssemblyVersion("0.5.5.0")]
-[assembly: AssemblyFileVersion("0.5.5.0")]
+[assembly: AssemblyVersion("0.5.6.0")]
+[assembly: AssemblyFileVersion("0.5.6.0")]
 
 namespace RedTune
 {
@@ -29,6 +29,8 @@ namespace RedTune
             Func<string, int> at = name => Array.FindIndex(args, a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
             // --stress …: a worker of the program's own heavy load, started by the auto-tune (Stress.Run); nothing else of the program runs in it
             if (args.Length >= 5 && args[0] == "--stress") return Stress.Worker(args.Skip(1).ToArray());
+            // --asus-fan-agent: Red Tune's SYSTEM helper for ASUS fans (AsusFan), started by its own task; nothing else runs in it
+            if (at("--asus-fan-agent") >= 0) return AsusFan.Agent();
             Store.MoveOld(); // the settings of Legion Tune, before anything touches the folder
 
             // --audio-uninstall: what the sound page put into Windows is taken back (the uninstaller runs it before the files go)
@@ -383,6 +385,12 @@ namespace RedTune
             // --asus-check <file>: what would be sent to an ASUS laptop's firmware, on the pretended Vivobook of the report (Asus.Check); no driver is touched
             i = at("--asus-check");
             if (i >= 0 && i + 1 < args.Length) { System.IO.File.WriteAllText(args[i + 1], Asus.Check(), new System.Text.UTF8Encoding(true)); return 0; }
+            // --asus-fan-check <file>: the packets for ASUS's fans against what ASUS's own library builds (AsusFan.Check); no driver is touched
+            i = at("--asus-fan-check");
+            if (i >= 0 && i + 1 < args.Length) { System.IO.File.WriteAllText(args[i + 1], AsusFan.Check(), new System.Text.UTF8Encoding(true)); return 0; }
+            // --eq-fit-check <file>: «Под мой голос»'s equalizer fit on the prototype's takes (PodcastFit.EqCheck); nothing is touched
+            i = at("--eq-fit-check");
+            if (i >= 0 && i + 1 < args.Length) { System.IO.File.WriteAllText(args[i + 1], PodcastFit.EqCheck(), new System.Text.UTF8Encoding(true)); return 0; }
             // --fan-check <file>: the deciding part of the app's fan curves on made-up temperatures (FanControl.Check); the firmware is not touched
             i = at("--fan-check");
             if (i >= 0 && i + 1 < args.Length) { System.IO.File.WriteAllText(args[i + 1], FanControl.Check(), new System.Text.UTF8Encoding(true)); return 0; }

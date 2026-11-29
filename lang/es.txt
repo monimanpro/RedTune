@@ -1592,6 +1592,17 @@ w	ea6e7861	Durante el ajuste se activa «Personalizado» con «00 Ajuste»; desp
 w	7303928e	Primero corrige esto: 
 w	a04d3b09	Prime95: descomprime el archivo descargado y elige su carpeta (Ajustes → Componentes → «Elegir carpeta»), o elige allí la carga Red Tune Test. Un archivo p95….zip en Descargas lo descomprime Red Tune por sí mismo.
 w	6f1416b1	 · GitHub requiere que inicies sesión; sin cuenta, usa «Informe completo a un archivo» y envía el archivo
+w	7bf46ee8	Iniciando el ayudante de Red Tune para los ventiladores de ASUS…
+w	b4fe0b2b	El firmware controla los ventiladores: MyASUS los está probando ahora
+w	f2da3405	El firmware controla los ventiladores: 
+w	7eb33539	el controlador de ASUS no está en marcha
+w	a91c407d	el controlador de ASUS no se abrió
+w	92e11d93	el controlador de ASUS lo rechazó (necesita SYSTEM)
+w	00466153	el controlador embebido no tiene tabla de ventiladores
+w	ef9eefbb	el controlador embebido no respondió
+w	474ef982	controlador de ASUS: error
+w	244f4a4a	. La BIOS no tiene comando de restablecimiento: no se puede volver a Auto
+w	b03db3a9	 dB, el timbre se ajustó al micrófono. Los ajustes están puestos; Ctrl+Z devuelve los anteriores
 f	7cb355d8	Tu carpeta Temp: archivos de más de 
 f	c911db3c	 : archivos de más de 
 f	4f398e09	NVAPI: no existe la función 

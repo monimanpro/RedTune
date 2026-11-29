@@ -1592,6 +1592,17 @@ w	ea6e7861	Trong lúc tinh chỉnh sẽ bật «Tùy chỉnh» với «00 Tinh c
 w	7303928e	Hãy sửa điều này trước: 
 w	a04d3b09	Prime95: giải nén tệp đã tải về và chọn thư mục của nó (Cài đặt → Thành phần → «Chọn thư mục»), hoặc chọn tải Red Tune Test ở đó. Tệp p95….zip trong thư mục Tải về sẽ được Red Tune tự giải nén.
 w	6f1416b1	 · cần đăng nhập GitHub; nếu không có tài khoản, hãy dùng «Báo cáo đầy đủ ra tệp» và gửi tệp đó
+w	7bf46ee8	Đang khởi động trình trợ giúp của Red Tune cho quạt ASUS…
+w	b4fe0b2b	Firmware điều khiển quạt: MyASUS đang kiểm tra quạt
+w	f2da3405	Firmware điều khiển quạt: 
+w	7eb33539	trình điều khiển ASUS không chạy
+w	a91c407d	không mở được trình điều khiển ASUS
+w	92e11d93	trình điều khiển ASUS từ chối (cần SYSTEM)
+w	00466153	bộ điều khiển không có bảng quạt
+w	ef9eefbb	bộ điều khiển không phản hồi
+w	474ef982	trình điều khiển ASUS: lỗi
+w	244f4a4a	. BIOS không có lệnh đặt lại: không thể trả về Auto
+w	b03db3a9	 dB, âm sắc đã được chỉnh theo micro. Cài đặt đã được áp dụng; Ctrl+Z để trả lại cài đặt cũ
 f	7cb355d8	Thư mục Temp của bạn — tệp cũ hơn 
 f	c911db3c	 — tệp cũ hơn 
 f	4f398e09	NVAPI: không có hàm 

@@ -17,7 +17,8 @@ namespace RedTune
         static readonly string[] TabNames = { "Процессор", "Видеокарта", "Вентиляторы", "Схемы питания", "Кривые" };
         // 28.11 (ASUS, FwMode): the tabs this machine has, by their number above; «Видеокарта» needs Lenovo's limits or an
         // NVIDIA card (its presets), «Вентиляторы» Lenovo's fan control
-        readonly int[] tabKeys = Enumerable.Range(0, 5).Where(i => i != 1 && i != 2 || i == 1 && (Hw.GameZone || Hw.Nvidia) || i == 2 && Hw.GameZone).ToArray();
+        // 30.11: «Вентиляторы» also on an ASUS whose fans Red Tune leads through ASUS's driver (AsusFan)
+        readonly int[] tabKeys = Enumerable.Range(0, 5).Where(i => i != 1 && i != 2 || i == 1 && (Hw.GameZone || Hw.Nvidia) || i == 2 && (Hw.GameZone || AsusFan.Present)).ToArray();
         readonly PageTabs tabs;
         // without Lenovo the preset's limits go to the processor itself (FwMode): STAPM, slow and fast on an APU
         static bool Asus { get { return !Hw.GameZone; } }
@@ -202,7 +203,8 @@ namespace RedTune
             fanSeg.Changed += (s, e) => { fanCard.ShowOptions(OptionsTab); ShowFanCurve(); ShowFanLive(); Relayout(); };
             fanKind.Changed += (s, e) => { SetFanTabs(); Edited(); };
             fanSrc.Changed += (s, e) => { ShowFanLive(); Edited(); };
-            Row("Максимальная скорость", "Все вентиляторы на полную. Долго так держать — изнашивает вентиляторы", fanMax);
+            var fanMaxRow = Row("Максимальная скорость", "Все вентиляторы на полную. Долго так держать — изнашивает вентиляторы", fanMax);
+            if (Asus) Want(fanMaxRow, false); // 30.11 (the user: no full speed on ASUS, curves only)
             FanOption("Страховка от перегрева", "С 75 °C обороты не ниже растущего минимума, к 90 °C — не ниже 80 %", () => settings.FanSafety, v => settings.FanSafety = v);
             FanOption("Аварийный режим", "От 95 °C на ЦП или ГП — оба вентилятора на максимум", () => settings.FanCritical, v => settings.FanCritical = v);
             FanOption("Гистерезис", "Раскрученный вентилятор держит обороты на 3 °C дольше — не дёргается туда-сюда", () => settings.FanHyst, v => settings.FanHyst = v);
@@ -212,7 +214,7 @@ namespace RedTune
             FanOption("Синхронизация", "Оба вентилятора на обороты того, кому нужнее", () => settings.FanSync, v => settings.FanSync = v);
             FanOption("Упреждение", "Температура растёт быстрее 5 °C/с — раскрутить заранее, как через 2 с", () => settings.FanPredict, v => settings.FanPredict = v);
             // 27.11 (a user on the forum asked to lower the dashed line): expert only, the line moves with it
-            FanOption("Обороты ниже заводского минимума", LowMinSub, () => settings.FanLowMin, v => { settings.FanLowMin = v; fan.MinRpm = fans.MinRpm; fan.Invalidate(); }, () => settings.Expert);
+            FanOption("Обороты ниже заводского минимума", LowMinSub, () => settings.FanLowMin, v => { settings.FanLowMin = v; fan.MinRpm = fans.MinRpm; fan.Invalidate(); }, () => settings.Expert && !Asus);
             Hw.ExpertChanged += OnFanExpert;
             Disposed += (s, e) => Hw.ExpertChanged -= OnFanExpert;
 
@@ -467,7 +469,11 @@ namespace RedTune
             fan.MaxRpm = fans.MaxRpm; fan.MinRpm = fans.MinRpm;
             fan.Invalidate();
             var p = power.Active;
-            string who = fans.Active ? "Сейчас кривая Red Tune: ЦП " + fans.Rpm[0] + ", ГП " + fans.Rpm[1] + " об/мин"
+            // ASUS: what the SYSTEM helper says, when it is in the way
+            var hs = Asus && fans.Active ? AsusFan.Read() : null;
+            string helper = !Asus || !fans.Active ? null : hs == null ? L.T("Запускается помощник Red Tune для вентиляторов ASUS…")
+                : hs.Error.Length > 0 ? L.T("Вентиляторами управляет прошивка: ") + L.T(hs.Error) : hs.Busy ? L.T("Вентиляторами управляет прошивка: их сейчас проверяет MyASUS") : null;
+            string who = helper != null ? helper : fans.Active ? "Сейчас кривая Red Tune: ЦП " + fans.Rpm[0] + ", ГП " + fans.Rpm[1] + " об/мин"
                 : p != null && p.FanCurveOn && p.FanMax ? "Сейчас полная скорость"
                 : p != null && p.FanCurveOn && power.Mode != Lenovo.Custom ? "Включится в режиме «Свой»; сейчас вентиляторами управляет прошивка" : null;
             fanOnRow.SetSub(who ?? FanOnSub);

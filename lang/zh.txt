@@ -1592,6 +1592,17 @@ w	ea6e7861	调校期间会启用«自定义»加«00 调校»，结束后回到�
 w	7303928e	请先处理： 
 w	a04d3b09	Prime95：请解压下载的压缩包并选择其文件夹（设置 → 组件 → «选择文件夹»），或在那里选择 Red Tune Test 负载。“下载”文件夹中的 p95….zip 压缩包会由 Red Tune 自动解压。
 w	6f1416b1	 · 需要登录 GitHub；没有账号时，请用«完整报告保存到文件»并发送该文件
+w	7bf46ee8	正在启动 Red Tune 的 ASUS 风扇助手…
+w	b4fe0b2b	风扇由固件控制：MyASUS 正在测试风扇
+w	f2da3405	风扇由固件控制： 
+w	7eb33539	ASUS 驱动未运行
+w	a91c407d	无法打开 ASUS 驱动
+w	92e11d93	ASUS 驱动拒绝访问（需要 SYSTEM）
+w	00466153	控制器没有风扇表
+w	ef9eefbb	控制器没有响应
+w	474ef982	ASUS 驱动：错误
+w	244f4a4a	。BIOS 没有重置命令：无法改回 Auto
+w	b03db3a9	 dB，音色已按麦克风调整。设置已应用；Ctrl+Z 可恢复之前的设置
 f	7cb355d8	你的 Temp 文件夹 — 早于 
 f	c911db3c	 — 早于 
 f	4f398e09	NVAPI：没有函数 

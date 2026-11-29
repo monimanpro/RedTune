@@ -1,0 +1,101 @@
+{
+ "w7bf46ee8": {
+  "es": "Iniciando el ayudante de Red Tune para los ventiladores de ASUS…",
+  "pt": "Iniciando o ajudante do Red Tune para as ventoinhas da ASUS…",
+  "zh": "正在启动 Red Tune 的 ASUS 风扇助手…",
+  "ko": "ASUS 팬용 Red Tune 도우미를 시작하는 중…",
+  "th": "กำลังเริ่มตัวช่วยของ Red Tune สำหรับพัดลม ASUS…",
+  "vi": "Đang khởi động trình trợ giúp của Red Tune cho quạt ASUS…",
+  "id": "Memulai pembantu Red Tune untuk kipas ASUS…"
+ },
+ "wb4fe0b2b": {
+  "es": "El firmware controla los ventiladores: MyASUS los está probando ahora",
+  "pt": "O firmware controla as ventoinhas: o MyASUS está testando-as agora",
+  "zh": "风扇由固件控制：MyASUS 正在测试风扇",
+  "ko": "펌웨어가 팬을 제어합니다: 지금 MyASUS가 팬을 테스트하는 중입니다",
+  "th": "เฟิร์มแวร์ควบคุมพัดลม: MyASUS กำลังทดสอบพัดลมอยู่",
+  "vi": "Firmware điều khiển quạt: MyASUS đang kiểm tra quạt",
+  "id": "Firmware mengendalikan kipas: MyASUS sedang mengujinya"
+ },
+ "wf2da3405": {
+  "es": "El firmware controla los ventiladores: ",
+  "pt": "O firmware controla as ventoinhas: ",
+  "zh": "风扇由固件控制：",
+  "ko": "펌웨어가 팬을 제어합니다: ",
+  "th": "เฟิร์มแวร์ควบคุมพัดลม: ",
+  "vi": "Firmware điều khiển quạt: ",
+  "id": "Firmware mengendalikan kipas: "
+ },
+ "w7eb33539": {
+  "es": "el controlador de ASUS no está en marcha",
+  "pt": "o driver da ASUS não está em execução",
+  "zh": "ASUS 驱动未运行",
+  "ko": "ASUS 드라이버가 실행되고 있지 않습니다",
+  "th": "ไดรเวอร์ ASUS ไม่ได้ทำงาน",
+  "vi": "trình điều khiển ASUS không chạy",
+  "id": "driver ASUS tidak berjalan"
+ },
+ "wa91c407d": {
+  "es": "el controlador de ASUS no se abrió",
+  "pt": "o driver da ASUS não abriu",
+  "zh": "无法打开 ASUS 驱动",
+  "ko": "ASUS 드라이버를 열 수 없습니다",
+  "th": "เปิดไดรเวอร์ ASUS ไม่ได้",
+  "vi": "không mở được trình điều khiển ASUS",
+  "id": "driver ASUS tidak bisa dibuka"
+ },
+ "w92e11d93": {
+  "es": "el controlador de ASUS lo rechazó (necesita SYSTEM)",
+  "pt": "o driver da ASUS recusou (precisa de SYSTEM)",
+  "zh": "ASUS 驱动拒绝访问（需要 SYSTEM）",
+  "ko": "ASUS 드라이버가 거부했습니다 (SYSTEM 필요)",
+  "th": "ไดรเวอร์ ASUS ปฏิเสธ (ต้องใช้ SYSTEM)",
+  "vi": "trình điều khiển ASUS từ chối (cần SYSTEM)",
+  "id": "driver ASUS menolak (perlu SYSTEM)"
+ },
+ "w00466153": {
+  "es": "el controlador embebido no tiene tabla de ventiladores",
+  "pt": "o controlador não tem tabela de ventoinhas",
+  "zh": "控制器没有风扇表",
+  "ko": "컨트롤러에 팬 테이블이 없습니다",
+  "th": "คอนโทรลเลอร์ไม่มีตารางพัดลม",
+  "vi": "bộ điều khiển không có bảng quạt",
+  "id": "pengontrol tidak punya tabel kipas"
+ },
+ "wef9eefbb": {
+  "es": "el controlador embebido no respondió",
+  "pt": "o controlador não respondeu",
+  "zh": "控制器没有响应",
+  "ko": "컨트롤러가 응답하지 않았습니다",
+  "th": "คอนโทรลเลอร์ไม่ตอบสนอง",
+  "vi": "bộ điều khiển không phản hồi",
+  "id": "pengontrol tidak menjawab"
+ },
+ "w474ef982": {
+  "es": "controlador de ASUS: error",
+  "pt": "driver da ASUS: erro",
+  "zh": "ASUS 驱动：错误",
+  "ko": "ASUS 드라이버: 오류",
+  "th": "ไดรเวอร์ ASUS: ข้อผิดพลาด",
+  "vi": "trình điều khiển ASUS: lỗi",
+  "id": "driver ASUS: galat"
+ },
+ "w244f4a4a": {
+  "es": ". La BIOS no tiene comando de restablecimiento: no se puede volver a Auto",
+  "pt": ". A BIOS não tem comando de redefinição: não dá para voltar ao Auto",
+  "zh": "。BIOS 没有重置命令：无法改回 Auto",
+  "ko": ". BIOS에 초기화 명령이 없습니다: Auto로 되돌릴 수 없습니다",
+  "th": " BIOS ไม่มีคำสั่งรีเซ็ต: กลับไปเป็น Auto ไม่ได้",
+  "vi": ". BIOS không có lệnh đặt lại: không thể trả về Auto",
+  "id": ". BIOS tidak punya perintah reset: tidak bisa kembali ke Auto"
+ },
+ "wb03db3a9": {
+  "es": " dB, el timbre se ajustó al micrófono. Los ajustes están puestos; Ctrl+Z devuelve los anteriores",
+  "pt": " dB, o timbre foi ajustado ao microfone. As configurações estão aplicadas; Ctrl+Z traz de volta as anteriores",
+  "zh": " dB，音色已按麦克风调整。设置已应用；Ctrl+Z 可恢复之前的设置",
+  "ko": " dB, 음색을 마이크에 맞췄습니다. 설정이 적용되었습니다. Ctrl+Z로 이전 설정을 되돌릴 수 있습니다",
+  "th": " dB ปรับโทนเสียงให้เข้ากับไมโครโฟนแล้ว ตั้งค่าเรียบร้อย กด Ctrl+Z เพื่อย้อนกลับค่าเดิม",
+  "vi": " dB, âm sắc đã được chỉnh theo micro. Cài đặt đã được áp dụng; Ctrl+Z để trả lại cài đặt cũ",
+  "id": " dB, warna suara sudah disesuaikan dengan mikrofon. Pengaturan sudah dipasang; Ctrl+Z mengembalikan yang lama"
+ }
+}

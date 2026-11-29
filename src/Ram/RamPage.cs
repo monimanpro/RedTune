@@ -121,6 +121,9 @@ namespace RedTune.Ram
         }
 
         bool RowEditable(int i) { return Editable && Rows[i].Editable; }
+        // 29.11: a BIOS without a reset command cannot put a manual value back to Auto (the friend's ASUS): the box only
+        // takes a click while the BIOS holds Auto for that timing
+        bool AutoEditable(int i) { return RowEditable(i) && (RamCore.HasReset || (Known && !Rows[i].Manual)); }
 
         void Fire() { var h = Changed; if (h != null) h(this, EventArgs.Empty); }
 
@@ -177,7 +180,7 @@ namespace RedTune.Ram
             }
         }
 
-        int HitAuto(Point p) { for (int i = 0; i < Rows.Count; i++) if (RowEditable(i) && Rectangle.Inflate(AutoRect(i), Theme.S(10), Theme.S(8)).Contains(p)) return i; return -1; }
+        int HitAuto(Point p) { for (int i = 0; i < Rows.Count; i++) if (AutoEditable(i) && Rectangle.Inflate(AutoRect(i), Theme.S(10), Theme.S(8)).Contains(p)) return i; return -1; }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
@@ -261,7 +264,7 @@ namespace RedTune.Ram
                             Theme.Text1(g, Auto[i] ? "Auto" : Boxes[i].Text, Theme.Body, br, Boxes[i].ForeColor, hf | TextFormatFlags.HorizontalCenter);
                         }
                         else Boxes[i].Visible = true;
-                        if (i < Auto.Length) DrawBox(g, AutoRect(i), Auto[i], i == hotAuto, RowEditable(i));
+                        if (i < Auto.Length) DrawBox(g, AutoRect(i), Auto[i], i == hotAuto, AutoEditable(i));
                     }
                     string range = r.Min == null ? "—" : r.Min + "–" + r.Max + (r.Step > 1 ? ", шаг " + r.Step : "");
                     Theme.Text1(g, range, Theme.Small, new Rectangle(ColRange, y, Math.Max(0, Width - ColRange - Theme.S(12)), RowH), Theme.Muted, hf);
@@ -457,6 +460,7 @@ namespace RedTune.Ram
         // 16.11: on a device that is not the verified one, writing is switched on here by its owner, after a warning; the
         // consent is kept for that very device (RamCore.SetConsent)
         const string ExpSeen = "Устройство не проверено: команды берутся у его BIOS, запись сверяется с сохранённым";
+        const string NoReset = ". В BIOS нет команды сброса: вернуть Auto нельзя";
         const string ExpBlind = "Устройство не проверено: команды берутся у его BIOS, результат виден только после перезагрузки";
         void ToggleExperimental()
         {
@@ -479,7 +483,7 @@ namespace RedTune.Ram
         {
             filling = true;
             if (expRow.Visible != RamCore.Experimental) expRow.Visible = RamCore.Experimental;
-            expRow.SetSub(RamCore.LayoutKnown ? ExpSeen : ExpBlind);
+            expRow.SetSub(L.T(RamCore.LayoutKnown ? ExpSeen : ExpBlind) + (RamCore.HasReset ? "" : L.T(NoReset)));
             expOn.Set(RamCore.Experimental && RamCore.CanWrite);
             var refiNs = d.SpeedLive != null && d.Refi != null ? Math.Round(d.Refi.Value / (d.SpeedLive.Value / 2000.0)).ToString() : "?";
             liveRow.SetSub(d.SpeedLive + " MT/s · " + d.MemType + " · FCLK " + (d.FclkLive != null ? d.FclkLive.ToString() : "?") + " · UCLK " + (d.UclkLive != null ? d.UclkLive + Mode(d.UclkLiveMode) : "?") +
@@ -541,8 +545,8 @@ namespace RedTune.Ram
             if (filling || d == null) return;
             bool cw = RamCore.CanWrite;
             bool hs = cw && RamCore.HasSpeed(d), hf = cw && RamCore.HasFclk(d), hu = cw && RamCore.HasUclk;
-            speedAuto.Enabled = hs; speedDrop.Enabled = hs && !speedAuto.Toggle.Checked;
-            fclkAuto.Enabled = hf; fclkDrop.Enabled = hf && !fclkAuto.Toggle.Checked;
+            speedAuto.Enabled = hs && (RamCore.HasReset || !d.SpeedManual); speedDrop.Enabled = hs && !speedAuto.Toggle.Checked;
+            fclkAuto.Enabled = hf && (RamCore.HasReset || !d.FclkManual); fclkDrop.Enabled = hf && !fclkAuto.Toggle.Checked;
             ShowLive(speedDrop, speedAuto.Toggle.Checked, d.SpeedLive != null ? d.SpeedLive + " MT/s" : null);
             ShowLive(fclkDrop, fclkAuto.Toggle.Checked, d.FclkLive != null ? d.FclkLive + " МГц" : null);
             uclkSeg.Enabled = hu;
@@ -587,7 +591,7 @@ namespace RedTune.Ram
         {
             var m = Page.Menu();
             m.Items.Add(new ToolStripMenuItem("Отменить правки", null, (s, e) => { Fill(); Note("Правки отменены"); }));
-            m.Items.Add(new ToolStripMenuItem("Всё в Auto", null, (s, e) => AllAuto()));
+            m.Items.Add(new ToolStripMenuItem("Всё в Auto", null, (s, e) => AllAuto()) { Enabled = RamCore.HasReset }); // a BIOS without a reset cannot
             m.Items.Add(new ToolStripSeparator());
             m.Items.Add(new ToolStripMenuItem("Перечитать из BIOS", null, (s, e) => Reload("Перечитано")));
             ShowAt(m, resetBtn, true);

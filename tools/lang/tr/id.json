@@ -2473,5 +2473,16 @@
 "wea6e7861":"Selama penyetelan, «Kustom» dengan «00 Penyetelan» dinyalakan; setelah itu kembali ke «",
 "w7303928e":"Perbaiki ini dulu: ",
 "wa04d3b09":"Prime95: ekstrak arsip yang diunduh lalu pilih foldernya (Pengaturan → Komponen → «Pilih folder»), atau pilih beban Red Tune Test di sana. Arsip p95….zip di folder Unduhan diekstrak sendiri oleh Red Tune.",
-"w6f1416b1":" · GitHub mengharuskan masuk; tanpa akun, gunakan «Laporan lengkap ke berkas» lalu kirim berkasnya"
+"w6f1416b1":" · GitHub mengharuskan masuk; tanpa akun, gunakan «Laporan lengkap ke berkas» lalu kirim berkasnya",
+"w7bf46ee8":"Memulai pembantu Red Tune untuk kipas ASUS…",
+"wb4fe0b2b":"Firmware mengendalikan kipas: MyASUS sedang mengujinya",
+"wf2da3405":"Firmware mengendalikan kipas: ",
+"w7eb33539":"driver ASUS tidak berjalan",
+"wa91c407d":"driver ASUS tidak bisa dibuka",
+"w92e11d93":"driver ASUS menolak (perlu SYSTEM)",
+"w00466153":"pengontrol tidak punya tabel kipas",
+"wef9eefbb":"pengontrol tidak menjawab",
+"w474ef982":"driver ASUS: galat",
+"w244f4a4a":". BIOS tidak punya perintah reset: tidak bisa kembali ke Auto",
+"wb03db3a9":" dB, warna suara sudah disesuaikan dengan mikrofon. Pengaturan sudah dipasang; Ctrl+Z mengembalikan yang lama"
 }

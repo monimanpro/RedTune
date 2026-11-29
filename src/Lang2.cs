@@ -888,6 +888,16 @@ namespace RedTune
             { "Сначала поправьте: ", "Fix this first: " },
             { "Prime95: распакуйте скачанный архив и укажите папку (Настройки → Компоненты → «Указать папку») или выберите там нагрузку Red Tune Test. Архив p95….zip в «Загрузках» Red Tune распакует сам.", "Prime95: unpack the downloaded archive and choose its folder (Settings → Components → «Choose folder»), or pick the Red Tune Test load there. An archive p95….zip in Downloads is unpacked by Red Tune itself." },
             { " · нужен вход в GitHub; без аккаунта — «Полный отчёт в файл» и пришли файл", " · GitHub needs you signed in; without an account, use «Full report to a file» and send the file" },
+            // 30.11: ASUS fans through Red Tune's SYSTEM helper (AsusFan), the memory page without a BIOS reset, the voice fit's tone
+            { "Запускается помощник Red Tune для вентиляторов ASUS…", "Starting Red Tune’s helper for the ASUS fans…" },
+            { "Вентиляторами управляет прошивка: их сейчас проверяет MyASUS", "The firmware drives the fans: MyASUS is testing them now" },
+            { "Вентиляторами управляет прошивка: ", "The firmware drives the fans: " },
+            { "драйвер ASUS не запущен", "the ASUS driver is not running" }, { "драйвер ASUS не открылся", "the ASUS driver did not open" },
+            { "драйвер ASUS не пустил (нужен SYSTEM)", "the ASUS driver refused (it needs SYSTEM)" },
+            { "у контроллера нет таблицы вентиляторов", "the controller has no fan table" }, { "контроллер не ответил", "the controller did not answer" },
+            { "драйвер ASUS: ошибка", "ASUS driver: error" },
+            { ". В BIOS нет команды сброса: вернуть Auto нельзя", ". The BIOS has no reset command: Auto cannot be set back" },
+            { " дБ, тембр подогнан под микрофон. Настройки поставлены; Ctrl+Z вернёт прежние", " dB, the tone is fitted to the microphone. The settings are in place; Ctrl+Z brings the old ones back" },
         };
 
         static readonly Dictionary<string, string> MoreFragments = new Dictionary<string, string>
