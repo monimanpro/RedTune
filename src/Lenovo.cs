@@ -66,9 +66,8 @@ namespace RedTune
         // ---------- AMD overclocking (LLT 2.36 GodModeController.ApplyOcIfNeededAsync) ----------
         // Works only when the BIOS overclocking mode is on: GetBIOSOCMode = 3 (here 3 on 12.11). CPUOverclockingEnable
         // switches it on (1) or off (0); the values go through LENOVO_CPU_METHOD.CPU_Set_OC_Data(mode 17, TuneID, value)
-        // and cannot be read back, so the preset keeps them (as LLT does). Ranges as in LLT: scaler 1..10, boost 0..200 MHz,
-        // all-core curve 0..20.
-        public const uint CpuOcEnable = 0x0108FF00, PboScalar = 0x414D4401, PboBoost = 0x414D4402, AllCoreCurve = 0x414D4403;
+        // and cannot be read back, so the preset keeps them (as LLT does). Ranges as in LLT: scaler 1..10, boost 0..200 MHz.
+        public const uint CpuOcEnable = 0x0108FF00, PboScalar = 0x414D4401, PboBoost = 0x414D4402; // 0x414D4403 = all-core curve offset, not used since 29.11 (PowerPage)
 
         public static bool BiosOcOn
         {

@@ -37,8 +37,8 @@ namespace RedTune
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
         [StructLayout(LayoutKind.Sequential)]
         struct BITMAPINFOHEADER { public int biSize, biWidth, biHeight; public short biPlanes, biBitCount; public int biCompression, biSizeImage, biXPelsPerMeter, biYPelsPerMeter, biClrUsed, biClrImportant; }
-        [DllImport("gdi32.dll")] static extern IntPtr CreateDIBSection(IntPtr dc, ref BITMAPINFOHEADER info, uint usage, out IntPtr bits, IntPtr section, uint offset);
-        [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+        [DllImport("gdi32.dll", SetLastError = true)] static extern IntPtr CreateDIBSection(IntPtr dc, ref BITMAPINFOHEADER info, uint usage, out IntPtr bits, IntPtr section, uint offset);
+        [DllImport("gdi32.dll", SetLastError = true)] static extern IntPtr CreateCompatibleDC(IntPtr dc);
         [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
         [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
@@ -160,14 +160,42 @@ namespace RedTune
             try { Build(); } catch (Exception ex) { Store.Log("мини-панель: блок не нарисовался: " + ex.Message); }
         }
 
+        // 29.11: started with Windows, the blocks sometimes came up as plain grey cards with no blur and nothing in the
+        // log: the picture was not made, and every paint then fell back to ordinary drawing (a block with no picture
+        // of its own is solid). Seen: the colour on the screen was exactly Theme.Card, without the sheen of Build. Now
+        // the first failure of a run is written down with Windows' reason, and the picture is tried a second way.
+        static bool loggedFrame;
+        void FrameFailed(string what)
+        {
+            if (loggedFrame) return;
+            loggedFrame = true;
+            int err = Marshal.GetLastWin32Error();
+            uint gdi = 0, user = 0;
+            try { var me = System.Diagnostics.Process.GetCurrentProcess().Handle; gdi = GetGuiResources(me, 0); user = GetGuiResources(me, 1); } catch { }
+            Store.Log("мини-панель: картинка блока не создалась (" + what + ", ошибка " + err + ", GDI " + gdi + ", USER " + user + "): блоки без стекла");
+        }
+        [DllImport("user32.dll")] static extern uint GetGuiResources(IntPtr process, uint flags);
+        [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr hwnd);
+        [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+
         bool Frame(int w, int h)
         {
             if (dc != IntPtr.Zero && fw == w && fh == h) return true;
             Drop();
             var info = new BITMAPINFOHEADER { biSize = 40, biWidth = w, biHeight = -h, biPlanes = 1, biBitCount = 32 };
             bmp = CreateDIBSection(IntPtr.Zero, ref info, 0, out bits, IntPtr.Zero, 0);
-            if (bmp == IntPtr.Zero || bits == IntPtr.Zero) { Drop(); return false; }
-            dc = CreateCompatibleDC(IntPtr.Zero); old = SelectObject(dc, bmp);
+            if (bmp == IntPtr.Zero || bits == IntPtr.Zero)
+            {
+                FrameFailed("CreateDIBSection " + w + "×" + h);
+                Drop();
+                IntPtr screen = GetDC(IntPtr.Zero); // the second way: by the screen's own DC
+                try { bmp = CreateDIBSection(screen, ref info, 0, out bits, IntPtr.Zero, 0); }
+                finally { if (screen != IntPtr.Zero) ReleaseDC(IntPtr.Zero, screen); }
+                if (bmp == IntPtr.Zero || bits == IntPtr.Zero) { Drop(); return false; }
+            }
+            dc = CreateCompatibleDC(IntPtr.Zero);
+            if (dc == IntPtr.Zero) { FrameFailed("CreateCompatibleDC"); Drop(); return false; }
+            old = SelectObject(dc, bmp);
             pic = new Bitmap(w, h, w * 4, PixelFormat.Format32bppPArgb, bits);
             fw = w; fh = h; glass = null;
             return true;
@@ -228,7 +256,8 @@ namespace RedTune
         unsafe void Build()
         {
             int w = ClientSize.Width, h = ClientSize.Height, n = w * h;
-            if (w <= 0 || h <= 0 || !Frame(w, h)) return;
+            if (w <= 0 || h <= 0) { FrameFailed("размер " + w + "×" + h); return; }
+            if (!Frame(w, h)) return;
             // the glass: the card colour, part solid, and the card's sheen over it. Without the blur: a solid card
             if (glass == null || glass.Length != n)
                 using (var g0 = new Bitmap(w, h, PixelFormat.Format32bppPArgb))

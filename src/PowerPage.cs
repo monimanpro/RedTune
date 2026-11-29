@@ -127,9 +127,12 @@ namespace RedTune
         Row tdcRow, edcRow;
         bool ampsBusy;
         // advanced overclocking (LLT's «Расширенные параметры разгона»), only with the BIOS overclocking mode on
-        readonly Toggle ocOn = new Toggle(), allCoreOn = new Toggle();
-        readonly Slider pboScalar, pboBoost, allCore;
-        readonly Row ocRow, allCoreRow;
+        // 29.11: the firmware's all-core curve offset («Регулировка кривой ядер», 0–20 «как в LLT») is gone: on an R9000P
+        // its 5 came out as +10 on every core (more voltage, not less), here the firmware took it without any effect, and
+        // the page «Кривая» does the same per core with a sign. The two PBO values stay.
+        readonly Toggle ocOn = new Toggle();
+        readonly Slider pboScalar, pboBoost;
+        readonly Row ocRow;
         bool biosOc, biosOcChecked;
         const string FanOnSub = "Red Tune сам задаёт обороты по температуре раз в 0,5 с (в режиме «Свой»). Выключено — по таблице прошивки";
         PowerPreset selected, edit;
@@ -175,17 +178,9 @@ namespace RedTune
             ocRow = Row("Расширенные параметры разгона", "Неверные значения могут привести к нестабильности, сбоям или к тому, что ноутбук не загрузится", ocOn);
             pboScalar = SliderRow("Множитель Precision Boost Overdrive", "Насколько PBO может выйти за заводские пределы, 1–10", new[] { 1, 10 }, "x");
             pboBoost = SliderRow("Частота ускорения Precision Boost Overdrive", "Прибавка к максимальной частоте ускорения", new[] { 0, 200 }, "МГц");
-            allCoreRow = Row("Регулировка кривой ядер", "Одно смещение Curve Optimizer сразу для всех ядер, через прошивку", allCoreOn);
-            allCore = SliderRow("Оптимизатор кривой все ядра", "Смещение для всех ядер, 0–20 (как в LLT): снижает напряжение и нагрев, нужна проверка стабильности", new[] { 0, 20 }, "");
-            foreach (var r in new Control[] { ocRow, pboScalar.Parent, pboBoost.Parent, allCoreRow, allCore.Parent }) Want(r, false);
+            foreach (var r in new Control[] { ocRow, pboScalar.Parent, pboBoost.Parent }) Want(r, false);
             ocOn.CheckedChanged += (s, e) => { if (loading) return; UpdateOc(true); Edited(); };
-            allCoreOn.CheckedChanged += (s, e) =>
-            {
-                if (loading) return;
-                if (allCoreOn.Checked && !ConfirmAllCore()) allCoreOn.Set(false);
-                UpdateOc(true); Edited();
-            };
-            foreach (var sl in new[] { pboScalar, pboBoost, allCore }) sl.Changed += (s, e) => Edited();
+            foreach (var sl in new[] { pboScalar, pboBoost }) sl.Changed += (s, e) => Edited();
 
             EndTab(0); // «Процессор» ends, «Видеокарта»: its limits (the GPU presets join them below)
             int gpuFrom = Controls.Count;
@@ -392,9 +387,9 @@ namespace RedTune
         void UpdateOc(bool slide = false)
         {
             Want(ocRow, biosOc);
-            bool on = biosOc && ocOn.Checked, core = on && allCoreOn.Checked;
-            var want = new[] { pboScalar.Parent, pboBoost.Parent, allCoreRow, allCore.Parent };
-            var to = new[] { on, on, on, core };
+            bool on = biosOc && ocOn.Checked;
+            var want = new[] { pboScalar.Parent, pboBoost.Parent };
+            var to = new[] { on, on };
             if (slide)
             {
                 var show = want.Where((c, i) => to[i] && !Wanted(c)).ToArray();
@@ -404,23 +399,6 @@ namespace RedTune
             }
             for (int i = 0; i < want.Length; i++) Want(want[i], to[i]);
             Relayout();
-        }
-
-        // the per-core curve from «Кривая» and the firmware's all-core offset write the same thing: warn before both run
-        bool ConfirmAllCore()
-        {
-            var cp = curve.Active;
-            bool tuned = cp != null && !cp.BuiltIn && cp.Values.Any(v => v != 0);
-            bool live = curve.Live != null && curve.Live.Any(v => v != 0);
-            if (!tuned && !live) return true;
-            var v = tuned ? cp.Values : curve.Live;
-            var text = "У тебя уже настроена кривая по ядрам" + (tuned ? " — «" + cp.Name + "»" : "") + ": от " + v.Min() + " до " + v.Max() + ". " +
-                "Red Tune ставит её при запуске, от зарядки и после сна.\n\n" +
-                "Оптимизатор кривой для всех ядер задаёт одно значение сразу всем ядрам через прошивку и перебьёт твою кривую при каждом применении этого пресета. " +
-                "Потом Red Tune вернёт свою — они будут спорить, и что окажется на ядрах, зависит от того, кто записал последним.\n\n" +
-                "Точно включить?";
-            // the safe answer is the highlighted one (Enter keeps the curve)
-            return ConfirmDialog.AskSecond(FindForm(), "Кривая уже настроена", text, "Оставить мою кривую", "Всё равно включить");
         }
 
         // FanControl.LowMinRpm in words: one whole text, so the languages take it as it is
@@ -1173,8 +1151,8 @@ namespace RedTune
             fanKind.Selected = edit.FanShared ? 1 : 0; fanSrc.Selected = edit.FanSource >= 0 && edit.FanSource <= 2 ? edit.FanSource : 2;
             SetFanTabs();
             fanMax.Set(edit.FanMax); fanOn.Set(edit.FanCurveOn);
-            ocOn.Set(edit.OcOn); allCoreOn.Set(edit.AllCoreOn);
-            pboScalar.Value = edit.PboScalar; pboBoost.Value = edit.PboBoost; allCore.Value = edit.AllCore;
+            ocOn.Set(edit.OcOn);
+            pboScalar.Value = edit.PboScalar; pboBoost.Value = edit.PboBoost;
             planBtn.Set(new[] { "Не менять" }.Concat(plans.Select(x => x.Name)).ToArray(), PlanIndex(edit.Plan));
             curveBtn.Set(new[] { "Не менять" }.Concat(curveNames).ToArray(), CurveIndex(edit.Curve));
             if (Hw.Nvidia) gpuPresetBtn.Set(new[] { "Не менять" }.Concat(gpuNames).ToArray(), GpuIndex(edit.GpuPreset));
@@ -1195,7 +1173,7 @@ namespace RedTune
             edit.GpuToCpu = Limits.GpuToCpuSteps[Math.Max(0, gpuToCpu.Index)];
             edit.FanCpu = (int[])editCpu.Clone(); edit.FanGpu = (int[])editGpu.Clone(); edit.FanMax = fanMax.Checked; edit.FanCurveOn = fanOn.Checked;
             edit.FanBoth = (int[])editBoth.Clone(); edit.FanShared = Shared; edit.FanSource = Math.Max(0, fanSrc.Selected);
-            edit.OcOn = ocOn.Checked; edit.PboScalar = pboScalar.Value; edit.PboBoost = pboBoost.Value; edit.AllCoreOn = allCoreOn.Checked; edit.AllCore = allCore.Value;
+            edit.OcOn = ocOn.Checked; edit.PboScalar = pboScalar.Value; edit.PboBoost = pboBoost.Value;
             edit.Plan = PlanId(planBtn.Index);
             edit.Curve = CurveName(curveBtn.Index);
             if (Hw.Nvidia) edit.GpuPreset = GpuName(gpuPresetBtn.Index);
@@ -1276,7 +1254,7 @@ namespace RedTune
             gpuBoost.Set(gpuBoost.Items, Math.Max(0, Array.IndexOf(Limits.GpuBoostSteps, t.GpuBoost)));
             gpuTgp.Set(gpuTgp.Items, Math.Max(0, Array.IndexOf(Limits.GpuTgpSteps, t.GpuTgp)));
             gpuToCpu.Set(gpuToCpu.Items, Math.Max(0, Array.IndexOf(Limits.GpuToCpuSteps, t.GpuToCpu)));
-            ocOn.Set(false); allCoreOn.Set(false); pboScalar.Value = 1; pboBoost.Value = 0; allCore.Value = 0;
+            ocOn.Set(false); pboScalar.Value = 1; pboBoost.Value = 0;
             planBtn.Set(planBtn.Items, PlanIndex(t.Plan));
             curveBtn.Set(curveBtn.Items, 0);
             if (Hw.Nvidia) gpuPresetBtn.Set(gpuPresetBtn.Items, 0);

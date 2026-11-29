@@ -39,8 +39,6 @@ namespace RedTune
         public bool OcOn { get; set; }
         public int PboScalar { get; set; } = 1;
         public int PboBoost { get; set; }
-        public bool AllCoreOn { get; set; }
-        public int AllCore { get; set; }
         public string Plan { get; set; } = "";
         public string Curve { get; set; } = ""; // curve preset switched on with this preset ("" = don't change)
         public string GpuPreset { get; set; } = ""; // «Видеокарта» preset applied with this preset ("" = don't change; 13.11)
@@ -59,7 +57,7 @@ namespace RedTune
         {
             return o != null && CpuLong == o.CpuLong && CpuShort == o.CpuShort && CpuPeak == o.CpuPeak && CpuCross == o.CpuCross && CpuTemp == o.CpuTemp &&
                 GpuBoost == o.GpuBoost && GpuTgp == o.GpuTgp && GpuTemp == o.GpuTemp && GpuTotal == o.GpuTotal && GpuToCpu == o.GpuToCpu &&
-                Fan.SequenceEqual(o.Fan) && FanMax == o.FanMax && OcOn == o.OcOn && PboScalar == o.PboScalar && PboBoost == o.PboBoost && AllCoreOn == o.AllCoreOn && AllCore == o.AllCore && FanCurveOn == o.FanCurveOn && (FanCpu ?? FanControl.DefaultCurve).SequenceEqual(o.FanCpu ?? FanControl.DefaultCurve) && (FanGpu ?? FanControl.DefaultCurve).SequenceEqual(o.FanGpu ?? FanControl.DefaultCurve) &&
+                Fan.SequenceEqual(o.Fan) && FanMax == o.FanMax && OcOn == o.OcOn && PboScalar == o.PboScalar && PboBoost == o.PboBoost && FanCurveOn == o.FanCurveOn && (FanCpu ?? FanControl.DefaultCurve).SequenceEqual(o.FanCpu ?? FanControl.DefaultCurve) && (FanGpu ?? FanControl.DefaultCurve).SequenceEqual(o.FanGpu ?? FanControl.DefaultCurve) &&
                 FanShared == o.FanShared && FanSource == o.FanSource && (FanBoth ?? FanControl.DefaultCurve).SequenceEqual(o.FanBoth ?? FanControl.DefaultCurve) && (Plan ?? "") == (o.Plan ?? "") && (Curve ?? "") == (o.Curve ?? "") && (GpuPreset ?? "") == (o.GpuPreset ?? "");
         }
     }
@@ -279,7 +277,7 @@ namespace RedTune
             t.GpuBoost = pick(Lenovo.GpuBoost, t.GpuBoost, null); t.GpuTgp = pick(Lenovo.GpuTgp, t.GpuTgp, null);
             t.GpuTotal = pick(Lenovo.GpuTotal, t.GpuTotal, Limits.GpuTotal); t.GpuToCpu = pick(Lenovo.GpuToCpu, t.GpuToCpu, null);
             t.Curve = ""; t.GpuPreset = "";
-            t.OcOn = false; t.AllCoreOn = false; t.AllCore = 0; t.PboBoost = 0; t.PboScalar = 1;
+            t.OcOn = false; t.PboBoost = 0; t.PboScalar = 1;
             return (f.ContainsKey(Lenovo.CpuLong) ? "заводской режим «Макс»" : "заводской «Макс» не прочитался: лимиты мощности как были") + ", температуры не выше " + TuneTempCap + " °C";
         }
 
@@ -481,8 +479,7 @@ namespace RedTune
                     Lenovo.SetFeature(Lenovo.CpuOcEnable, 1);
                     Lenovo.SetOcData(Lenovo.PboScalar, Math.Max(1, Math.Min(10, p.PboScalar)));
                     Lenovo.SetOcData(Lenovo.PboBoost, Math.Max(0, Math.Min(200, p.PboBoost)));
-                    if (p.AllCoreOn) Lenovo.SetOcData(Lenovo.AllCoreCurve, Math.Max(0, Math.Min(20, p.AllCore)));
-                    Store.Log("разгон: PBO x" + p.PboScalar + ", +" + p.PboBoost + " МГц" + (p.AllCoreOn ? ", кривая всех ядер " + p.AllCore : ""));
+                    Store.Log("разгон: PBO x" + p.PboScalar + ", +" + p.PboBoost + " МГц");
                     if (!Data.OcWritten) { Data.OcWritten = true; Save(); }
                 }
                 else
