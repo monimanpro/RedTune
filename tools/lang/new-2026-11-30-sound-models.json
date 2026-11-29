@@ -1,0 +1,299 @@
+{
+ "fb5649e19": {
+  "es": "ataque / liberación: 1 — 0,2 ms / 0,3 s, 2 — 0,2 ms / 0,8 s, 3 — 0,4 ms / 2 s, 4 — 0,4 ms / 5 s, 5 y 6 — liberación automática: 2–10 s y 0,3–25 s",
+  "pt": "ataque / liberação: 1 — 0,2 ms / 0,3 s, 2 — 0,2 ms / 0,8 s, 3 — 0,4 ms / 2 s, 4 — 0,4 ms / 5 s, 5 e 6 — liberação automática: 2–10 s e 0,3–25 s",
+  "zh": "启动 / 释放：1 — 0.2 毫秒 / 0.3 秒，2 — 0.2 毫秒 / 0.8 秒，3 — 0.4 毫秒 / 2 秒，4 — 0.4 毫秒 / 5 秒，5 和 6 — 自动释放：2–10 秒和 0.3–25 秒",
+  "ko": "어택 / 릴리스: 1 — 0.2ms / 0.3초, 2 — 0.2ms / 0.8초, 3 — 0.4ms / 2초, 4 — 0.4ms / 5초, 5와 6 — 자동 릴리스: 2–10초와 0.3–25초",
+  "th": "แอทแทค / รีลีส: 1 — 0.2 มิลลิวินาที / 0.3 วินาที, 2 — 0.2 มิลลิวินาที / 0.8 วินาที, 3 — 0.4 มิลลิวินาที / 2 วินาที, 4 — 0.4 มิลลิวินาที / 5 วินาที, 5 และ 6 — รีลีสอัตโนมัติ: 2–10 วินาที และ 0.3–25 วินาที",
+  "vi": "attack / release: 1 — 0,2 ms / 0,3 s, 2 — 0,2 ms / 0,8 s, 3 — 0,4 ms / 2 s, 4 — 0,4 ms / 5 s, 5 và 6 — release tự động: 2–10 s và 0,3–25 s",
+  "id": "attack / release: 1 — 0,2 md / 0,3 d, 2 — 0,2 md / 0,8 d, 3 — 0,4 md / 2 d, 4 — 0,4 md / 5 d, 5 dan 6 — release otomatis: 2–10 d dan 0,3–25 d"
+ },
+ "f8facb1a5": {
+  "es": "Cuanto más, más comprime; la proporción crece sola con el nivel",
+  "pt": "Quanto mais, mais comprime; a razão cresce sozinha com o nível",
+  "zh": "越大压缩越强；压缩比会随电平自动增大",
+  "ko": "높일수록 더 강하게 압축합니다. 비율은 레벨에 따라 저절로 커집니다",
+  "th": "ยิ่งมากยิ่งบีบแรง อัตราส่วนเพิ่มขึ้นเองตามระดับเสียง",
+  "vi": "Càng cao càng nén mạnh; tỉ lệ nén tự tăng theo mức âm",
+  "id": "Makin besar, makin kuat menekan; rasio naik sendiri mengikuti level"
+ },
+ "fbdb77f5b": {
+  "es": "El nivel después de la compresión",
+  "pt": "O nível depois da compressão",
+  "zh": "压缩后的电平",
+  "ko": "압축 후 레벨",
+  "th": "ระดับเสียงหลังการบีบอัด",
+  "vi": "Mức âm sau khi nén",
+  "id": "Level setelah kompresi"
+ },
+ "f32adeb21": {
+  "es": "1 — la más lenta (0,8 ms), 7 — la más rápida (20 µs)",
+  "pt": "1 — o mais lento (0,8 ms), 7 — o mais rápido (20 µs)",
+  "zh": "1 — 最慢（0.8 毫秒），7 — 最快（20 微秒）",
+  "ko": "1 — 가장 느림(0.8ms), 7 — 가장 빠름(20µs)",
+  "th": "1 — ช้าที่สุด (0.8 มิลลิวินาที), 7 — เร็วที่สุด (20 ไมโครวินาที)",
+  "vi": "1 — chậm nhất (0,8 ms), 7 — nhanh nhất (20 µs)",
+  "id": "1 — paling lambat (0,8 md), 7 — paling cepat (20 µd)"
+ },
+ "f8ed21dea": {
+  "es": "1 — la más lenta (1,1 s), 7 — la más rápida (50 ms)",
+  "pt": "1 — o mais lento (1,1 s), 7 — o mais rápido (50 ms)",
+  "zh": "1 — 最慢（1.1 秒），7 — 最快（50 毫秒）",
+  "ko": "1 — 가장 느림(1.1초), 7 — 가장 빠름(50ms)",
+  "th": "1 — ช้าที่สุด (1.1 วินาที), 7 — เร็วที่สุด (50 มิลลิวินาที)",
+  "vi": "1 — chậm nhất (1,1 s), 7 — nhanh nhất (50 ms)",
+  "id": "1 — paling lambat (1,1 d), 7 — paling cepat (50 md)"
+ },
+ "fb2b426a9": {
+  "es": "Cuanta más entrada, más fuerte suena y más comprime; Output lo vuelve a bajar",
+  "pt": "Quanto mais entrada, mais alto e mais comprime; Output abaixa de volta",
+  "zh": "输入越大，声音越响、压缩越强；用 Output 再调低",
+  "ko": "입력을 높일수록 소리가 커지고 더 강하게 압축합니다. Output으로 다시 낮춥니다",
+  "th": "ยิ่งเพิ่มอินพุต เสียงยิ่งดังและบีบแรงขึ้น ใช้ Output ลดกลับลงมา",
+  "vi": "Đầu vào càng lớn thì càng to và nén càng mạnh; Output hạ lại xuống",
+  "id": "Makin besar input, makin keras dan makin kuat menekan; Output menurunkannya kembali"
+ },
+ "f3c2ef643": {
+  "es": "4, 8, 12 o 20 a 1, como los botones del 1176",
+  "pt": "4, 8, 12 ou 20 para 1, como os botões do 1176",
+  "zh": "4、8、12 或 20 比 1，就像 1176 的按钮",
+  "ko": "4, 8, 12 또는 20 대 1, 1176의 버튼처럼",
+  "th": "4, 8, 12 หรือ 20 ต่อ 1 เหมือนปุ่มของ 1176",
+  "vi": "4, 8, 12 hoặc 20 trên 1, như các nút của 1176",
+  "id": "4, 8, 12 atau 20 banding 1, seperti tombol 1176"
+ },
+ "fb899f04f": {
+  "es": "Cuanto más, más comprime",
+  "pt": "Quanto mais, mais comprime",
+  "zh": "越大压缩越强",
+  "ko": "높일수록 더 강하게 압축합니다",
+  "th": "ยิ่งมากยิ่งบีบแรง",
+  "vi": "Càng cao càng nén mạnh",
+  "id": "Makin besar, makin kuat menekan"
+ },
+ "f51509806": {
+  "es": "Compress — suave (unos 3:1), Limit — duro",
+  "pt": "Compress — suave (cerca de 3:1), Limit — forte",
+  "zh": "Compress — 柔和（约 3:1），Limit — 强硬",
+  "ko": "Compress — 부드럽게(약 3:1), Limit — 강하게",
+  "th": "Compress — นุ่ม (ราว 3:1), Limit — แข็ง",
+  "vi": "Compress — mềm (khoảng 3:1), Limit — cứng",
+  "id": "Compress — lembut (sekitar 3:1), Limit — keras"
+ },
+ "f71f9c12e": {
+  "es": "Nombres de otras empresas",
+  "pt": "Nomes de outras empresas",
+  "zh": "其他公司的名称",
+  "ko": "다른 회사의 이름",
+  "th": "ชื่อของบริษัทอื่น",
+  "vi": "Tên của các công ty khác",
+  "id": "Nama perusahaan lain"
+ },
+ "f7a0ee489": {
+  "es": "1176 y LA-2A son marcas de Universal Audio, OTT es de Xfer Records. Se nombran solo para describir el sonido; Red Tune no está vinculado a estas empresas",
+  "pt": "1176 e LA-2A são marcas da Universal Audio, OTT é da Xfer Records. São citados apenas para descrever o som; o Red Tune não tem ligação com essas empresas",
+  "zh": "1176 和 LA-2A 是 Universal Audio 的商标，OTT 属于 Xfer Records。提及它们只是为了描述声音；Red Tune 与这些公司无关",
+  "ko": "1176과 LA-2A는 Universal Audio의 상표이고 OTT는 Xfer Records의 제품입니다. 소리를 설명하기 위해서만 언급하며 Red Tune은 이 회사들과 관련이 없습니다",
+  "th": "1176 และ LA-2A เป็นเครื่องหมายการค้าของ Universal Audio ส่วน OTT เป็นของ Xfer Records กล่าวถึงเพื่ออธิบายเสียงเท่านั้น Red Tune ไม่มีความเกี่ยวข้องกับบริษัทเหล่านี้",
+  "vi": "1176 và LA-2A là nhãn hiệu của Universal Audio, OTT là của Xfer Records. Chúng chỉ được nhắc đến để mô tả âm thanh; Red Tune không liên quan đến các công ty này",
+  "id": "1176 dan LA-2A adalah merek dagang Universal Audio, OTT milik Xfer Records. Disebut hanya untuk menggambarkan suara; Red Tune tidak terkait dengan perusahaan-perusahaan ini"
+ },
+ "f1536a561": {
+  "es": "FET-76 (al estilo del 1176): rápido y denso, atrapa los picos al instante, ensucia un poco cuando comprime fuerte",
+  "pt": "FET-76 (no estilo do 1176): rápido e denso, pega os picos na hora, suja um pouco quando comprime forte",
+  "zh": "FET-76（参照 1176）：快速而紧密，瞬间抓住峰值，重压缩时略带颗粒感",
+  "ko": "FET-76(1176 방식): 빠르고 단단하며 피크를 즉시 잡고, 강하게 압축하면 약간 거칠어집니다",
+  "th": "FET-76 (ตามแบบ 1176): เร็วและแน่น จับพีคได้ทันที เมื่อบีบแรงจะมีความหยาบเล็กน้อย",
+  "vi": "FET-76 (theo kiểu 1176): nhanh và dày, bắt đỉnh ngay lập tức, hơi sạn khi nén mạnh",
+  "id": "FET-76 (meniru 1176): cepat dan padat, menangkap puncak seketika, sedikit kasar saat menekan kuat"
+ },
+ "fe99845ef": {
+  "es": "Opto-2A (al estilo del LA-2A, óptica y válvulas): suave y fluido, para la voz; libera en dos etapas",
+  "pt": "Opto-2A (no estilo do LA-2A, óptica e válvulas): suave e fluido, para voz; libera em duas etapas",
+  "zh": "Opto-2A（参照 LA-2A，光电与电子管）：柔和顺滑，适合人声；分两段释放",
+  "ko": "Opto-2A(LA-2A 방식, 광학과 진공관): 부드럽고 매끄러워 목소리에 좋으며 두 단계로 놓아 줍니다",
+  "th": "Opto-2A (ตามแบบ LA-2A ออปติคัลและหลอด): นุ่มนวล เหมาะกับเสียงพูด ปล่อยเป็นสองช่วง",
+  "vi": "Opto-2A (theo kiểu LA-2A, quang học và đèn): mềm và mượt, cho giọng nói; nhả theo hai giai đoạn",
+  "id": "Opto-2A (meniru LA-2A, optik dan tabung): lembut dan halus, untuk suara; melepas dalam dua tahap"
+ },
+ "f6ed9c4a5": {
+  "es": "Vari-Mu (comprimen las válvulas): el más suave, apenas comprime el sonido bajo, la compresión crece con el nivel",
+  "pt": "Vari-Mu (as válvulas comprimem): o mais suave, quase não comprime o som baixo, a compressão cresce com o nível",
+  "zh": "Vari-Mu（由电子管压缩）：最柔和，对小声几乎不压缩，压缩随电平增大",
+  "ko": "Vari-Mu(진공관이 압축): 가장 부드럽고 작은 소리는 거의 압축하지 않으며 레벨에 따라 압축이 커집니다",
+  "th": "Vari-Mu (หลอดเป็นตัวบีบ): นุ่มที่สุด แทบไม่บีบเสียงเบา การบีบเพิ่มขึ้นตามระดับเสียง",
+  "vi": "Vari-Mu (đèn tự nén): mềm nhất, gần như không nén âm nhỏ, mức nén tăng theo mức âm",
+  "id": "Vari-Mu (tabung yang menekan): paling lembut, hampir tidak menekan suara pelan, tekanan naik mengikuti level"
+ },
+ "f2feacebe": {
+  "es": "Comprime en tres bandas hacia abajo y hacia arriba a la vez: baja lo fuerte, sube los detalles suaves. Denso y brillante",
+  "pt": "Comprime em três bandas para baixo e para cima ao mesmo tempo: abaixa o que é alto, levanta os detalhes baixos. Denso e brilhante",
+  "zh": "同时在三个频段向下和向上压缩：压低响的部分，拉起安静的细节。紧密而明亮",
+  "ko": "세 대역에서 아래와 위로 동시에 압축합니다. 큰 소리는 누르고 작은 디테일은 끌어올립니다. 단단하고 밝게",
+  "th": "บีบอัดสามย่านพร้อมกันทั้งลงและขึ้น กดเสียงดังลง ดึงรายละเอียดเบาขึ้น แน่นและสดใส",
+  "vi": "Nén ở ba dải, cả xuống lẫn lên cùng lúc: ép phần to xuống, kéo chi tiết nhỏ lên. Dày và sáng",
+  "id": "Menekan di tiga pita, ke bawah dan ke atas sekaligus: menurunkan yang keras, menaikkan detail yang pelan. Padat dan cerah"
+ },
+ "fc33d2749": {
+  "es": "Densidad",
+  "pt": "Densidade",
+  "zh": "密度",
+  "ko": "밀도",
+  "th": "ความแน่น",
+  "vi": "Độ dày",
+  "id": "Kepadatan"
+ },
+ "ffa610797": {
+  "es": "Cuánto sonido procesado: 100 % — solo él, menos — queda el original al lado",
+  "pt": "Quanto som processado: 100 % — só ele, menos — o original fica ao lado",
+  "zh": "处理后声音的比例：100 % — 只有它，更少 — 原声保留在旁",
+  "ko": "처리된 소리의 양: 100 % — 처리된 소리만, 낮추면 — 원래 소리가 함께 남습니다",
+  "th": "ปริมาณเสียงที่ผ่านการประมวลผล: 100 % — มีแต่เสียงนั้น น้อยลง — มีเสียงต้นฉบับอยู่ข้างกัน",
+  "vi": "Bao nhiêu âm đã xử lý: 100 % — chỉ có nó, ít hơn — âm gốc vẫn ở bên cạnh",
+  "id": "Seberapa banyak suara olahan: 100 % — hanya itu, lebih sedikit — suara asli tetap ada di sampingnya"
+ },
+ "f3e6e1fd5": {
+  "es": "La velocidad de ataque y liberación de las tres bandas: menos — más rápido y agresivo, más — más suave",
+  "pt": "A velocidade de ataque e liberação das três bandas: menos — mais rápido e agressivo, mais — mais suave",
+  "zh": "三个频段的启动和释放速度：更小 — 更快更激进，更大 — 更平滑",
+  "ko": "세 대역 모두의 어택과 릴리스 속도: 낮추면 — 더 빠르고 공격적, 높이면 — 더 부드럽게",
+  "th": "ความเร็วแอทแทคและรีลีสของทั้งสามย่าน: น้อยลง — เร็วและดุดันขึ้น มากขึ้น — นุ่มขึ้น",
+  "vi": "Tốc độ attack và release của cả ba dải: ít hơn — nhanh và dữ hơn, nhiều hơn — mượt hơn",
+  "id": "Kecepatan attack dan release ketiga pita: lebih kecil — lebih cepat dan agresif, lebih besar — lebih halus"
+ },
+ "f0d14f67a": {
+  "es": "Entrada",
+  "pt": "Entrada",
+  "zh": "输入",
+  "ko": "입력",
+  "th": "อินพุต",
+  "vi": "Đầu vào",
+  "id": "Input"
+ },
+ "f3f5d3cec": {
+  "es": "Cuánto sonido entra en la compresión: más comprime más fuerte y sube más lo suave",
+  "pt": "Quanto som entra na compressão: mais comprime mais forte e levanta mais o que é baixo",
+  "zh": "进入压缩的声音有多少：越大压缩越强，安静部分也被拉得越高",
+  "ko": "압축에 들어가는 소리의 양: 높이면 더 강하게 누르고 작은 소리를 더 끌어올립니다",
+  "th": "ปริมาณเสียงที่ป้อนเข้าการบีบ: มากขึ้นจะบีบแรงขึ้นและดึงเสียงเบาขึ้นมากขึ้น",
+  "vi": "Bao nhiêu âm đi vào phần nén: nhiều hơn thì nén mạnh hơn và kéo âm nhỏ lên nhiều hơn",
+  "id": "Seberapa banyak suara masuk ke penekanan: lebih besar menekan lebih kuat dan menaikkan bagian pelan lebih tinggi"
+ },
+ "f91ea3187": {
+  "es": "El nivel después de “Densidad”",
+  "pt": "O nível depois de “Densidade”",
+  "zh": "“密度”之后的电平",
+  "ko": "“밀도” 이후의 레벨",
+  "th": "ระดับเสียงหลัง “ความแน่น”",
+  "vi": "Mức âm sau “Độ dày”",
+  "id": "Level setelah “Kepadatan”"
+ },
+ "f4d97aaaf": {
+  "es": "Arriba",
+  "pt": "Para cima",
+  "zh": "向上",
+  "ko": "위로",
+  "th": "ขึ้น",
+  "vi": "Lên",
+  "id": "Naik"
+ },
+ "f943b6c95": {
+  "es": "Cuánto se sube lo suave: detalles, colas, respiraciones",
+  "pt": "Quanto o que é baixo é levantado: detalhes, caudas, respirações",
+  "zh": "安静部分被拉起多少：细节、尾音、呼吸",
+  "ko": "작은 소리를 얼마나 끌어올릴지: 디테일, 꼬리, 숨소리",
+  "th": "ดึงเสียงเบาขึ้นเท่าไร: รายละเอียด หางเสียง เสียงหายใจ",
+  "vi": "Kéo âm nhỏ lên bao nhiêu: chi tiết, phần đuôi, tiếng thở",
+  "id": "Seberapa banyak bagian pelan dinaikkan: detail, ekor suara, napas"
+ },
+ "fb17f4535": {
+  "es": "Abajo",
+  "pt": "Para baixo",
+  "zh": "向下",
+  "ko": "아래로",
+  "th": "ลง",
+  "vi": "Xuống",
+  "id": "Turun"
+ },
+ "f43071508": {
+  "es": "Cuánto se baja lo fuerte",
+  "pt": "Quanto o que é alto é abaixado",
+  "zh": "响的部分被压低多少",
+  "ko": "큰 소리를 얼마나 누를지",
+  "th": "กดเสียงดังลงเท่าไร",
+  "vi": "Ép âm to xuống bao nhiêu",
+  "id": "Seberapa banyak bagian keras diturunkan"
+ },
+ "f77bf1501": {
+  "es": "Dónde terminan los graves y empiezan los agudos: los medios quedan entre ellos",
+  "pt": "Onde terminam os graves e começam os agudos: os médios ficam entre eles",
+  "zh": "低频在哪里结束、高频从哪里开始：中频在两者之间",
+  "ko": "저음이 끝나고 고음이 시작되는 곳: 그 사이가 중음입니다",
+  "th": "จุดที่ย่านต่ำสิ้นสุดและย่านสูงเริ่ม ย่านกลางอยู่ระหว่างนั้น",
+  "vi": "Nơi dải trầm kết thúc và dải cao bắt đầu: dải trung nằm giữa hai dải",
+  "id": "Tempat nada rendah berakhir dan nada tinggi dimulai: nada tengah ada di antaranya"
+ },
+ "f3fe8fb45": {
+  "es": "Nivel de la banda por debajo de",
+  "pt": "Nível da banda abaixo de",
+  "zh": "以下频段的电平：",
+  "ko": "다음 아래 대역의 레벨:",
+  "th": "ระดับเสียงของย่านที่ต่ำกว่า",
+  "vi": "Mức âm của dải dưới",
+  "id": "Level pita di bawah"
+ },
+ "ff53e8019": {
+  "es": "Nivel de la banda de",
+  "pt": "Nível da banda de",
+  "zh": "频段电平，从",
+  "ko": "다음 대역의 레벨:",
+  "th": "ระดับเสียงของย่านจาก",
+  "vi": "Mức âm của dải từ",
+  "id": "Level pita dari"
+ },
+ "f5caf8eb9": {
+  "es": "Nivel de la banda por encima de",
+  "pt": "Nível da banda acima de",
+  "zh": "以上频段的电平：",
+  "ko": "다음 위 대역의 레벨:",
+  "th": "ระดับเสียงของย่านที่สูงกว่า",
+  "vi": "Mức âm của dải trên",
+  "id": "Level pita di atas"
+ },
+ "f78897b71": {
+  "es": "El efecto es de una versión anterior: “Densidad” funcionará después de reiniciar el sonido de Windows",
+  "pt": "O efeito é de uma versão anterior: “Densidade” funcionará depois que o som do Windows reiniciar",
+  "zh": "效果组件是旧版本：重启 Windows 声音后“密度”才会生效",
+  "ko": "효과가 이전 빌드입니다. Windows 사운드를 다시 시작하면 “밀도”가 작동합니다",
+  "th": "เอฟเฟกต์เป็นรุ่นเก่า “ความแน่น” จะทำงานหลังจากรีสตาร์ทเสียงของ Windows",
+  "vi": "Hiệu ứng là bản cũ: “Độ dày” sẽ hoạt động sau khi âm thanh Windows khởi động lại",
+  "id": "Efeknya versi lama: “Kepadatan” akan bekerja setelah suara Windows dimulai ulang"
+ },
+ "f88812145": {
+  "es": "graves",
+  "pt": "graves",
+  "zh": "低频",
+  "ko": "저음",
+  "th": "ย่านต่ำ",
+  "vi": "trầm",
+  "id": "rendah"
+ },
+ "fce69b975": {
+  "es": "medios",
+  "pt": "médios",
+  "zh": "中频",
+  "ko": "중음",
+  "th": "ย่านกลาง",
+  "vi": "trung",
+  "id": "tengah"
+ },
+ "f2bdce97f": {
+  "es": "agudos",
+  "pt": "agudos",
+  "zh": "高频",
+  "ko": "고음",
+  "th": "ย่านสูง",
+  "vi": "cao",
+  "id": "tinggi"
+ }
+}

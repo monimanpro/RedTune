@@ -37,14 +37,24 @@
 // arithmetic, its `check` compares the two). On the user's take: one cut 94 Hz wide in the middle, 90 % of them under
 // a tenth of an octave. What it does not do: it works in the moment, so a lasting resonance is taken only while it
 // stands out of the voice around it (about a sixth of an added narrow peak at «Сила» 50 on the bench).
+// 30.11 (the user: «повысим до уровня soothe», measured against Soothe 2 on his own take: the same idea, the same share of
+// the voice under a cut, but over 2 kHz Soothe's cuts were three times narrower, 0.007 octaves against 0.021, our
+// 47 Hz bins being the limit, and a point of the curve raised by 6 dB cut about three times deeper there, ours twice):
+// the effect cuts in a frame of its own, 1920 samples overlapping by three quarters, padded to 2048 (bins of 23 Hz;
+// 20 ms more of the path's delay), the triangle and the spread of a line narrower with it; the curve scales the cut
+// x3 per 6 dB; «Сила» 50 = about Soothe's depth 3, 100 its depth 6. On the take: 50 takes -0.19 dB (Soothe d3 -0.23),
+// 100 takes -0.31 (d6 -0.33). What stays different, on purpose: a raised point of Soothe's also lowers what counts as
+// standing out, so it cuts there even what does not stand out (-2.6 dB at 5 kHz at d3, ours -0.9) — the band cut the
+// user turned down on 28.11 («просто нормальный занижатор резонансов, а не всю частоту»; the bench holds it: TestReso);
+// and ours moves 0.44 dB a frame where it cuts, Soothe's 0.24 (its attack and release by its own «fast»).
 // Nothing here allocates, locks or waits.
 #pragma once
 #include <math.h>
 #include <string.h>
 #include <stdint.h>
 
-#define RTR_BINS  513
-#define RTR_FFT   1024
+#define RTR_BINS  1025          /* 30.11 (the user: «повысим до уровня soothe»): cut in a frame of 2048 (23 Hz), was 1024 (47 Hz) */
+#define RTR_FFT   2048
 #define RTR_PTS   6             /* the sensitivity curve's points */
 #define RTR_HZ    (48000.0 / RTR_FFT)
 #define RTR_N4    4096          /* the long window */
@@ -93,7 +103,7 @@ struct RtReso
     /* the settings as they came (Set), and what is made of them */
     float ptType[RTR_PTS], ptHz[RTR_PTS], ptDb[RTR_PTS], ptQ[RTR_PTS];
     float depth, sharp, attMs, relMs; bool made;
-    float gate[RTR_K4];                     /* what the sensitivity curve makes of a cut at every line: x2 per 6 dB up, 0 beyond its cuts */
+    float gate[RTR_K4];                     /* what the sensitivity curve makes of a cut at every line: x3 per 6 dB up, 0 beyond its cuts */
     float thr, slope, aa, ar, spr;
     RtrBox4 broad;
     /* the long window's transform */
@@ -151,8 +161,9 @@ struct RtReso
             for (int k = 0; k < RTR_K4; k++)
             {
                 const double sv = Curve(type, hz, db, q, k * 48000.0 / RTR_N4);
-                double g = pow(2.0, sv / 6.0), in = (sv + 12.0) / 3.0;          /* fading out from 9 dB down to 12 */
-                if (g > 4) g = 4;
+                /* 30.11 (measured against Soothe 2: its +6 dB point cut about three times deeper, ours twice): x3 per 6 dB */
+                double g = pow(3.0, sv / 6.0), in = (sv + 12.0) / 3.0;          /* fading out from 9 dB down to 12 */
+                if (g > 6) g = 6;
                 gate[k] = (float)(g * (in < 0 ? 0 : in > 1 ? 1 : in));
             }
         }
@@ -161,11 +172,14 @@ struct RtReso
             sharp = shp;
             const double t = (shp < 0 ? 0 : shp > 100 ? 100 : shp) / 100.0;
             broad.Make(pow(0.4, t), RTR_MB);
-            spr = (float)(7.0 - 3.0 * t);
+            spr = (float)(2.5 - 1.0 * t);   /* 30.11: lines to each side, narrower with the finer frame (a bin is two lines now) */
         }
         depth = dep; attMs = att; relMs = rel;
         const double d = (dep < 0 ? 0 : dep > 100 ? 100 : dep) / 100.0;
-        thr = (float)(5.0 - 5.0 * d); slope = (float)(0.7 + 0.5 * d);
+        /* 30.11 (measured against Soothe 2's factory preset on the user's take): «Сила» 50 takes what its depth 3 takes,
+           100 about its depth 6; under 50 the old way down to nothing */
+        if (d <= 0.5) { thr = (float)(5.0 - 8.5 * d); slope = (float)(0.7 + 0.85 * d); }
+        else { thr = (float)(0.75 - 1.5 * (d - 0.5)); slope = (float)(1.125 + 1.0 * (d - 0.5)); }
         aa = att > 0 ? (float)exp(-10.0 / att) : 0.f; ar = rel > 0 ? (float)exp(-10.0 / rel) : 0.f;
         made = true;
     }
@@ -235,7 +249,7 @@ struct RtReso
         for (int k = 0; k < RTR_K4; k++)
         {
             float m = W[k];
-            for (int d = 1; d <= 2; d++) { if (k - d >= 0 && W[k - d] > m) m = W[k - d]; if (k + d < RTR_K4 && W[k + d] > m) m = W[k + d]; }
+            for (int d = 1; d <= 1; d++) { if (k - d >= 0 && W[k - d] > m) m = W[k - d]; if (k + d < RTR_K4 && W[k + d] > m) m = W[k + d]; }   /* 30.11: one line to each side (was two): the finer frame cuts narrower */
             G[k] = m > 1e-4f ? expf(-0.23025851f * m) : 1.f;
         }
         const float a = (float)amt; const int reach = (int)ceilf(spr) - 1;

@@ -36,22 +36,45 @@
 //   the sound as it comes in, over the last 20 ms, BEFORE the pre-gain and the equalizer (a raised bass must not drive
 //   the gain of everything else), and the sound itself is 10 ms late against that meter, so the gain has moved by the
 //   time a loud moment arrives. A sine's level reads as its peak: the threshold means what the meters show.
-// Limiter (rebuilt 19.11 so that it is not heard working; the bench measures it, TestLimiterQuality):
+// Limiter (rebuilt 30.11 after measuring A.O.M. Invisible Limiter LL on a track the user exported from FL: at the same
+//   ceiling it kept the track 2.2 dB louder than our 19.11 limiter. It touches nothing but the peak: the gain dips for
+//   about a millisecond around it, between peaks the sound is left alone. Ours was 5 ms ahead, let go in 30 ms and had
+//   a slow part under that, so on dense music it stood 2 dB down all the time. Measured with
+//   RedTune-devtools\sound\limab, limab.exe cmp):
 //   - it looks at the real wave, not only at the samples: three more points between every two samples (a 4x
-//     interpolation), because a wave can top 3 dB over its samples and the converter would clip it there;
-//   - the sound is 5 ms late, the gain for a peak is held for those 5 ms before it and turned towards it through two
-//     running means in a row, a smooth S-shaped move instead of a ramp with corners;
-//   - letting go follows the music: a fast part (30 ms) for a single hit, and under it a slow part that learns how much
-//     is being taken off all the time (0.4 s to learn, 1.5 s to forget). On a dense loud passage the gain then rests on
-//     the slow part and does not ride every wave of the bass, which is what was heard as a rasp.
+//     interpolation, 32 taps), because a wave can top 3 dB over its samples and the converter would clip it there;
+//   - each channel alone (as AOM's L/R), 0.5 ms ahead: the gain for a peak is held for that before it and turned
+//     towards it through two running means in a row, and let go at once after it, the means shaping the way back;
+//   - what AOM does not do: a wave whose crests all top the ceiling (a loud bass note: crests at even gaps up to 25 ms)
+//     or a crest that lasts over 3 ms (a loud high tone) is held, the gain standing still across it and let go over
+//     four of its periods, so a held note comes out unbent instead of clipped. On the user's track: as loud as AOM
+//     (−13.83 LUFS against −13.60, AOM's true peak 0.2 dB over its ceiling), as clean overall, 3 dB cleaner above 2 kHz.
 //   No sample leaves above the ceiling (see the proof in Chunk below).
-// The sound is always late by the two look-aheads (10 ms + 5 ms), switched on or off, so switching never jumps in time.
+// The sound is always late by the two look-aheads (10 ms + 0.8 ms), switched on or off, so switching never jumps in time.
 // 21.11, the compressor's character (the user): how it squeezes, on all its parts —
-//   clean (VCA): as above; FET: attack three times faster, a hard knee (1.5 dB at most);
-//   optical: attack 2.5 times slower, a soft knee (10 dB at least) and a release in two stages, half of it fast (60 ms)
-//   and half slow (0.4 s, up to 3 s the longer and deeper it has been squeezing: a photocell's memory);
-//   vari-mu (tube): no fixed ratio: it starts 6 dB under the threshold and its slope eases from 1:1 to the ratio set
-//   over 24 dB (a smoothstep, integrated: the curve itself stays smooth), attack and release 1.5 times slower.
+//   clean (VCA): as above;
+//   30.11 (the user: «насколько мы далеки от 76 и 2А… мб сразу ебанешь их сам, как они работают»): FET and optical are
+//   now models of the two, both compressors alike (RtdChr, ChrStep), instead of the clean one with other times:
+//   FET = the 1176: no 20 ms power, the peak of the sound in hand (no look-ahead, as the box), and FEEDBACK: the gain is
+//     asked by the level that goes OUT (the input's level plus the gain now), solved per sample (implicitly, so the
+//     loop is stable at any speed); the same static curve, but the squeeze builds springily and is faster the higher
+//     the ratio; attack ten times faster than set (20..800 us on the box: 10 ms set = 1 ms), its own knee, softer at low
+//     ratios (24/ratio dB, 1.5 at least: 6 dB at 4:1, 1.5 at 20:1, as its curves; none to set), the release stretched by up to 2.5x after a long deep
+//     squeeze (program dependent), and the FET's own bend: a 2nd harmonic that grows with the reduction (0.5 % at
+//     10 dB down at -10 dBFS), its DC taken off;
+//   optical = the LA-2A's T4 cell: the sound going out lights a panel (0.5 ms up, 5 ms down), the panel a photoresistor
+//     whose conductance follows (light / (threshold + 6 dB)) ^ (ratio - 1) — a knee as soft as the box's, the ratio set
+//     reached high over the threshold — with an attack of 10 ms (its own: none to set) and the release in two
+//     halves (each carries half of the reduction in dB): one in 60 ms, one in 0.5 s, up to 5 s the longer and deeper it
+//     has been squeezing (the cell's memory); gain = 1 / (1 + conductance). Feedback too: the light is the sound after the gain;
+//   vari-mu (tube): 30.11 (the user: «сделай» the vari-mu a model too) after the Fairchild 670, whose tubes themselves
+//     squeeze: FEEDBACK as the 1176 model (the level going out, solved per sample), no ratio to set: it starts 6 dB
+//     under the threshold and its output-referenced slope eases from 0 to 7 (from 1:1 to 8:1 on the input) over 32 dB
+//     (a smoothstep, integrated: the curve stays smooth); the box's Time Constant 1..6 instead of attack and release
+//     (kept in the part's knee word: 4 x TC): 0.2 ms / 0.3 s, 0.2 ms / 0.8 s, 0.4 ms / 2 s, 0.4 ms / 5 s, and two
+//     automatic ones, 0.2 ms / 2..10 s and 0.4 ms / 0.3..25 s, the release sliding from the fast to the slow time the
+//     longer and deeper it has been squeezing; and the push-pull tube's bend: mostly a 3rd harmonic, growing with the
+//     reduction.
 // 21.11, the second compressor (the user, for microphones: two in a row; «both alike, the main one with the limiter
 //   last»): first in the chain, on each frame as it comes (before the look-ahead line, so the gate, the equalizer and the
 //   main compressor all get what it lets out, and the main one's level is read from it), in up to three parts split as
@@ -65,6 +88,14 @@
 //   left an image of a high tone that the saturation mixed back into the hearing; a 97-tap filter down) so new harmonics
 //   above the top do not fold back; off, the sound goes through a plain delay of the same 28 samples, and the untouched
 //   sound for the on/off glide is delayed alike (also on the idle path), so the effect is always 28 samples later.
+// 30.11, OTT (the user: «го», after Xfer OTT, itself Ableton's Multiband Dynamics preset «OTT»): right before the
+//   limiter, the sound in three parts (Linkwitz-Riley at 88.3 Hz and 2.5 kHz), each part's peak over all channels
+//   followed with the preset's attack and release (bass 47.8 / 282 ms, middle 22.4 / 282, top 13.5 / 132; «Time»
+//   scales them), the preset's 5.2 dB in; above "Above" (-33.8 / -30.2 / -35.5 dB) it is pushed down at 66.7:1 /
+//   66.7:1 / no limit, below "Below" (-40.8 / -41.8 / -40.8 dB) pulled up at 4.17:1 (at most 30 dB), then the preset's
+//   gains (+10.3 / +5.7 / +10.3 dB) and the user's L/M/H; «Вверх» / «Вниз» scale the two squeezes, «Глубина» mixes each
+//   part's processed sound with its plain sound, «Вход» drives the squeeze, «Выход» the whole. The preset's numbers as
+//   published for it (not by Ableton); detection by peak.
 #pragma once
 #include <math.h>
 #include <string.h>
@@ -92,10 +123,23 @@
 
 #define RTD_MAXCH   8
 #define RTD_CHUNK   32          /* the settings glide in steps of this many samples */
-#define RTD_LOOK    240         /* limiter look-ahead window, samples at 48 kHz (scaled with the rate): 5 ms */
-#define RTD_MAXLOOK 1024
-#define RTD_TPTAPS  12          /* the wave between the samples: taps per point of the 4x interpolation */
-#define RTD_TPLATE  6           /* ...and how many samples late its points come */
+#define RTD_LOOK    24          /* limiter look-ahead window, samples at 48 kHz (scaled with the rate): 0.5 ms (30.11) */
+#define RTD_MAXLOOK 256
+#define RTD_TPTAPS  32          /* the wave between the samples: taps per point of the 4x interpolation */
+#define RTD_TPLATE  16          /* ...and how many samples late its points come */
+#define RTD_LHOLD   0.025       /* 30.11, the limiter: the longest gap (s) between two crests of a wave it holds the gain across */
+#define RTD_LMERGE  0.0015      /* ...crossings closer than this (s) are one crest */
+#define RTD_LLONG   0.003       /* ...a crest that lasts longer (s) is a loud tone: held too */
+#define RTD_LRUN    3           /* ...crests at even gaps before it holds */
+#define RTD_OTTXO1  88.3        /* 30.11, OTT: its crossovers, Hz (Xfer's, where they stand unless moved: ottXo1 / ottXo2) */
+#define RTD_OTTXO2  2500.0
+#define RTD_OTTIN   5.2         /* ...the preset's gain into each part, dB */
+#define RTD_OTTUPMAX 30.0       /* ...the most the upward squeeze may lift a part, dB (silence stays silence either way) */
+/* ...the preset's numbers per part (the bass, the middle, the top): the downward threshold and ratio ("Above"), the
+   upward threshold ("Below", ratio 4.17 everywhere), attack and release in ms, the gain after, dB */
+static const double rtd_ottTA[3] = { -33.8, -30.2, -35.5 }, rtd_ottRA[3] = { 66.7, 66.7, 1e9 };
+static const double rtd_ottTB[3] = { -40.8, -41.8, -40.8 }, rtd_ottRB = 4.17;
+static const double rtd_ottAt[3] = { 47.8, 22.4, 13.5 }, rtd_ottRe[3] = { 282, 282, 132 }, rtd_ottMk[3] = { 10.3, 5.7, 10.3 };
 #define RTD_WIN     960         /* the compressor's level: mean power of the last 20 ms (samples at 48 kHz) */
 #define RTD_MAXWIN  4096
 #define RTD_AHEAD   480         /* the compressor's look-ahead: the sound is 10 ms late against the level */
@@ -110,6 +154,8 @@
 #define RTD_NSHIST  6           /* the untouched blocks kept: the network's output stands for the one 2 back */
 #define RTD_FFT     1024        /* the reverb remover's frame: 960 samples (20 ms) padded to 1024 */
 #define RTD_FWIN    960
+#define RTD_RFFT    2048        /* 30.11: the path's frame since: 1920 samples (40 ms, four blocks, overlapping by three quarters) padded to 2048 */
+#define RTD_RWIN    1920
 #define RTD_BINS    513
 #define RTD_DRRUN   160         /* the longest decay looked at, frames */
 #define RTD_CDLY    28          /* 21.11: the colour's delay, samples: 16 of the interpolation up, 12 of the filter down */
@@ -213,7 +259,7 @@ static inline void rtd_sanitize(RtaParams* p, double rate)
     p->c2Mix = rtd_clamp(p->c2Mix, 0.f, 100.f, 100.f);
     p->c2Char = (float)(int)rtd_clamp(p->c2Char, 0.f, 3.f, 2.f);
     { int n = p->lowCutSlope == p->lowCutSlope ? (int)p->lowCutSlope : 0; p->lowCutSlope = (float)(n < 1 || n > RTD_SLOPES ? 2 : n); }
-    for (int i = 0; i < 7; i++) p->spare2[i] = 0;
+    for (int i = 0; i < (int)(sizeof(p->spare2) / sizeof(p->spare2[0])); i++) p->spare2[i] = 0;   /* 30.11: by its size (OTT took words of it) */
     /* 28.11, the resonance suppressor: settings written before it (all zero) get its defaults */
     if (!(p->rsPts[0].freq > 0))
     {
@@ -230,24 +276,67 @@ static inline void rtd_sanitize(RtaParams* p, double rate)
     p->rsDepth = rtd_clamp(p->rsDepth, 0.f, 100.f, 50.f); p->rsSharp = rtd_clamp(p->rsSharp, 0.f, 100.f, 50.f);
     p->rsAttackMs = rtd_clamp(p->rsAttackMs, 0.f, 200.f, 10.f); p->rsReleaseMs = rtd_clamp(p->rsReleaseMs, 10.f, 1000.f, 120.f);
     p->rsLearn = rtd_clamp(p->rsLearn, 0.f, 100.f, 100.f);
-    for (int i = 0; i < 7; i++) p->spare3[i] = 0;
+    /* 30.11, OTT: a program that does not know it leaves the words 0 (and the flag off) */
+    p->ottDepth = rtd_clamp(p->ottDepth, 0.f, 100.f, 0.f); p->ottTime = p->ottTime > 0 ? rtd_clamp(p->ottTime, 10.f, 400.f, 100.f) : 100.f;
+    p->ottInDb = rtd_clamp(p->ottInDb, -24.f, 24.f, 0.f); p->ottOutDb = rtd_clamp(p->ottOutDb, -24.f, 24.f, 0.f);
+    p->ottUp = rtd_clamp(p->ottUp, 0.f, 100.f, 0.f); p->ottDown = rtd_clamp(p->ottDown, 0.f, 100.f, 0.f);
+    p->ottXo1 = p->ottXo1 > 0 ? rtd_clamp(p->ottXo1, 30.f, 1000.f, (float)RTD_OTTXO1) : (float)RTD_OTTXO1;
+    p->ottXo2 = p->ottXo2 > 0 ? rtd_clamp(p->ottXo2, 200.f, 12000.f, (float)RTD_OTTXO2) : (float)RTD_OTTXO2;
+    if (p->ottXo2 < p->ottXo1 * 2) p->ottXo2 = p->ottXo1 * 2 > 12000.f ? 12000.f : p->ottXo1 * 2;
+    if (p->ottXo1 > p->ottXo2 / 2) p->ottXo1 = p->ottXo2 / 2;
+    p->ottLowDb = rtd_clamp(p->ottLowDb, -24.f, 24.f, 0.f); p->ottMidDb = rtd_clamp(p->ottMidDb, -24.f, 24.f, 0.f); p->ottHighDb = rtd_clamp(p->ottHighDb, -24.f, 24.f, 0.f);
+    for (int i = 0; i < (int)(sizeof(p->spare3) / sizeof(p->spare3[0])); i++) p->spare3[i] = 0;   /* 30.11: by its size (OTT took words of it) */
 }
 
 /* 21.11: the gain (dB, <= 0) a level asks of a compressor of a character: threshold, slope (1/ratio - 1), knee (dB);
    the same formulas as RtDsp::Want and WantC (the first compressor, whose level comes as a power sum) */
+static inline double rtd_optostatic(double lvl, double thr, double ratio);   /* 30.11: below */
+/* 30.11, the vari-mu model's curve, output-referenced: the reduction (dB, <= 0) the level going out asks, and its slope */
+static inline double rtd_vmout(double lo, double thr, double* d)
+{
+    const double smax = 7, over = lo - thr + 6;
+    if (over <= 0) { if (d) *d = 0; return 0; }
+    const double W = 32, t = over / W;   /* the slope eases in over 32 dB: about 2.3:1 near the threshold, 3.5:1 high over it */
+    if (t < 1) { if (d) *d = -smax * (3 * t * t - 2 * t * t * t); return -smax * W * (t * t * t - t * t * t * t / 2); }
+    if (d) *d = -smax; return -smax * W * (0.5 + (t - 1));
+}
+/* ...and the reduction a steady level settles at (gr = out(lvl + gr), by halving: out' <= 0) (src\AudioFx.cs CharGr) */
+static inline double rtd_vmstatic(double lvl, double thr)
+{
+    double lo = -80, hi = 0;
+    for (int i = 0; i < 50; i++) { double x = 0.5 * (lo + hi); if (x - rtd_vmout(lvl + x, thr, 0) > 0) hi = x; else lo = x; }
+    return 0.5 * (lo + hi);
+}
 static inline double rtd_want(double lvl, double thr, double slope, double knee, int chr)
 {
-    if (chr == 3)
-    {
-        double over = lvl - thr + 6; if (over <= 0) return 0;
-        double t = over / 24, S = t < 1 ? t * t * t - t * t * t * t / 2 : 0.5 + (t - 1);
-        return slope * 24 * S;
-    }
-    if (chr == 1 && knee > 1.5) knee = 1.5; else if (chr == 2 && knee < 10) knee = 10;
+    if (chr == 3) return rtd_vmstatic(lvl, thr);   /* 30.11: the vari-mu model (no ratio to set) */
+    if (chr == 2) return rtd_optostatic(lvl, thr, 1.0 / (1.0 + slope));
+    if (chr == 1) { knee = 24.0 * (1.0 + slope); if (knee < 1.5) knee = 1.5; }   /* 24 / ratio: the 1176's own (no knee to set) */
     double over = lvl - thr;
     if (2 * over < -knee) return 0;
     if (knee > 0 && 2 * over <= knee) { double t = over + knee * 0.5; return slope * t * t / (2 * knee); }
     return slope * over;
+}
+
+/* 30.11, the state of one part of a compressor in the FET (1176) or optical (LA-2A) character: e the reduction now
+   (dB, <= 0), m the memory (how long and deep it has squeezed: 0..1), g the cell's gain, lt the panel's light, cF / cS
+   the cell's two halves, dB each (the reduction its conductance asks, each half following it at its own speed) */
+struct RtdChr { double e, m, g, lt, cF, cS; };
+static inline void rtd_chrfrom(RtdChr* s, double e)   /* a character entered: it starts where the envelope is */
+{
+    s->e = e > 0 ? 0 : e; s->m = 0; s->g = exp(0.11512925464970228 * s->e); s->lt = 0; s->cF = s->cS = s->e;
+}
+
+/* 30.11, the static curve of the optical character (src\AudioFx.cs CharGr draws it from the same): the gain g that a
+   steady tone of peak level lvl settles at, g = 1 / (1 + (g * A / L0) ^ (ratio - 1)), A the tone's peak, L0 the
+   threshold + 6 dB. Returned in dB */
+static inline double rtd_optostatic(double lvl, double thr, double ratio)
+{
+    const double A = exp(0.11512925464970228 * lvl), L0 = exp(0.11512925464970228 * (thr + 6)), gam = ratio - 1;
+    if (gam <= 0) return 0;
+    double lo = 0, hi = 1;
+    for (int i = 0; i < 50; i++) { double g = 0.5 * (lo + hi), c = exp(gam * log(g * A / L0 + 1e-30)); if (g * (1 + c) > 1) hi = g; else lo = g; }
+    return 8.685889638065037 * log(0.5 * (lo + hi));
 }
 
 struct RtdCoef { double a1, a2, a3, m0, m1, m2; };
@@ -392,18 +481,31 @@ struct RtDsp
     /* limiter */
     int look;                       /* window, samples */
     int dlen;                       /* the delay line: window + RTD_TPLATE (the sound is dlen-1 samples late) */
-    float delay[RTD_MAXCH][RTD_MAXLOOK + 8];
-    float dry[RTD_MAXCH][RTD_MAXLOOK + 8];  /* the untouched sound delayed alike, for the glide between on and off */
+    float delay[RTD_MAXCH][RTD_MAXLOOK + RTD_TPLATE + 8];
+    float dry[RTD_MAXCH][RTD_MAXLOOK + RTD_TPLATE + 8];  /* the untouched sound delayed alike, for the glide between on and off */
     int dpos;
-    float gq[RTD_MAXLOOK]; uint32_t gqi[RTD_MAXLOOK]; int gqHead, gqTail, gqN; /* lowest gain of the window: values rising from head to tail */
-    float box1[RTD_MAXLOOK], box2[RTD_MAXLOOK]; int len1, len2, b1i, b2i; double b1sum, b2sum;   /* the two running means of the gain */
-    double limF, limS;              /* dB being taken off: the fast part (what goes out) and the slow part under it */
-    double aLimFast, aLimSA, aLimSR;
-    float tk[3][RTD_TPTAPS];        /* the interpolation: three points between two samples */
-    float th[RTD_MAXCH][16]; int thi;   /* the last 16 samples of each channel */
+    /* 30.11: each channel limited alone. gq: the lowest need of the window (values rising from head to tail); box1/2:
+       the two running means of the gain; rel: dB taken off; the crests: when the last one started (lastOn) and the
+       last sample over the ceiling (lastOver), the gap before it, how many came at even gaps (run) and the longest of
+       those gaps (per: the wave's period), how deep the last and this crest went; held: the gain is let go slowly */
+    struct Lim
+    {
+        float gq[RTD_MAXLOOK]; uint32_t gqi[RTD_MAXLOOK]; int gqHead, gqTail, gqN;
+        float box1[RTD_MAXLOOK], box2[RTD_MAXLOOK]; int b1i, b2i; double b1sum, b2sum;
+        double rel, aRh, prevCrest, curCrest; int aRhPer; bool held;
+        uint32_t lastOn, lastOver, crestStart; int gap, per, run;
+    } lim[RTD_MAXCH];
+    int len1, len2, limHmax, limMerge, limLong;
+    double aLimFast;
+    float tk[3][RTD_TPTAPS];        /* the interpolation: three points between two samples (stored reversed) */
+    float th[RTD_MAXCH][128]; int thi;  /* the last 64 samples of each channel, written twice (a filter's window is one run of memory) */
     /* 21.11, the character: the attack and release of each part as the character has them; the optical's two stages
        and memory per envelope ([0] env, [1] envL, [2] envH, [3] envM, [4] envT) */
     int chr, chrWas; double cAtt[3], cRel[3], opRelF, opMemA, opF[5], opS[5], opM[5];
+    /* 30.11: the FET and optical models (see the head of the file): the five envelopes' states ([0] env, [1] envL,
+       [2] envH, [3] envM, [4] envT) and the second compressor's three; per part the FET's attack and release and the
+       cell's attack; the panel's two speeds, the FET memory's two; the FET bend's DC blocker per channel */
+    RtdChr chS[5], c2S5[3]; double fAt[3], fRe[3], oAt[3], f2At[3], f2Re[3], o2At[3], panUp, panDn, fMemUp, fMemDn, fdX[RTD_MAXCH], fdY[RTD_MAXCH], fdA;
     /* 21.11, the second compressor: its level (power over ~10 ms), gain (dB), coefficients, the optical's stages, the
        switch's glide, the gain after (linear, gliding), the deepest of the chunk for the meter */
     /* the second compressor's crossovers (made for c2Hz1/c2Hz2) and their states, the parts it works in now (n2), each
@@ -455,11 +557,19 @@ struct RtDsp
     RtNet own, ownR; double ownDn, ownRm, ownTn; bool nsRoom2;
 #endif
     float toneLoNow, toneHiNow;     /* what the tone's answer does now, dB: under 280 Hz, 5..12 kHz (the meters) */
+    /* 30.11, OTT: its two crossovers and their states (the bass through the second one's all-pass), each part's envelope
+       (linear peak), attack and release (for the time they were made for), the switch's glide, and the meters: the mean
+       squeeze of each part over the block, dB */
+    RtdXo ottX1, ottX2; double ottW1[3][RTD_MAXCH][2], ottW2[3][RTD_MAXCH][2], ottWa[3][RTD_MAXCH][2];
+    double ottEnv[3], ottPk[3], ottAt[3], ottRe[3], ottTimeWas, ottMix, ottHz1, ottHz2; float ottGrNow[3];
     double rmTo, tnTo; bool drNet;      /* the room by the network: its strength, and that the network hears the room's time */
     float nsNet[RTD_NSBLOCK]; double dnMix, dnTo; bool drEst, nsNoNet; /* nsNoNet: the bench, the path without the network */
     /* the frame (the plain reverb remover's until 29.11): the resonance suppressor's, and the room's time without the network */
     float drWin[RTD_FWIN], drCos[RTD_FFT / 2], drSin[RTD_FFT / 2]; uint16_t drRev[RTD_FFT];
     float drRe[RTD_FFT], drIm[RTD_FFT], drPrev[RTD_NSBLOCK], drOlap[RTD_NSBLOCK];
+    /* 30.11: the path's frame for the resonance suppressor, finer: the last four blocks, their window (the square root of a
+       Hann: twice over, the four overlapping windows sum to 2), the transform's tables and the overlap-add */
+    float frWin[RTD_RWIN], frCos[RTD_RFFT / 2], frSin[RTD_RFFT / 2], frRe[RTD_RFFT], frIm[RTD_RFFT], frHist[RTD_RWIN], frOla[RTD_RWIN]; uint16_t frRev[RTD_RFFT];
     double drT60, drFloor, drLastE, drRunStart, drRunMin; bool drFloorSet, drRun;
     float drRunE[RTD_DRRUN]; int drRunN; float drTs[16]; int drTn, drTi; float drT60Meter;
     /* 28.11, the resonance suppressor (rtreso.h): it works on the reverb remover's frame, after it. rsTo: 1 on, 0 off
@@ -477,21 +587,24 @@ struct RtDsp
         memset(this, 0, sizeof(*this));
         rate = sampleRate > 8000 ? sampleRate : 48000; ch = channels < 1 ? 1 : channels > RTD_MAXCH ? RTD_MAXCH : channels;
         look = (int)(RTD_LOOK * rate / 48000.0 + 0.5); if (look < 8) look = 8; if (look > RTD_MAXLOOK) look = RTD_MAXLOOK;
-        dlen = look + RTD_TPLATE; len1 = look / 2; len2 = look - len1 + 1;   /* the two means together reach back exactly "look" samples */
-        /* a windowed sinc, 4 points per sample, 49 taps centred on tap 24: points p/4 of a sample after sample n-6 */
-        for (int p = 1; p <= 3; p++)
+        /* 30.11: the mean reaches back look-1 samples, the sound is look+RTD_TPLATE-1 late (dlen-1): sample m is looked
+           at in need[m+RTD_TPLATE] and goes out with the mean of g[m+RTD_TPLATE .. m+RTD_TPLATE+look-1] */
+        dlen = look + RTD_TPLATE; len1 = look / 2 + 1; len2 = look - len1 + 1;
+        limHmax = (int)(RTD_LHOLD * rate + 0.5); limMerge = (int)(RTD_LMERGE * rate + 0.5); limLong = (int)(RTD_LLONG * rate + 0.5);
+        /* a Hann-windowed sinc, 4 points per sample, 32 taps: the point (p+1)/4 of a sample after sample n-16, the
+           taps stored reversed so that the window over samples n-31 .. n is one run */
+        for (int p = 0; p < 3; p++)
         {
             double sum = 0, k[RTD_TPTAPS];
             for (int j = 0; j < RTD_TPTAPS; j++)
             {
-                double m = p + 4 * j, t = (m - 24) / 4.0, u = (m - 24) / 24.5;
-                /* Kaiser window, beta 6 */
-                double arg = 6.0 * sqrt(1 - u * u > 0 ? 1 - u * u : 0), i0 = 1, term = 1; for (int q = 1; q < 20; q++) { term *= (arg / (2 * q)) * (arg / (2 * q)); i0 += term; }
-                k[j] = (fabs(t) < 1e-9 ? 1 : sin(3.14159265358979323846 * t) / (3.14159265358979323846 * t)) * i0; sum += k[j];
+                double t = j - (RTD_TPLATE - 1) - (p + 1) / 4.0, s = fabs(t) < 1e-9 ? 1 : sin(3.14159265358979323846 * t) / (3.14159265358979323846 * t);
+                k[j] = s * (0.5 + 0.5 * cos(3.14159265358979323846 * t / (RTD_TPTAPS / 2 + 0.5))); sum += k[j];
             }
-            for (int j = 0; j < RTD_TPTAPS; j++) tk[p - 1][j] = (float)(k[j] / sum);
+            for (int j = 0; j < RTD_TPTAPS; j++) tk[p][RTD_TPTAPS - 1 - j] = (float)(k[j] / sum);
         }
         cwin = (int)(RTD_WIN * rate / 48000.0 + 0.5); if (cwin < 16) cwin = 16; if (cwin > RTD_MAXWIN) cwin = RTD_MAXWIN;
+        ottTimeWas = -1;   /* (the crossovers are made for the settings in Chunk: ottHz1 / ottHz2 start at 0) */
         alen = (int)(RTD_AHEAD * rate / 48000.0 + 0.5) + 1; if (alen < 2) alen = 2; if (alen > RTD_MAXAHEAD) alen = RTD_MAXAHEAD;
         RtaParams z; memset(&z, 0, sizeof(z)); z.ratio = 1; z.mixPct = 100; z.attackMs = 10; z.releaseMs = 150; z.ceilDb = -0.1f;
         for (int i = 0; i < 2; i++) { z.cb[i].ratio = 1; z.cb[i].attackMs = 10; z.cb[i].releaseMs = 150; }
@@ -500,9 +613,10 @@ struct RtDsp
         rtd_sanitize(&z, rate);
         target = cur = z; settled = false;
         pre = 1; mixv = 1;
-        aLimFast = 1.0 - exp(-1.0 / (0.030 * rate));   /* the limiter lets go of a single hit in ~30 ms */
-        aLimSA = 1.0 - exp(-1.0 / (0.4 * rate));       /* ...learns what a loud passage needs in ~0.4 s */
-        aLimSR = 1.0 - exp(-1.0 / (1.5 * rate));       /* ...and forgets it in ~1.5 s */
+        aLimFast = 1.0 - exp(-1.0 / (0.00005 * rate)); /* the limiter lets go of a single crest at once (the means shape it) */
+        panUp = 1.0 - exp(-1.0 / (0.0005 * rate)); panDn = 1.0 - exp(-1.0 / (0.005 * rate));   /* 30.11: the T4's panel */
+        fMemUp = 1.0 - exp(-1.0 / (0.3 * rate)); fMemDn = 1.0 - exp(-1.0 / (1.0 * rate));      /* the 1176's release memory */
+        fdA = exp(-2 * 3.14159265358979323846 * 5.0 / rate);                                    /* the FET bend's DC blocker, 5 Hz */
         meterFall = exp(-RTD_CHUNK / (0.3 * rate));    /* the meters fall back in ~0.3 s */
         grRise = 1.0 - meterFall;
         aud[0] = aud[1] = aud[2] = 1;
@@ -512,6 +626,9 @@ struct RtDsp
         for (int j = 0; j < RTD_FWIN; j++) drWin[j] = (float)sqrt(0.5 - 0.5 * cos(2 * 3.14159265358979323846 * j / RTD_FWIN));
         for (int j = 0; j < RTD_FFT / 2; j++) { drCos[j] = (float)cos(2 * 3.14159265358979323846 * j / RTD_FFT); drSin[j] = (float)sin(2 * 3.14159265358979323846 * j / RTD_FFT); }
         for (int i = 0; i < RTD_FFT; i++) { int r = 0; for (int b = 0; b < 10; b++) if (i & (1 << b)) r |= 1 << (9 - b); drRev[i] = (uint16_t)r; }
+        for (int j = 0; j < RTD_RWIN; j++) frWin[j] = (float)sqrt(0.5 - 0.5 * cos(2 * 3.14159265358979323846 * j / RTD_RWIN));
+        for (int j = 0; j < RTD_RFFT / 2; j++) { frCos[j] = (float)cos(2 * 3.14159265358979323846 * j / RTD_RFFT); frSin[j] = (float)sin(2 * 3.14159265358979323846 * j / RTD_RFFT); }
+        for (int i = 0; i < RTD_RFFT; i++) { int r = 0; for (int b = 0; b < 11; b++) if (i & (1 << b)) r |= 1 << (10 - b); frRev[i] = (uint16_t)r; }
 #ifdef RTD_OWN
         own.Init(); ownR.Init();    /* the own network's tables (the memset above cleared them) */
 #endif
@@ -551,9 +668,14 @@ struct RtDsp
     void Quiet()
     {
         memset(s1, 0, sizeof(s1)); memset(s2, 0, sizeof(s2));
-        env = envL = envH = envM = envT = 0; gqHead = gqTail = gqN = 0;
-        limF = limS = 0; b1i = b2i = 0; b1sum = len1; b2sum = len2;
-        for (int i = 0; i < RTD_MAXLOOK; i++) box1[i] = box2[i] = 1;
+        env = envL = envH = envM = envT = 0;
+        memset(lim, 0, sizeof(lim));
+        for (int c = 0; c < RTD_MAXCH; c++)
+        {
+            Lim& L = lim[c]; L.b1sum = len1; L.b2sum = len2; L.gap = 1 << 28;
+            L.lastOn = L.lastOver = L.crestStart = n - 0x10000000u;
+            for (int i = 0; i < RTD_MAXLOOK; i++) L.box1[i] = L.box2[i] = 1;
+        }
         memset(th, 0, sizeof(th)); thi = 0;
     }
 
@@ -680,6 +802,79 @@ struct RtDsp
         else *e += (want - *e) * (want < *e ? cAtt[b] : cRel[b]);
     }
 
+    /* 30.11, one sample of a part in the FET (1176) or optical (LA-2A) character: pk the peak of the part's sound in hand
+       (all channels), the part's threshold, slope (1/ratio - 1) and knee, its attack / release (FET) or the cell's attack
+       (optical), the most gain it may have (room; 0 = no limit). Returns the reduction, dB (see the head of the file) */
+    inline double ChrStep(RtdChr& s, int c, double pk, double thr, double slope, double knee, double aA, double aR, double cA, double room)
+    {
+        const double R = 1.0 / (1.0 + slope);
+        double e;
+        if (c == 3)
+        {
+            /* the vari-mu: the level going out asks its reduction (rtd_vmout), solved as the 1176's; the release slides
+               from the fast time to the slow one with the memory (the same two with TC 1..4) */
+            const double Lin = pk > 1e-7 ? 8.685889638065037 * log(pk) : -140;
+            double d0, w0 = rtd_vmout(Lin + s.e, thr, &d0); if (room < 0 && w0 > room) w0 = room;
+            const double a = w0 < s.e ? aA : aR + (cA - aR) * s.m;
+            double x = s.e;
+            for (int it = 0; it < 3; it++)
+            {
+                double d, w = rtd_vmout(Lin + x, thr, &d); if (room < 0 && w > room) { w = room; d = 0; }
+                x -= (x - s.e - a * (w - x)) / (1 + a - a * d);
+            }
+            e = x > 0 ? 0 : x; s.e = e;
+            double depth = -e / 12; if (depth < 0) depth = 0; if (depth > 1) depth = 1;
+            s.m += (depth - s.m) * (depth > s.m ? fMemUp : fMemDn);
+        }
+        else if (c == 1)
+        {
+            /* the gain asked by the level going out (Lin + x), output-referenced slope 1 - R: the same static curve */
+            double kn = 24.0 / R; if (kn < 1.5) kn = 1.5;   /* the 1176's own knee (30.11: none to set, as on the box) */
+            const double so = 1.0 - R, Lin = pk > 1e-7 ? 8.685889638065037 * log(pk) : -140;
+            auto W = [&](double Lo, double* d) -> double {
+                double over = Lo - thr;
+                if (2 * over < -kn) { *d = 0; return 0; }
+                if (kn > 0 && 2 * over <= kn) { double t = over + kn * 0.5; *d = so * t / kn; return so * t * t / (2 * kn); }
+                *d = so; return so * over; };
+            double d0, w0 = W(Lin + s.e, &d0); if (room < 0 && w0 > room) w0 = room;
+            const double a = w0 < s.e ? aA : aR / (1 + 1.5 * s.m);
+            double x = s.e;
+            for (int it = 0; it < 3; it++)   /* x = e + a (W(Lin + x) - x), by Newton (W' <= 0: well behaved) */
+            {
+                double d, w = W(Lin + x, &d); if (room < 0 && w > room) { w = room; d = 0; }
+                x -= (x - s.e - a * (w - x)) / (1 + a - a * d);
+            }
+            e = x > 0 ? 0 : x; s.e = e;
+            double depth = -e / 12; if (depth < 0) depth = 0; if (depth > 1) depth = 1;
+            s.m += (depth - s.m) * (depth > s.m ? fMemUp : fMemDn);
+        }
+        else
+        {
+            /* the panel lit by what goes out, the cell following the light; gain 1 / (1 + conductance) */
+            const double y = pk * s.g; s.lt += (y - s.lt) * (y > s.lt ? panUp : panDn);
+            const double gam = R - 1, L0 = rtd_db2lin(thr + 6);
+            double cT = gam > 0 && s.lt > 1e-9 ? exp(gam * log(s.lt / L0)) : 0; if (cT > 1e4) cT = 1e4;
+            /* the reduction the conductance asks, dB; the two halves follow it (down at the attack, back in 60 ms and in
+               0.5..5 s); each carries half of it: half of the reduction is back in 60 ms, as the box's sheet says */
+            const double eT = -8.685889638065037 * log(1.0 + cT);
+            s.cF += (eT - s.cF) * (eT < s.cF ? cA : opRelF);
+            s.cS += (eT - s.cS) * (eT < s.cS ? cA : 1.0 / ((0.5 + 4.5 * s.m) * rate));
+            e = 0.5 * (s.cF + s.cS); s.g = rtd_db2lin(e); if (room < 0 && e > room) e = room;
+            s.e = e;
+            double depth = -e / 12; if (depth < 0) depth = 0; if (depth > 1) depth = 1;
+            s.m += (depth - s.m) * opMemA;
+        }
+        return e;
+    }
+
+    /* 30.11, the vari-mu's Time Constant (1..6, kept as 4 x TC in the part's knee word): attack, fast and slow release */
+    inline void VmTimes(double knee, double* at, double* rf, double* rs) const
+    {
+        static const double A[6] = { 0.0002, 0.0002, 0.0004, 0.0004, 0.0002, 0.0004 }, F[6] = { 0.3, 0.8, 2, 5, 2, 0.3 }, S[6] = { 0.3, 0.8, 2, 5, 10, 25 };
+        int tc = (int)floor(knee / 4 + 0.5); if (tc < 1) tc = 1; if (tc > 6) tc = 6;
+        *at = 1.0 - exp(-1.0 / (A[tc - 1] * rate)); *rf = 1.0 - exp(-1.0 / (F[tc - 1] * rate)); *rs = 1.0 - exp(-1.0 / (S[tc - 1] * rate));
+    }
+
     /* 21.11, the colour's saturations (unity slope at zero: quiet sound passes as it is) */
     inline double Sat(double v, int type, int c)
     {
@@ -737,6 +932,10 @@ struct RtDsp
             double at = q.attackMs * fa; if (c == 2 && at < 10) at = 10;
             cAtt[b] = 1.0 - exp(-1.0 / (at * 0.001 * rate));
             cRel[b] = 1.0 - exp(-1.0 / (q.releaseMs * fr * 0.001 * rate));
+            /* 30.11: the models' own: FET attack a tenth of the one set (10 ms set = 1 ms, about the box's slowest), release as set; the cell's attack 10 ms or the one set if slower */
+            fAt[b] = 1.0 - exp(-1.0 / (q.attackMs / 10 * 0.001 * rate)); fRe[b] = 1.0 - exp(-1.0 / (q.releaseMs * 0.001 * rate));
+            oAt[b] = 1.0 - exp(-1.0 / (0.010 * rate));   /* the LA-2A's own 10 ms (no attack to set, as on the box) */
+            if (c == 3) VmTimes(q.kneeDb, &fAt[b], &fRe[b], &oAt[b]);   /* the vari-mu's Time Constant: attack, fast and slow release */
             {
                 /* the second compressor's part b by its own character */
                 const int c2 = (int)cur.c2Char; const RtaCompBand& q2 = cur.c2b[b];
@@ -744,6 +943,9 @@ struct RtDsp
                 double at2 = q2.attackMs * fa2; if (c2 == 2 && at2 < 10) at2 = 10;
                 c2At[b] = 1.0 - exp(-1.0 / (at2 * 0.001 * rate));
                 c2Re[b] = 1.0 - exp(-1.0 / (q2.releaseMs * fr2 * 0.001 * rate));
+                f2At[b] = 1.0 - exp(-1.0 / (q2.attackMs / 10 * 0.001 * rate)); f2Re[b] = 1.0 - exp(-1.0 / (q2.releaseMs * 0.001 * rate));
+                o2At[b] = 1.0 - exp(-1.0 / (0.010 * rate));
+                if (c2 == 3) VmTimes(q2.kneeDb, &f2At[b], &f2Re[b], &o2At[b]);
             }
         }
         ramp = true;
@@ -826,6 +1028,11 @@ struct RtDsp
         /* the resonance suppressor's settings at once: its own attack and release are the glide */
         memcpy(cur.rsPts, target.rsPts, sizeof(cur.rsPts)); cur.rsDepth = target.rsDepth; cur.rsSharp = target.rsSharp;
         cur.rsAttackMs = target.rsAttackMs; cur.rsReleaseMs = target.rsReleaseMs; cur.rsLearn = target.rsLearn;
+        /* 30.11, OTT's settings at once (its own envelopes are the glide) */
+        if (memcmp(&cur.ottDepth, &target.ottDepth, 6 * sizeof(float)) || memcmp(&cur.ottLowDb, &target.ottLowDb, 5 * sizeof(float)))
+        {
+            memcpy(&cur.ottDepth, &target.ottDepth, 6 * sizeof(float)); memcpy(&cur.ottLowDb, &target.ottLowDb, 5 * sizeof(float)); moved = true;
+        }
         cur.flags = target.flags;
         return moved;
     }
@@ -845,8 +1052,9 @@ struct RtDsp
         memset(nsOut, 0, sizeof(nsOut)); memset(nsDry, 0, sizeof(nsDry)); nsDPos = 0;
         memset(nsHist, 0, sizeof(nsHist)); nsHi = 0; dnMix = 0; nsModel = model;
         memset(drPrev, 0, sizeof(drPrev)); memset(drOlap, 0, sizeof(drOlap)); reso.Reset();
-        /* what the path adds at 48 kHz besides its block: the network, and the reverb remover's 480 */
-        const int path = NetBack(model) * RTD_NSBLOCK + RTD_NSBLOCK + (room2 ? 2 * RTD_NSBLOCK : 0);
+        memset(frHist, 0, sizeof(frHist)); memset(frOla, 0, sizeof(frOla));
+        /* what the path adds at 48 kHz besides its block: the network, and the frame's three blocks (30.11: 1440, was 480) */
+        const int path = NetBack(model) * RTD_NSBLOCK + 3 * RTD_NSBLOCK + (room2 ? 2 * RTD_NSBLOCK : 0);
         int fill = rate == 48000 ? 0 : (int)(RTD_NSBLOCK * rate / 48000.0) + 8;
         nsLat = rate == 48000 ? RTD_NSBLOCK + path : fill + (int)(path * rate / 48000.0 + 0.5) + 2; /* +2: the two linear resamplings, a sample each */
         if (nsLat >= RTD_NSDRY) nsLat = RTD_NSDRY - 1;
@@ -864,6 +1072,24 @@ struct RtDsp
                 for (int j = 0; j < half; j++)
                 {
                     float wr = drCos[j * step], wi = inverse ? drSin[j * step] : -drSin[j * step];
+                    float* ar = re + i + j; float* ai = im + i + j; float* br = ar + half; float* bi = ai + half;
+                    float xr = *br * wr - *bi * wi, xi = *br * wi + *bi * wr;
+                    *br = *ar - xr; *bi = *ai - xi; *ar += xr; *ai += xi;
+                }
+        }
+    }
+
+    /* 30.11: the transform of the path's finer frame: complex, in place, 2048 points */
+    void Fft2(float* re, float* im, bool inverse) const
+    {
+        for (int i = 0; i < RTD_RFFT; i++) { int j = frRev[i]; if (i < j) { float t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+        for (int len = 2; len <= RTD_RFFT; len <<= 1)
+        {
+            int half = len >> 1, step = RTD_RFFT / len;
+            for (int i = 0; i < RTD_RFFT; i += len)
+                for (int j = 0; j < half; j++)
+                {
+                    float wr = frCos[j * step], wi = inverse ? frSin[j * step] : -frSin[j * step];
                     float* ar = re + i + j; float* ai = im + i + j; float* br = ar + half; float* bi = ai + half;
                     float xr = *br * wr - *bi * wi, xi = *br * wi + *bi * wr;
                     *br = *ar - xr; *bi = *ai - xi; *ar += xr; *ai += xi;
@@ -913,26 +1139,31 @@ struct RtDsp
        and, without the network, to hear the room's time. Untouched, the windowed frame goes out as it came in. */
     void Dereverb(const float* blk, float* out)
     {
-        float* re = drRe; float* im = drIm;
-        for (int j = 0; j < RTD_NSBLOCK; j++) { re[j] = drPrev[j] * drWin[j]; re[RTD_NSBLOCK + j] = blk[j] * drWin[RTD_NSBLOCK + j]; }
-        for (int j = RTD_FWIN; j < RTD_FFT; j++) re[j] = 0;
-        memset(im, 0, sizeof(drIm));
-        memcpy(drPrev, blk, sizeof(drPrev));
+        /* 30.11: the frame is the last four blocks (1920 samples), every block, overlapping by three quarters; what goes out
+           is the oldest of the four, completed by the frames that held it (1440 samples late) */
+        float* re = frRe; float* im = frIm;
+        memmove(frHist, frHist + RTD_NSBLOCK, (RTD_RWIN - RTD_NSBLOCK) * sizeof(float)); memcpy(frHist + RTD_RWIN - RTD_NSBLOCK, blk, RTD_NSBLOCK * sizeof(float));
+        for (int j = 0; j < RTD_RWIN; j++) re[j] = frHist[j] * frWin[j];
+        for (int j = RTD_RWIN; j < RTD_RFFT; j++) re[j] = 0;
+        memset(im, 0, sizeof(frIm));
         if ((drEst && !drNet) || rsTo > 0 || reso.amt > 0)
         {
-            Fft(re, im, false);
+            Fft2(re, im, false);
             if (drEst && !drNet)      /* (with the network taking the room off, the room is heard before it: NsPush48) */
             {
-                double e = 0; for (int k = 6; k <= 85; k++) e += (double)re[k] * re[k] + (double)im[k] * im[k];
+                double e = 0; for (int k = 12; k <= 170; k++) e += (double)re[k] * re[k] + (double)im[k] * im[k];   /* 281 Hz .. 4 kHz */
                 RoomTime(10 * log10(e + 1e-12));
             }
             reso.Process(re, im, rsTo, rsListen);       /* 28.11: the resonances (29.11: read through their own long window
                                                            of the sound as it came into this frame) */
-            Fft(re, im, true);
-            for (int j = 0; j < RTD_FWIN; j++) re[j] *= 1.0f / RTD_FFT;
+            Fft2(re, im, true);
+            for (int j = 0; j < RTD_RWIN; j++) re[j] *= 1.0f / RTD_RFFT;
         }
-        /* untouched (neither on nor hearing the room): the windowed frame goes out as it is, the windows twice sum to one */
-        for (int j = 0; j < RTD_NSBLOCK; j++) { out[j] = re[j] * drWin[j] + drOlap[j]; drOlap[j] = re[RTD_NSBLOCK + j] * drWin[RTD_NSBLOCK + j]; }
+        /* untouched (neither on nor hearing the room): the windowed frame goes out as it is; the windows twice over, four
+           of them overlapping, sum to two */
+        for (int j = 0; j < RTD_RWIN; j++) frOla[j] += 0.5f * re[j] * frWin[j];
+        memcpy(out, frOla, RTD_NSBLOCK * sizeof(float));
+        memmove(frOla, frOla + RTD_NSBLOCK, (RTD_RWIN - RTD_NSBLOCK) * sizeof(float)); memset(frOla + RTD_RWIN - RTD_NSBLOCK, 0, RTD_NSBLOCK * sizeof(float));
         reso.Feed(blk);     /* 29.11: the block that has just gone into the frame, for the suppressor's long window (the next frame reads it) */
         drT60Meter = drEst && drTn >= 3 ? (float)drT60 : 0;
     }
@@ -1067,6 +1298,14 @@ struct RtDsp
             const RtaCompBand& q = cur.c2b[k];
             const double lvl = 4.342944819032518 * log(2 * c2P[k] > 1e-14 ? 2 * c2P[k] : 1e-14);   /* a sine's level reads as its peak */
             if (lvl > c2Hi[k]) c2Hi[k] = lvl;
+            if (chr == 1 || chr == 2 || chr == 3)
+            {
+                /* 30.11: the 1176 / LA-2A / vari-mu models on the part's sound in hand, its peak (see ChrStep) */
+                double pk = 0; for (int c = 0; c < ch; c++) { double a = fabs(part[k][c]); if (a > pk) pk = a; }
+                c2E[k] = ChrStep(c2S5[k], chr, pk, q.thrDb, 1.0 / q.ratio - 1.0, q.kneeDb, f2At[k], f2Re[k], o2At[k], 0);
+            }
+            else
+            {
             const double want = rtd_want(lvl, q.thrDb, 1.0 / q.ratio - 1.0, q.kneeDb, chr);
             if (chr == 2)
             {
@@ -1076,6 +1315,7 @@ struct RtDsp
                 double depth = -c2E[k] / 12; if (depth < 0) depth = 0; if (depth > 1) depth = 1; c2M[k] += (depth - c2M[k]) * opMemA;
             }
             else c2E[k] += (want - c2E[k]) * (want < c2E[k] ? c2At[k] : c2Re[k]);
+            }
             c2G[k] += (rtd_db2lin(q.makeupDb) - c2G[k]) * 0.001;   /* the gain after glides (~20 ms) */
             double gg = rtd_db2lin(c2E[k]) * c2G[k];
             g[k] = 1 + (gg - 1) * mix;
@@ -1183,7 +1423,7 @@ struct RtDsp
         /* switched off and nothing in flight: the sound goes through as it is, only late by the look-ahead */
         if (!on && wet <= 0)
         {
-            if (!idle) { idle = true; Quiet(); eqMix = compMix = limMix = gateMix = 0; gGain = 1; gOpen = false; gHold = 0; lcMix = 0; memset(lcS, 0, sizeof(lcS)); }
+            if (!idle) { idle = true; Quiet(); eqMix = compMix = limMix = gateMix = ottMix = 0; gGain = 1; gOpen = false; gHold = 0; lcMix = 0; memset(lcS, 0, sizeof(lcS)); }
             for (int f = 0; f < frames; f++)
             {
                 int rd = dpos + 1; if (rd >= dlen) rd = 0;
@@ -1216,6 +1456,19 @@ struct RtDsp
         const double gateTo = (cur.flags & RTA_GATE) ? 1 : 0;
         const double gOpenLin = rtd_db2lin(cur.gateThrDb), gCloseLin = rtd_db2lin(cur.gateThrDb - RTD_GHYST), gRange = rtd_db2lin(cur.gateRangeDb);
         const double gRel = 1.0 - exp(-1.0 / (cur.gateReleaseMs * 0.001 * rate));
+        /* 30.11, OTT: on/off glides like the others; its numbers for this block */
+        const double ottTo = (cur.flags & RTA_OTT) ? 1 : 0;
+        if (ottTo > 0 && ottMix <= 0) { memset(ottW1, 0, sizeof(ottW1)); memset(ottW2, 0, sizeof(ottW2)); memset(ottWa, 0, sizeof(ottWa)); ottEnv[0] = ottEnv[1] = ottEnv[2] = ottPk[0] = ottPk[1] = ottPk[2] = 0; }
+        /* the crossovers where they are set (the filters keep their state: the SVFs take a new frequency smoothly) */
+        if (cur.ottXo1 != ottHz1 || cur.ottXo2 != ottHz2) { ottHz1 = cur.ottXo1; ottHz2 = cur.ottXo2; rtd_xo(&ottX1, ottHz1, rate); rtd_xo(&ottX2, ottHz2, rate); }
+        if (cur.ottTime != ottTimeWas)
+        {
+            ottTimeWas = cur.ottTime; const double tf = cur.ottTime * 0.01 * 0.001 * rate;
+            for (int k = 0; k < 3; k++) { ottAt[k] = 1.0 - exp(-1.0 / (rtd_ottAt[k] * tf)); ottRe[k] = 1.0 - exp(-1.0 / (rtd_ottRe[k] * tf)); }
+        }
+        const double ottIn = rtd_db2lin(cur.ottInDb + RTD_OTTIN), ottOut = rtd_db2lin(cur.ottOutDb), ottD = cur.ottDepth * 0.01, ottUpK = cur.ottUp * 0.01, ottDnK = cur.ottDown * 0.01;
+        const double ottBand[3] = { ottIn * rtd_db2lin(rtd_ottMk[0] + cur.ottLowDb), ottIn * rtd_db2lin(rtd_ottMk[1] + cur.ottMidDb), ottIn * rtd_db2lin(rtd_ottMk[2] + cur.ottHighDb) };
+        double ottSum[3] = { 0, 0, 0 }; int ottN = 0;
         const int gHoldN = (int)(RTD_GHOLD * rate);
         double gLow = 1;
         const double fade = 1.0 / (0.015 * rate);     /* 15 ms from one to the other */
@@ -1230,7 +1483,7 @@ struct RtDsp
         if (chr != chrWas)
         {
             const double e[5] = { env, envL, envH, envM, envT };
-            for (int i = 0; i < 5; i++) { opF[i] = opS[i] = e[i]; opM[i] = 0; }
+            for (int i = 0; i < 5; i++) { opF[i] = opS[i] = e[i]; opM[i] = 0; rtd_chrfrom(&chS[i], e[i]); }
             chrWas = chr;
         }
         /* the colour: with the compressor, a kind and a strength; the tape's filters follow its strength */
@@ -1241,7 +1494,7 @@ struct RtDsp
         /* the second compressor: its switch and character (entering the optical one, its stages start at its gains), its
            parts (another number: the crossovers start clean), the meters of this chunk */
         const double c2To = (cur.flags & RTA_COMP2) ? 1 : 0; const int c2Chr = (int)cur.c2Char;
-        if (c2Chr != c2ChrWas) { for (int i = 0; i < 3; i++) { c2F[i] = c2S[i] = c2E[i]; c2M[i] = 0; } c2ChrWas = c2Chr; }
+        if (c2Chr != c2ChrWas) { for (int i = 0; i < 3; i++) { c2F[i] = c2S[i] = c2E[i]; c2M[i] = 0; rtd_chrfrom(&c2S5[i], c2E[i]); } c2ChrWas = c2Chr; }
         { const int n2 = cur.c2Split > 0 ? (cur.c2Split2 > 0 ? 3 : 2) : 1;
           if (n2 != c2n) { memset(c2w1, 0, sizeof(c2w1)); memset(c2w2, 0, sizeof(c2w2)); memset(c2wa, 0, sizeof(c2wa)); for (int i = 0; i < 3; i++) c2P[i] = 0; c2n = n2; }
           if (n2 >= 2 && cur.c2Split != c2Hz1) { c2Hz1 = cur.c2Split; rtd_xo(&c2xo1, c2Hz1, rate); }
@@ -1273,7 +1526,7 @@ struct RtDsp
 
         for (int f = 0; f < frames; f++)
         {
-            Toward(&wet, wetTo, fade); Toward(&eqMix, eqTo, fade); Toward(&compMix, compTo, fade); Toward(&limMix, limTo, fade);
+            Toward(&wet, wetTo, fade); Toward(&eqMix, eqTo, fade); Toward(&compMix, compTo, fade); Toward(&limMix, limTo, fade); Toward(&ottMix, ottTo, fade);
             if (ramp)
             {
                 pre += preD; mk[0] += mkD[0]; mk[1] += mkD[1]; mk[2] += mkD[2]; mixv += mixD;
@@ -1416,8 +1669,10 @@ struct RtDsp
             {
                 Toward(&xoMix, splitTo ? 1 : 0, fade); Toward(&m3, threeTo ? 1 : 0, fade);
                 for (int b = 0; b < 3; b++) Toward(&aud[b], ((target.mute >> b) & 1u) ? 0 : 1, fade); /* (a switch, not a value that glides: taken from the settings asked for) */
-                double want = WantC(pwSum, thr[0], slope[0], knee[0]);
-                Ball(&env, want, 0, 0);
+                const bool model = chr == 1 || chr == 2 || chr == 3;   /* 30.11: the 1176 / LA-2A / vari-mu read the sound in hand, its peak */
+                double want = 0;
+                if (model) { double pk = 0; for (int c = 0; c < ch; c++) { double a = fabs(x[c]); if (a > pk) pk = a; } env = ChrStep(chS[0], chr, pk, thr[0], slope[0], knee[0], fAt[0], fRe[0], oAt[0], 0); }
+                else { want = WantC(pwSum, thr[0], slope[0], knee[0]); Ball(&env, want, 0, 0); }
                 double g = rtd_db2lin(env + mk[0]), gm = 1 + (g - 1) * mixv; /* mix: the squeezed sound beside the plain one */
                 gm = 1 + (gm - 1) * compMix;
                 double gl = 1, gh = 1, gmid = 1, gt = 1, lo[RTD_MAXCH], hi[RTD_MAXCH], lap[RTD_MAXCH], mid[RTD_MAXCH], top[RTD_MAXCH];
@@ -1433,9 +1688,18 @@ struct RtDsp
                     double room = cur.ceilDb - RTD_BASSROOM - mk[0] - bass;   /* the most gain the bass part may have */
 
                     /* the bass by its own settings, the half above the split by the top's (it is the top when there are two parts) */
-                    want = WantC(pwLSum, thr[0], slope[0], knee[0]); if (want > room) want = room;
-                    Ball(&envL, want, 0, 1);
-                    want = WantC(pwHSum, thr[2], slope[2], knee[2]); Ball(&envH, want, 2, 2);
+                    if (model)
+                    {
+                        double pl = 0, ph = 0; for (int c = 0; c < ch; c++) { double a = fabs(lo[c]), b = fabs(hi[c]); if (a > pl) pl = a; if (b > ph) ph = b; }
+                        envL = ChrStep(chS[1], chr, pl, thr[0], slope[0], knee[0], fAt[0], fRe[0], oAt[0], room < 0 ? room : 0);
+                        envH = ChrStep(chS[2], chr, ph, thr[2], slope[2], knee[2], fAt[2], fRe[2], oAt[2], 0);
+                    }
+                    else
+                    {
+                        want = WantC(pwLSum, thr[0], slope[0], knee[0]); if (want > room) want = room;
+                        Ball(&envL, want, 0, 1);
+                        want = WantC(pwHSum, thr[2], slope[2], knee[2]); Ball(&envH, want, 2, 2);
+                    }
                     g = rtd_db2lin(envL + mk[0]); gl = 1 + (g - 1) * mixv; gl = 1 + (gl - 1) * compMix;
                     g = rtd_db2lin(envH + mk[2]); gh = 1 + (g - 1) * mixv; gh = 1 + (gh - 1) * compMix;
                     if (three)
@@ -1449,8 +1713,17 @@ struct RtDsp
                             if (!(fabs(mid[c]) < 1e6) || !(fabs(top[c]) < 1e6) || !(fabs(lap[c]) < 1e6)) wrong = true;
                         }
                         if (wrong) { memset(xw2, 0, sizeof(xw2)); memset(xwa, 0, sizeof(xwa)); for (int c = 0; c < ch; c++) { mid[c] = top[c] = 0; lap[c] = 0; } bad = true; }
-                        want = WantC(pwMSum, thr[1], slope[1], knee[1]); Ball(&envM, want, 1, 3);
-                        want = WantC(pwTSum, thr[2], slope[2], knee[2]); Ball(&envT, want, 2, 4);
+                        if (model)
+                        {
+                            double pm = 0, pt = 0; for (int c = 0; c < ch; c++) { double a = fabs(mid[c]), b = fabs(top[c]); if (a > pm) pm = a; if (b > pt) pt = b; }
+                            envM = ChrStep(chS[3], chr, pm, thr[1], slope[1], knee[1], fAt[1], fRe[1], oAt[1], 0);
+                            envT = ChrStep(chS[4], chr, pt, thr[2], slope[2], knee[2], fAt[2], fRe[2], oAt[2], 0);
+                        }
+                        else
+                        {
+                            want = WantC(pwMSum, thr[1], slope[1], knee[1]); Ball(&envM, want, 1, 3);
+                            want = WantC(pwTSum, thr[2], slope[2], knee[2]); Ball(&envT, want, 2, 4);
+                        }
                         g = rtd_db2lin(envM + mk[1]); gmid = 1 + (g - 1) * mixv; gmid = 1 + (gmid - 1) * compMix;
                         g = rtd_db2lin(envT + mk[2]); gt = 1 + (g - 1) * mixv; gt = 1 + (gt - 1) * compMix;
                     }
@@ -1475,6 +1748,21 @@ struct RtDsp
                         double parts = lo[c] * gl * aud[0] + hi[c] * gh * aud[2];
                         if (three3 > 0) parts += (lap[c] * gl * aud[0] + mid[c] * gmid * aud[1] + top[c] * gt * aud[2] - parts) * three3;
                         one += (parts - one) * two;
+                    }
+                    if (chr == 1)
+                    {
+                        /* 30.11, the FET's own bend: a 2nd harmonic growing with the reduction, its DC taken off */
+                        const double dv = 0.06 * (1 - rtd_db2lin(deep)) * one * one * compMix;
+                        const double hp = dv - fdX[c] + fdA * fdY[c]; fdX[c] = dv; fdY[c] = hp; one += hp;
+                    }
+                    else if (chr == 3)
+                    {
+                        /* 30.11, the push-pull tube's bend: mostly a 3rd harmonic (odd: no DC), a little 2nd, growing with the reduction.
+                           The tube bends the sound that comes INTO it (the vari-mu's tube is the gain element), so the bend is of
+                           the input sample, then turned down with the sound (the reduction and the gain after) */
+                        const double gr = (1 - rtd_db2lin(deep)) * compMix, xi = x[c], gq = rtd_db2lin(deep + mk[0]);
+                        const double dv = 0.02 * gr * xi * xi * gq; const double hp = dv - fdX[c] + fdA * fdY[c]; fdX[c] = dv; fdY[c] = hp;
+                        one += hp + 0.25 * gr * xi * xi * xi * gq;
                     }
                     x[c] = one; double as = fabs(one); if (as > peak) peak = as;
                 }
@@ -1523,61 +1811,114 @@ struct RtDsp
             }
             chi = (chi + 1) & 63; uqi = (uqi + 4) & 127;
 
-            /* limiter. The highest point of the wave near sample n-6: the sample itself, its neighbour, and the three
-               interpolated points between them, over all channels */
-            double top = 0;
-            for (int c = 0; c < ch; c++)
+            /* 30.11, OTT (see the head of the file): three parts, each one's peak (all channels) followed with the preset's
+               attack and release, squeezed down above its "Above" threshold and pulled up below its "Below" one, the
+               preset's gains after; depth mixes each part's processed sound with its plain sound (so the mix needs no
+               delay: the parts add up to the sound as it came, but for an all-pass's turn of phase) */
+            if (ottMix > 0)
             {
-                float* h = th[c]; h[thi] = (float)x[c];
-                double a = fabs((double)h[(thi - 5) & 15]), b = fabs((double)h[(thi - 6) & 15]); if (a > top) top = a; if (b > top) top = b;
-                for (int p = 0; p < 3; p++)
+                double part[3][RTD_MAXCH], pk[3] = { 0, 0, 0 }, gl[3];
+                for (int c = 0; c < ch; c++)
                 {
-                    const float* k = tk[p]; double s = 0;
-                    for (int j = 0; j < RTD_TPTAPS; j++) s += (double)k[j] * h[(thi - j) & 15];
-                    s = fabs(s); if (s > top) top = s;
+                    double lo, hi, m, t, a, b; Cross(ottX1, ottW1, c, x[c], &lo, &hi); Cross(ottX2, ottW2, c, hi, &m, &t); Cross(ottX2, ottWa, c, lo, &a, &b);
+                    part[0][c] = a + b; part[1][c] = m; part[2][c] = t;
+                    for (int k = 0; k < 3; k++) { double v = fabs(part[k][c]); if (v > pk[k]) pk[k] = v; }
+                }
+                for (int k = 0; k < 3; k++)
+                {
+                    /* the peak held and let down over the release, then turned towards with the attack */
+                    const double v = pk[k] * ottIn; double& h = ottPk[k]; h = v > h ? v : h * (1 - ottRe[k]);
+                    double& e = ottEnv[k]; e += (h - e) * ottAt[k];
+                    const double L = e > 1e-7 ? rtd_lin2db(e) : -140;
+                    const double dn = L > rtd_ottTA[k] ? -(L - rtd_ottTA[k]) * (1 - 1 / rtd_ottRA[k]) : 0;
+                    double up = L < rtd_ottTB[k] ? (rtd_ottTB[k] - L) * (1 - 1 / rtd_ottRB) : 0; if (up > RTD_OTTUPMAX) up = RTD_OTTUPMAX;
+                    const double sq = dn * ottDnK + up * ottUpK; ottSum[k] += sq;
+                    gl[k] = 1 - ottD + ottD * ottBand[k] * rtd_db2lin(sq);
+                }
+                ottN++;
+                for (int c = 0; c < ch; c++)
+                {
+                    const double y = (part[0][c] * gl[0] + part[1][c] * gl[1] + part[2][c] * gl[2]) * ottOut;
+                    x[c] += (y - x[c]) * ottMix;
                 }
             }
-            thi = (thi + 1) & 15;
-            /* With L = look and the sound delayed by L+5 samples:
-                 need[n]  = the gain the wave near sample n-6 needs to stay under the ceiling (1 when it is under it already)
+
+            /* limiter (30.11, rebuilt after measuring A.O.M. Invisible Limiter, see the head of the file). Each channel
+               alone. The highest point of its wave near sample n-16: the sample itself, its neighbour, and the three
+               interpolated points between them.
+               With L = look and the sound delayed by L+15 samples:
+                 need[n]  = the gain the wave near sample n-16 needs to stay under the ceiling (1 when it is under it already)
                  hold[n]  = the lowest need of the last L samples
                  g[n]     = the gain of the release below: never above hold[n]
-                 gain[n]  = two running means of g in a row, together reaching back L samples: a weighted mean of the last L g
-               sample m leaves at n = m+L+5 and was looked at in need[m+6]; every g inside that mean, g[m+6] .. g[m+L+5],
-               is <= its hold <= need[m+6]. So the sample that comes out is never above the ceiling. */
-            double need = top > ceil ? ceil / top : 1.0;
-            if (limMix < 1) need = 1 + (need - 1) * limMix;
-            while (gqN > 0 && gq[(gqTail + RTD_MAXLOOK - 1) % RTD_MAXLOOK] >= need) { gqTail = (gqTail + RTD_MAXLOOK - 1) % RTD_MAXLOOK; gqN--; }
-            gq[gqTail] = (float)need; if (gq[gqTail] > need) gq[gqTail] = nextafterf(gq[gqTail], 0.f); /* rounded to float: never up */
-            gqi[gqTail] = n; gqTail = (gqTail + 1) % RTD_MAXLOOK; gqN++;
-            while ((uint32_t)(n - gqi[gqHead]) >= (uint32_t)look) { gqHead = (gqHead + 1) % RTD_MAXLOOK; gqN--; }
-            double hold = gq[gqHead];
-            /* the release, in dB taken off. r: what is needed now. The fast part limF is what goes out: up to r at once,
-               down towards the slow part (or r, whichever is more) in 30 ms. The slow part limS creeps after the fast
-               one: while much is taken off again and again it rises to that level, and the fast part then has nowhere
-               to fall between two waves of a bass note: the gain stands still. */
-            double r = hold < 1 ? -8.685889638065037 * log(hold) : 0;
-            /* the slow part: pulled up towards the fast one, and at the same time let down towards what is needed now
-               (were it let down towards the fast part, the two would rest on each other and never fall) */
-            if (limF > limS) limS += (limF - limS) * aLimSA;
-            if (r < limS) limS += (r - limS) * aLimSR;
-            double floorDb = r > limS ? r : limS;
-            if (r >= limF) limF = r; else limF += (floorDb - limF) * aLimFast;
-            double g = limF > 1e-9 ? exp(-0.11512925464970228 * limF) : 1.0;
-            float gf = (float)g; if (gf > g) gf = nextafterf(gf, 0.f); /* rounded to float: never up */
-            b1sum += (double)gf - (double)box1[b1i]; box1[b1i] = gf;
-            if (++b1i >= len1) { b1i = 0; double sum = 0; for (int i = 0; i < len1; i++) sum += box1[i]; b1sum = sum; } /* no drift */
-            float m1 = (float)(b1sum / len1); if (m1 > 1) m1 = 1;
-            b2sum += (double)m1 - (double)box2[b2i]; box2[b2i] = m1;
-            if (++b2i >= len2) { b2i = 0; double sum = 0; for (int i = 0; i < len2; i++) sum += box2[i]; b2sum = sum; }
-            double gain = b2sum / len2; if (gain > 1) gain = 1; if (gain < limLow) limLow = gain;
+                 gain[n]  = two running means of g in a row, together reaching back L-1 samples
+               sample m leaves at n = m+L+15 and was looked at in need[m+16]; every g inside that mean, g[m+16] ..
+               g[m+L+15], is <= its hold <= need[m+16]. So the sample that comes out is never above the ceiling. */
+            double gch[RTD_MAXCH];
+            for (int c = 0; c < ch; c++)
+            {
+                float* h = th[c]; h[thi] = h[thi + 64] = (float)x[c];
+                double top = fabs((double)h[(thi - (RTD_TPLATE - 1)) & 63]), b = fabs((double)h[(thi - RTD_TPLATE) & 63]); if (b > top) top = b;
+                const float* win = h + ((thi - (RTD_TPTAPS - 1)) & 63);
+                for (int p = 0; p < 3; p++) { double s = fabs((double)rtd_dot(tk[p], win, RTD_TPTAPS)); if (s > top) top = s; }
+                Lim& L = lim[c];
+                double need = top > ceil ? ceil / top : 1.0;
+                if (limMix < 1) need = 1 + (need - 1) * limMix;
+                /* the crests: crossings closer than limMerge to the last sample over the ceiling are one crest (a high
+                   tone riding on a bass wave crosses many times on one top of it); crests that come at even gaps no
+                   longer than limHmax are a wave (a bass note) */
+                const bool o = need < 1;
+                if ((uint32_t)(n - L.lastOver) > 0x10000000u) L.lastOver = n - 0x10000000u;
+                if ((uint32_t)(n - L.lastOn) > 0x10000000u) L.lastOn = n - 0x10000000u;
+                if ((uint32_t)(n - L.crestStart) > 0x10000000u) L.crestStart = n - 0x10000000u;
+                const bool start = o && (uint32_t)(n - L.lastOver) > (uint32_t)limMerge;
+                if (o) { if (start) L.crestStart = n; L.lastOver = n; }
+                if (start)
+                {
+                    int gp = (int)(uint32_t)(n - L.lastOn); L.lastOn = n; L.prevCrest = L.curCrest; L.curCrest = 0;
+                    bool even = gp <= limHmax && abs(gp - L.gap) * 4 <= (gp > L.gap ? gp : L.gap);
+                    if (even) { L.run++; if (gp > L.per) L.per = gp; } else { L.run = 0; L.per = 0; }
+                    L.gap = gp;
+                }
+                while (L.gqN > 0 && L.gq[(L.gqTail + RTD_MAXLOOK - 1) % RTD_MAXLOOK] >= need) { L.gqTail = (L.gqTail + RTD_MAXLOOK - 1) % RTD_MAXLOOK; L.gqN--; }
+                L.gq[L.gqTail] = (float)need; if (L.gq[L.gqTail] > need) L.gq[L.gqTail] = nextafterf(L.gq[L.gqTail], 0.f); /* rounded to float: never up */
+                L.gqi[L.gqTail] = n; L.gqTail = (L.gqTail + 1) % RTD_MAXLOOK; L.gqN++;
+                while ((uint32_t)(n - L.gqi[L.gqHead]) >= (uint32_t)look) { L.gqHead = (L.gqHead + 1) % RTD_MAXLOOK; L.gqN--; }
+                const double hold = L.gq[L.gqHead];
+                /* the release, in dB taken off. A single crest is let go at once: the gain dips for about a millisecond
+                   around it and nothing else is touched (that is what keeps the sound as loud as the ceiling allows).
+                   A wave whose crests all top the ceiling (a loud bass note), or a crest that lasts (a loud high tone),
+                   is held instead: the gain stands still across it, following the depth of its crests down over four
+                   of its periods, and is let go as slowly after it, so the wave is not bent. */
+                const double r = hold < 1 ? -8.685889638065037 * log(hold) : 0;
+                const bool longCrest = o && (uint32_t)(n - L.crestStart) > (uint32_t)limLong;
+                const bool keep = (L.run >= RTD_LRUN && (uint32_t)(n - L.lastOn) <= (uint32_t)(L.per + L.per / 4)) || longCrest;
+                if (keep)
+                {
+                    L.held = true; int pp = L.per > limLong ? L.per : limLong;
+                    if (pp != L.aRhPer) { L.aRhPer = pp; L.aRh = 1.0 - exp(-1.0 / (4.0 * pp)); }
+                }
+                if (r > L.curCrest) L.curCrest = r;
+                if (r >= L.rel) L.rel = r;
+                else if (keep) { double tg = r > L.prevCrest ? r : L.prevCrest; if (L.curCrest > tg) tg = L.curCrest; if (tg < L.rel) L.rel += (tg - L.rel) * L.aRh; }
+                else { L.rel += (r - L.rel) * (L.held ? L.aRh : aLimFast); if (L.rel - r < 0.01) L.held = false; }
+                double g = L.rel > 1e-9 ? exp(-0.11512925464970228 * L.rel) : 1.0;
+                float gf = (float)g; if (gf > g) gf = nextafterf(gf, 0.f); /* rounded to float: never up */
+                L.b1sum += (double)gf - (double)L.box1[L.b1i]; L.box1[L.b1i] = gf;
+                if (++L.b1i >= len1) { L.b1i = 0; double sum = 0; for (int i = 0; i < len1; i++) sum += L.box1[i]; L.b1sum = sum; } /* no drift */
+                float m1 = (float)(L.b1sum / len1); if (m1 > 1) m1 = 1;
+                L.b2sum += (double)m1 - (double)L.box2[L.b2i]; L.box2[L.b2i] = m1;
+                if (++L.b2i >= len2) { L.b2i = 0; double sum = 0; for (int i = 0; i < len2; i++) sum += L.box2[i]; L.b2sum = sum; }
+                double gain = L.b2sum / len2; if (gain > 1) gain = 1; if (gain < limLow) limLow = gain;
+                gch[c] = gain;
+            }
+            thi = (thi + 1) & 63;
 
             int rd = dpos + 1; if (rd >= dlen) rd = 0;  /* the oldest sample: stored dlen-1 samples ago */
             for (int c = 0; c < ch; c++) delay[c][dpos] = (float)x[c];
             for (int c = 0; c < ch; c++)
             {
                 /* on <-> off glides between the processed sound and the untouched one, both equally late */
-                double w = delay[c][rd] * gain, d = dry[c][rd];
+                double w = delay[c][rd] * gch[c], d = dry[c][rd];
                 float o = (float)(d + (w - d) * wet);
                 float ao = fabsf(o); if (ao > pout) pout = ao;
                 if (!(ao <= 1e6f)) bad = true;   /* also true for a number that is not a number */
@@ -1601,6 +1942,7 @@ struct RtDsp
         { double gdb = rtd_lin2db(gLow > 1e-6 ? gLow : 1e-6); gateMin = gdb < gateMin ? (float)gdb : (float)(gateMin + (gdb - gateMin) * grRise); }
         dsMin = dsLow < dsMin ? (float)dsLow : (float)(dsMin + (dsLow - dsMin) * grRise);
         for (int i = 0; i < 3; i++) { c2Min[i] = c2Low[i] < c2Min[i] ? (float)c2Low[i] : (float)(c2Min[i] + (c2Low[i] - c2Min[i]) * grRise); c2LvNow[i] = (float)c2Hi[i]; }
+        for (int k = 0; k < 3; k++) ottGrNow[k] = ottN > 0 ? (float)(ottSum[k] / ottN) : 0.f;
         Meters(pin, pout, grLow, limLow, bg, bl);
     }
 

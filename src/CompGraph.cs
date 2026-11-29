@@ -60,6 +60,7 @@ namespace RedTune
     // make, with three points on it: the threshold (dragged left and right), the ratio (the right end, up and down) and
     // the gain after (the left part, up and down). The dot is the sound right now.
     // Beside it: dials for the attack, the release and the knee, one under another (they have no rows on the page).
+    // 30.11: in the FET and optical characters only the knobs of the 1176 and the LA-2A (Boxes, DialShown).
     // Then, to the right edge: the last ten seconds on the same dB scale — the level coming in, the level going out, and
     // from the top down how much the compressor takes off; the dashed line is the threshold and can be dragged too.
     // The points write into the same settings as the sliders under the picture; the page keeps the two in step.
@@ -294,12 +295,100 @@ namespace RedTune
             if (DialCols < 2) { int h3 = pn.Height / 3; return k < 3 ? new Rectangle(pn.X, pn.Y + h3 * k, pn.Width, h3) : Rectangle.Empty; }
             int rowH = pn.Height / 4, row = k >= 6 ? 3 : k % 3, w = Theme.S(DialUnits);
             bool rightCol = k < 3 || k == 7;
+            // 30.11 (the user: «у фет сортировка ручек странная»): the boxes' knobs as on their panels — FET-76: Input |
+            // Output, Attack | Release, Ratio in the middle, the splits under; Opto-2A: Gain | Peak Reduction, Compress /
+            // Limit in the middle, the splits under it (col 0 left, 1 right, 2 the middle)
+            int c = P != null ? P.CompChar : 0;
+            if (c == 1 || c == 2 || c == 3)
+            {
+                int r, col;
+                if (c == 3) switch (k) { case 3: r = 0; col = 0; break; case 5: r = 0; col = 1; break; case 0: r = 1; col = 0; break; case 6: r = 3; col = 0; break; case 7: r = 3; col = 1; break; default: return Rectangle.Empty; }
+                else
+                // (the user, then: in the two columns' grid, nothing in the middle; the splits always on the bottom row)
+                if (c == 1) switch (k) { case 3: r = 0; col = 0; break; case 5: r = 0; col = 1; break; case 0: r = 1; col = 0; break; case 1: r = 1; col = 1; break; case 4: r = 2; col = 0; break; case 6: r = 3; col = 0; break; case 7: r = 3; col = 1; break; default: return Rectangle.Empty; }
+                else switch (k) { case 5: r = 0; col = 0; break; case 3: r = 0; col = 1; break; case 4: r = 1; col = 0; break; case 6: r = 3; col = 0; break; case 7: r = 3; col = 1; break; default: return Rectangle.Empty; }
+                int x = col == 0 ? pn.X : col == 1 ? pn.Right - w : pn.X + (pn.Width - w) / 2;
+                return new Rectangle(x, pn.Y + rowH * r, w, rowH);
+            }
             return new Rectangle(rightCol ? pn.Right - w : pn.X, pn.Y + rowH * row, w, rowH);
         }
         int DialCount { get { return DialCols == 2 ? 8 : 3; } }
         // 21.11 (the user): a dial the character does not listen to is grey and not taken: the optical one lets go in its own
         // two stages (no release), the tube one has its own wide knee
         bool DialOn(int k) { return k == 6 ? P.PartCount >= 2 : k == 7 ? P.PartCount >= 3 : k == 1 ? P.CompChar != 2 : k == 2 ? P.CompChar != 3 : true; }
+        // 30.11 (the user: «в ЛА-2А только вход и выход… как у оригиналов»): the 1176 shows its own knobs only — Attack,
+        // Release, Input, Ratio, Output (no knee); the LA-2A Peak Reduction, Compress / Limit and Gain. The splits stay
+        // (they are the page's, not the box's)
+        bool DialShown(int k) { int c = P.CompChar; return c == 1 ? k != 2 : c == 2 ? k >= 3 : c == 3 ? k == 0 || k == 3 || k == 5 || k >= 6 : true; }   // (30.11: the vari-mu: Time Constant, Threshold, Output)
+        int Chr { get { return P != null ? P.CompChar : 0; } }
+        string DialName(int k)
+        {
+            string[] ours = { "Атака", "Восстановление", "Колено", "Порог", "Степень сжатия", "Усиление после", "Граница низа", "Граница верха" };
+            if (k < 6 && Chr == 1) return new[] { "Attack", "Release", "", "Input", "Ratio", "Output" }[k];
+            if (k < 6 && Chr == 2) return new[] { "", "", "", "Peak Reduction", "Compress / Limit", "Gain" }[k];
+            if (k < 6 && Chr == 3) return new[] { "Time Constant", "", "", "Threshold", "", "Output" }[k];
+            return ours[k];
+        }
+        string DialValue(int k)
+        {
+            if (Chr == 1 && k < 6)
+                switch (k)
+                {
+                    case 0: return Boxes.PosText(Boxes.AttackPos(Q.Attack));
+                    case 1: return Boxes.PosText(Boxes.ReleasePos(Q.Release));
+                    case 3: return Plus(Boxes.Input(Q.Thr));
+                    case 4: return Q.Ratio.ToString("0", CultureInfo.InvariantCulture) + " : 1";
+                    case 5: return Plus(Boxes.Output(Q.Thr, Q.Makeup));
+                }
+            if (Chr == 3 && k < 6)
+                switch (k)
+                {
+                    case 0: return Boxes.Tc(Q.Knee).ToString(CultureInfo.InvariantCulture);
+                    case 3: return DbText(Q.Thr);
+                    case 5: return Plus(Q.Makeup);
+                }
+            if (Chr == 2 && k < 6)
+                switch (k)
+                {
+                    case 3: return ((int)Math.Round(Boxes.PeakRed(Q.Thr))).ToString(CultureInfo.InvariantCulture);
+                    case 4: return Q.Ratio >= 6 ? "Limit" : "Compress";
+                    case 5: return Plus(Q.Makeup);
+                }
+            float sp1 = P.Split > 0 ? P.Split : Ghost1, sp2 = P.Split2 > 0 ? P.Split2 : Ghost2;
+            switch (k)
+            {
+                case 0: return (int)Math.Round(Q.Attack) + " мс";
+                case 1: return P.CompChar == 2 ? L.T("своё") : (int)Math.Round(Q.Release) + " мс";   // the optical character's own two-stage release
+                case 2: return P.CompChar == 3 ? L.T("широкое") : (int)Math.Round(Q.Knee) + " дБ";  // the tube character's own wide knee
+                case 3: return DbText(Q.Thr);
+                case 4: return RatioText;
+                case 5: return Plus(Q.Makeup);
+                case 6: return EqGraph.Hz(sp1);
+                default: return EqGraph.Hz(sp2);
+            }
+        }
+        float DialFrac(int k)
+        {
+            float sp1 = P.Split > 0 ? P.Split : Ghost1, sp2 = P.Split2 > 0 ? P.Split2 : Ghost2;
+            if (Chr == 1 && k == 0) return (float)((Boxes.AttackPos(Q.Attack) - 1) / 6);
+            if (Chr == 1 && k == 1) return (float)((Boxes.ReleasePos(Q.Release) - 1) / 6);
+            if ((Chr == 1 || Chr == 2 || Chr == 3) && k == 3) return -Q.Thr / 60f;   // Input / Peak Reduction / Threshold: more to the right = more squeeze
+            if (Chr == 3 && k == 0) return (Boxes.Tc(Q.Knee) - 1) / 5f;
+            if (Chr == 1 && k == 5) return (float)Clamp((Boxes.Output(Q.Thr, Q.Makeup) + 36) / 60, 0, 1);
+            if (Chr == 1 && k == 4) return Array.IndexOf(Boxes.Ratios1176, Boxes.SnapRatio(1, Q.Ratio)) / 3f;
+            if (Chr == 2 && k == 4) return Q.Ratio >= 6 ? 1f : 0f;
+            switch (k)
+            {
+                case 0: return (float)(Math.Log(Math.Max(1, Q.Attack)) / Math.Log(200));
+                case 1: return (float)(Math.Log(Math.Max(10, Q.Release) / 10) / Math.Log(200));
+                case 2: return Q.Knee / 24f;
+                case 3: return (Q.Thr + 60) / 60f;
+                case 4: return (float)(Math.Log(Math.Max(1, Q.Ratio)) / Math.Log(20));
+                case 5: return (Q.Makeup + 12) / 36f;
+                case 6: return (float)(Math.Log(Math.Max(80, sp1) / 80) / Math.Log(600 / 80.0));
+                default: return (float)(Math.Log(Math.Max(1200, sp2) / 1200) / Math.Log(10));
+            }
+        }
         internal Rectangle History
         {
             get
@@ -406,22 +495,9 @@ namespace RedTune
         // what the compressor takes off at a level, dB (<= 0): the same formula as the effect's (Want in rtdsp.h)
         internal double Gr(double x) { return GrOf(Q, x); }
         internal float GrAgo(int part, int k) { return hGrB[part][Hist - 1 - k]; } // the check: what part took off k moments ago
-        // 21.11: as the character draws it (rtdsp.h WantC): FET a hard knee, optical a soft one, vari-mu a slope that eases in
+        // 21.11: as the character draws it (rtdsp.h rtd_want): 30.11 FET the 1176 model's knee, optical the LA-2A cell's curve, vari-mu a slope that eases in
         double GrOf(CompPart q, double x) { return GrOf(q, x, P != null ? P.CompChar : 0); }
-        static double GrOf(CompPart q, double x, int chr)
-        {
-            double over = x - q.Thr, slope = 1.0 / Math.Max(1, q.Ratio) - 1, knee = q.Knee;
-            if (chr == 1) knee = Math.Min(knee, 1.5); else if (chr == 2) knee = Math.Max(knee, 10);
-            else if (chr == 3)
-            {
-                double o = over + 6; if (o <= 0) return 0;
-                double t = o / 24, S = t < 1 ? t * t * t - t * t * t * t / 2 : 0.5 + (t - 1);
-                return slope * 24 * S;
-            }
-            if (2 * over < -knee) return 0;
-            if (knee > 0 && 2 * over <= knee) { double t = over + knee * 0.5; return slope * t * t / (2 * knee); }
-            return slope * over;
-        }
+        static double GrOf(CompPart q, double x, int chr) { return SoundParams.CharGr(x, q.Thr, q.Ratio, q.Knee, chr); }   // 30.11: one formula for all
         double Out(double x) { return x + Gr(x) + Q.Makeup; }
         // where the point of the gain after stands: on the part the compressor does not touch, halfway to the threshold
         double MakeupX { get { return Math.Max(Lo + 6, (Lo + Q.Thr) / 2); } }
@@ -475,7 +551,7 @@ namespace RedTune
             if (bands) return Part.Zone;
             if (Dim) return Part.None;
             var pn = Panel;
-            if (pn.Width > 0 && pn.Contains(m)) { for (int k = 0; k < DialCount; k++) if (DialCell(k).Contains(m)) return DialOn(k) ? Dials[k] : Part.None; }
+            if (pn.Width > 0 && pn.Contains(m)) { for (int k = 0; k < DialCount; k++) if (DialCell(k).Contains(m)) return DialShown(k) && DialOn(k) ? Dials[k] : Part.None; }
             return Part.None;
         }
 
@@ -502,13 +578,30 @@ namespace RedTune
                     double span = Hi - Q.Thr;
                     if (span >= 6) { double o = DbAtY(my) - Q.Makeup; Q.Ratio = Tenth(o >= Hi - 0.01 ? 1 : o <= Q.Thr + span / 20 ? 20 : Clamp(span / (o - Q.Thr), 1, 20)); }
                     else Q.Ratio = Tenth(Clamp(dragFrom * Math.Pow(20, -turn), 1, 20));
+                    Q.Ratio = Boxes.SnapRatio(Chr, Q.Ratio);   // (the 1176: 4 / 8 / 12 / 20; the LA-2A: Compress / Limit)
                     break;
                 }
-                case Part.Attack: Q.Attack = (float)Math.Round(Clamp(dragFrom * Math.Pow(200, turn), 1, 200)); break;
-                case Part.Release: Q.Release = (float)(Math.Round(Clamp(dragFrom * Math.Pow(200, turn), 10, 2000) / 10) * 10); break;
+                case Part.Attack:
+                    if (Chr == 3) Q.Knee = Boxes.KneeOfTc((int)Clamp(Math.Round(Boxes.Tc(dragFrom) + 5 * turn), 1, 6));
+                    else if (Chr == 1) Q.Attack = Boxes.AttackMs(Math.Round(Clamp(Boxes.AttackPos(dragFrom) + 6 * turn, 1, 7) * 10) / 10);
+                    else Q.Attack = (float)Math.Round(Clamp(dragFrom * Math.Pow(200, turn), 1, 200));
+                    break;
+                case Part.Release:
+                    if (Chr == 1) Q.Release = Boxes.ReleaseMs(Math.Round(Clamp(Boxes.ReleasePos(dragFrom) + 6 * turn, 1, 7) * 10) / 10);
+                    else Q.Release = (float)(Math.Round(Clamp(dragFrom * Math.Pow(200, turn), 10, 2000) / 10) * 10);
+                    break;
                 case Part.Knee: Q.Knee = (float)Math.Round(Clamp(dragFrom + 24 * turn, 0, 24)); break;
-                case Part.DialThr: Q.Thr = (float)Math.Round(Clamp(dragFrom + 60 * turn, -60, 0)); break;
-                case Part.DialRatio: Q.Ratio = Tenth(Clamp(dragFrom * Math.Pow(20, turn), 1, 20)); break;
+                case Part.DialThr:
+                    if (Chr == 2) Q.Thr = Boxes.ThrOfPeakRed(Math.Round(Clamp(Boxes.PeakRed(dragFrom) + 100 * turn, 0, 100)));   // Peak Reduction up = more squeeze
+                    else if (Chr == 1) Boxes.SetInput(Q, Math.Round(Clamp(dragFrom - 60 * turn, -60, 0)));                       // Input up = louder in, more squeeze
+                    else if (Chr == 3) Q.Thr = (float)Math.Round(Clamp(dragFrom - 60 * turn, -60, 0));                           // Threshold up = more squeeze
+                    else Q.Thr = (float)Math.Round(Clamp(dragFrom + 60 * turn, -60, 0));
+                    break;
+                case Part.DialRatio:
+                    if (Chr == 1) { int i0 = Array.IndexOf(Boxes.Ratios1176, Boxes.SnapRatio(1, dragFrom)); Q.Ratio = Boxes.Ratios1176[(int)Clamp(i0 + Math.Round(turn * 6), 0, 3)]; }
+                    else if (Chr == 2) Q.Ratio = turn > 0.04 ? 10 : turn < -0.04 ? 3 : Boxes.SnapRatio(2, dragFrom);
+                    else Q.Ratio = Tenth(Clamp(dragFrom * Math.Pow(20, turn), 1, 20));
+                    break;
                 case Part.DialMakeup: Q.Makeup = (float)Math.Round(Clamp(dragFrom + 36 * turn, -12, 24)); break;
                 // the splits as dials: the whole range of each (80..600 Hz, 1.2..12 kHz) in the same travel, evenly by ear
                 case Part.DialSplit1: P.Split = (float)(Math.Round(Clamp(dragFrom * Math.Pow(600 / 80.0, turn), 80, 600) / 10) * 10); break;
@@ -556,7 +649,7 @@ namespace RedTune
             if (e.Button == MouseButtons.Left && part != Part.None)
             {
                 drag = hot = part; dragY = e.Y; grabDx = grabDy = 0;
-                dragFrom = part == Part.Attack ? Q.Attack : part == Part.Release ? Q.Release : part == Part.Knee ? Q.Knee : part == Part.DialThr ? Q.Thr : part == Part.DialMakeup ? Q.Makeup : part == Part.DialSplit1 ? P.Split : part == Part.DialSplit2 ? P.Split2 : Q.Ratio;
+                dragFrom = part == Part.Attack ? (Chr == 3 ? Q.Knee : Q.Attack) : part == Part.Release ? Q.Release : part == Part.Knee ? Q.Knee : part == Part.DialThr ? Q.Thr : part == Part.DialMakeup ? Q.Makeup : part == Part.DialSplit1 ? P.Split : part == Part.DialSplit2 ? P.Split2 : Q.Ratio;
                 // a split's dial taken: the monitor turns to the bands, where the split is seen moving
                 if ((part == Part.DialSplit1 || part == Part.DialSplit2) && !ByFreq) { SetView(true); drag = hot = part; var hv = ViewPicked; if (hv != null) hv(this, EventArgs.Empty); }
                 // the point stays under the mouse where it was taken, it does not jump to the pointer
@@ -620,16 +713,36 @@ namespace RedTune
                 case Part.Split1: case Part.DialSplit1: P.Split = (float)Clamp(Math.Round(P.Split / 10) * 10 + d * 10, 80, 600); break;
                 case Part.Split2: case Part.DialSplit2: P.Split2 = (float)Clamp(Math.Round(P.Split2 / 100) * 100 + d * 100, 1200, 12000); break;
                 case Part.Ceil: case Part.CeilFader: P.Ceil = Tenth(Clamp(P.Ceil + d * 0.5, -12, 0)); break;
-                case Part.Thr: if (P.CompChar != 3) Q.Knee = (float)Clamp(Math.Round(Q.Knee) + d, 0, 24); break;   // (the tube character has its own knee)
+                case Part.Thr: if (P.CompChar == 0) Q.Knee = (float)Clamp(Math.Round(Q.Knee) + d, 0, 24); break;   // (the tube character has its own knee; 30.11: the 1176 and the LA-2A have none to set)
                 case Part.Knee: Q.Knee = (float)Clamp(Math.Round(Q.Knee) + d, 0, 24); break;
-                case Part.DialThr: Q.Thr = (float)Clamp(Math.Round(Q.Thr) + d, -60, 0); break;
+                case Part.DialThr:
+                    if (Chr == 2) Q.Thr = Boxes.ThrOfPeakRed(Clamp(Math.Round(Boxes.PeakRed(Q.Thr)) + d, 0, 100));
+                    else if (Chr == 1) Boxes.SetInput(Q, Clamp(Math.Round(Q.Thr) - d, -60, 0));
+                    else if (Chr == 3) Q.Thr = (float)Clamp(Math.Round(Q.Thr) - d, -60, 0);
+                    else Q.Thr = (float)Clamp(Math.Round(Q.Thr) + d, -60, 0);
+                    break;
                 case Part.DialMakeup: Q.Makeup = (float)Clamp(Math.Round(Q.Makeup) + d, -12, 24); break;
-                case Part.DialRatio: Q.Ratio = Tenth(Clamp(Q.Ratio + d * 0.1, 1, 20)); break; // a dial: up = more
+                case Part.DialRatio:
+                    if (Chr == 1) { int i0 = Array.IndexOf(Boxes.Ratios1176, Boxes.SnapRatio(1, Q.Ratio)); Q.Ratio = Boxes.Ratios1176[(int)Clamp(i0 + d, 0, 3)]; }
+                    else if (Chr == 2) Q.Ratio = d > 0 ? 10 : 3;
+                    else Q.Ratio = Tenth(Clamp(Q.Ratio + d * 0.1, 1, 20)); // a dial: up = more
+                    break;
                 case Part.Line: Q.Thr = (float)Clamp(Math.Round(Q.Thr) + d, -60, 0); break;
                 case Part.Makeup: Q.Makeup = (float)Clamp(Math.Round(Q.Makeup) + d, -12, 24); break;
-                case Part.Ratio: Q.Ratio = Tenth(Clamp(Q.Ratio - d * 0.1, 1, 20)); break; // up = less squeezing, as the point goes up
-                case Part.Attack: Q.Attack = (float)Clamp(Math.Round(Q.Attack) + d, 1, 200); break;
-                case Part.Release: Q.Release = (float)Clamp(Math.Round(Q.Release / 10) * 10 + d * 10, 10, 2000); break;
+                case Part.Ratio:
+                    if (Chr == 1) { int i0 = Array.IndexOf(Boxes.Ratios1176, Boxes.SnapRatio(1, Q.Ratio)); Q.Ratio = Boxes.Ratios1176[(int)Clamp(i0 - d, 0, 3)]; }
+                    else if (Chr == 2) Q.Ratio = d < 0 ? 10 : 3;
+                    else Q.Ratio = Tenth(Clamp(Q.Ratio - d * 0.1, 1, 20)); // up = less squeezing, as the point goes up
+                    break;
+                case Part.Attack:
+                    if (Chr == 3) Q.Knee = Boxes.KneeOfTc((int)Clamp(Boxes.Tc(Q.Knee) + d, 1, 6));
+                    else if (Chr == 1) Q.Attack = Boxes.AttackMs(Clamp(Math.Round(Boxes.AttackPos(Q.Attack) * 10) / 10 + d * 0.1, 1, 7));
+                    else Q.Attack = (float)Clamp(Math.Round(Q.Attack) + d, 1, 200);
+                    break;
+                case Part.Release:
+                    if (Chr == 1) Q.Release = Boxes.ReleaseMs(Clamp(Math.Round(Boxes.ReleasePos(Q.Release) * 10) / 10 + d * 0.1, 1, 7));
+                    else Q.Release = (float)Clamp(Math.Round(Q.Release / 10) * 10 + d * 10, 10, 2000);
+                    break;
             }
         }
 
@@ -644,10 +757,10 @@ namespace RedTune
                 drag = Part.None; var s = SoundParams.Start();
                 if (part == Part.Makeup || part == Part.DialMakeup) Q.Makeup = 0;
                 else if (part == Part.DialThr) Q.Thr = s.Thr;
-                else if (part == Part.DialRatio) Q.Ratio = s.Ratio;
+                else if (part == Part.DialRatio) Q.Ratio = Boxes.SnapRatio(Chr, s.Ratio);
                 else if (part == Part.DialSplit1) P.Split = 250; // where the page's sliders start
                 else if (part == Part.DialSplit2) P.Split2 = 4000;
-                else if (part == Part.Attack) Q.Attack = s.Attack;
+                else if (part == Part.Attack) { if (Chr == 3) Q.Knee = Boxes.KneeOfTc(2); else Q.Attack = s.Attack; }
                 else if (part == Part.Release) Q.Release = s.Release;
                 else if (part == Part.Knee) Q.Knee = s.Knee;
                 else if (part == Part.CeilFader) P.Ceil = s.Ceil;
@@ -1030,18 +1143,14 @@ namespace RedTune
                 var parts = Dials;
                 // a split that is not at work shows where the page keeps it, grey
                 float sp1 = P.Split > 0 ? P.Split : Ghost1, sp2 = P.Split2 > 0 ? P.Split2 : Ghost2;
-                string[] names = { "Атака", "Восстановление", "Колено", "Порог", "Степень сжатия", "Усиление после", "Граница низа", "Граница верха" };
-                string[] values = { (int)Math.Round(Q.Attack) + " мс", (int)Math.Round(Q.Release) + " мс", (int)Math.Round(Q.Knee) + " дБ", DbText(Q.Thr), RatioText, Plus(Q.Makeup), EqGraph.Hz(sp1), EqGraph.Hz(sp2) };
-                if (P.CompChar == 2) values[1] = L.T("своё");      // the optical character's own two-stage release
-                if (P.CompChar == 3) values[2] = L.T("широкое");   // the tube character's own wide knee
-                float[] fr = { (float)(Math.Log(Math.Max(1, Q.Attack)) / Math.Log(200)), (float)(Math.Log(Math.Max(10, Q.Release) / 10) / Math.Log(200)), Q.Knee / 24f,
-                    (Q.Thr + 60) / 60f, (float)(Math.Log(Math.Max(1, Q.Ratio)) / Math.Log(20)), (Q.Makeup + 12) / 36f,
-                    (float)(Math.Log(Math.Max(80, sp1) / 80) / Math.Log(600 / 80.0)), (float)(Math.Log(Math.Max(1200, sp2) / 1200) / Math.Log(10)) };
+                string[] names = new string[8], values = new string[8]; float[] fr = new float[8];
+                for (int k = 0; k < 8; k++) { names[k] = DialName(k); values[k] = DialValue(k); fr[k] = DialFrac(k); }   // 30.11: by the character (DialName)
                 // in four rows a dial's name and value keep closer to it, so the room is between the dials, not inside one
                 // (with the name 42 over the middle and the value 21 under it, one dial's value touched the next one's name)
                 bool four = DialCols == 2; int nameUp = Theme.S(four ? 38 : 42), valueDown = Theme.S(four ? 19 : 21); float dialR = four ? 16f : 17f;
                 for (int k = 0; k < DialCount; k++)
                 {
+                    if (!DialShown(k)) continue;   // 30.11: a knob the box has not
                     bool off = Dim || !DialOn(k), h = !off && (hot == parts[k] || drag == parts[k]); var at = DialAt(k); var cell = DialCell(k);
                     if (!want.IntersectsWith(new Rectangle(cell.X, at.Y - nameUp - Theme.S(2), cell.Width, nameUp + valueDown + Theme.S(26)))) continue;
                     // all eight in one colour while they work (the user: the splits too, grey only when not at work)
@@ -1099,7 +1208,15 @@ namespace RedTune
             if (shown == Part.Ceil) hint = "Потолок: " + CeilText + " · " + "тянется вверх-вниз";
             else if (shown == Part.CeilFader) hint = "Потолок: " + CeilText + " · " + L.T("Не выпускает звук выше потолка, сколько бы ни поднял эквалайзер: без хрипа и перегруза") + " · " + "тяните вверх-вниз или крутите колесо";
             else if (Dim) hint = "Компрессор выключен";
-            else if (shown == Part.Thr || shown == Part.Line) hint = "Порог: " + DbText(Q.Thr) + " · " + "колено: " + DbText(Q.Knee) + (shown == Part.Thr ? " · " + "колесо меняет колено" : "");
+            else if ((Chr == 1 || Chr == 2 || Chr == 3) && Array.IndexOf(Dials, shown) >= 0 && Array.IndexOf(Dials, shown) < 6)
+            {
+                int k = Array.IndexOf(Dials, shown);
+                string what = Chr == 3 ? new[] { "атака / отпуск: 1 — 0,2 мс / 0,3 с, 2 — 0,2 мс / 0,8 с, 3 — 0,4 мс / 2 с, 4 — 0,4 мс / 5 с, 5 и 6 — отпуск сам: 2–10 с и 0,3–25 с", "", "", "Чем больше, тем сильнее жмёт; степень сжатия растёт с громкостью сама", "", "Громкость после сжатия" }[k]
+                    : Chr == 1 ? new[] { "1 — самая медленная (0,8 мс), 7 — самая быстрая (20 мкс)", "1 — самое медленное (1,1 с), 7 — самое быстрое (50 мс)", "", "Чем больше вход, тем громче и тем сильнее жмёт; Output убавляет обратно", "4, 8, 12 или 20 к 1, как кнопки 1176", "Громкость после сжатия" }[k]
+                    : new[] { "", "", "", "Чем больше, тем сильнее жмёт", "Compress — мягко (около 3:1), Limit — жёстко", "Громкость после сжатия" }[k];
+                hint = DialName(k) + ": " + DialValue(k) + " · " + L.T(what) + " · " + "тяните вверх-вниз или крутите колесо";
+            }
+            else if (shown == Part.Thr || shown == Part.Line) hint = "Порог: " + DbText(Q.Thr) + ((Chr == 1 || Chr == 2 || Chr == 3) ? "" : " · " + "колено: " + DbText(Q.Knee) + (shown == Part.Thr ? " · " + "колесо меняет колено" : ""));
             else if (shown == Part.Ratio) hint = "Степень сжатия: " + RatioText + " · " + "тянется вверх-вниз";
             else if (shown == Part.Makeup) hint = "Усиление после: " + Plus(Q.Makeup) + " · " + "тянется вверх-вниз";
             else if (shown == Part.Attack) hint = "Атака: " + (int)Math.Round(Q.Attack) + " мс" + " · " + L.T("Как быстро компрессор берётся за громкий звук") + " · " + "тяните вверх-вниз или крутите колесо";
@@ -1124,6 +1241,51 @@ namespace RedTune
             int hintX = bc.Width > 0 ? bc.X : c.X;
             var hintR = new Rectangle(hintX, Height - Theme.S(BottomPad) + Theme.S(28), Width - hintX - Theme.S(14), Theme.S(22));
             if (want.IntersectsWith(hintR)) Theme.Text1(g, hint, Theme.Small, hintR, Theme.Text2, TextFormatFlags.EndEllipsis);
+        }
+    }
+
+    // 30.11 (the user: «как у оригиналов»): the knobs of the 1176 and the LA-2A over our settings. The 1176's attack and
+    // release are its knobs' 1..7 (1 the slowest): attack 800 us .. 20 us, release 1.1 s .. 50 ms, evenly on a log scale;
+    // our attack is ten times the 1176 model's (rtdsp.h), so 1 = 8 ms on our scale. Input = minus the threshold. The
+    // LA-2A's Peak Reduction 0..100 = the threshold 0..-60 dB; Compress = 3:1, Limit = 10:1
+    static class Boxes
+    {
+        public static readonly float[] Ratios1176 = { 4, 8, 12, 20 };
+        static double Clamp(double v, double a, double b) { return v < a ? a : v > b ? b : v; }
+        public static double AttackPos(double ours) { return 1 + 6 * Math.Log(Clamp(ours * 100, 20, 800) / 800) / Math.Log(20 / 800.0); }
+        public static float AttackMs(double pos) { return (float)(800 * Math.Pow(20 / 800.0, (Clamp(pos, 1, 7) - 1) / 6) / 100); }
+        public static double ReleasePos(double ms) { return 1 + 6 * Math.Log(Clamp(ms, 50, 1100) / 1100) / Math.Log(50 / 1100.0); }
+        public static float ReleaseMs(double pos) { return (float)Math.Round(1100 * Math.Pow(50 / 1100.0, (Clamp(pos, 1, 7) - 1) / 6)); }
+        public static float SnapRatio(int chr, double r)
+        {
+            if (chr == 2) return r >= 6 ? 10 : 3;
+            if (chr != 1) return (float)r;
+            float best = 4; foreach (var v in Ratios1176) if (Math.Abs(Math.Log(v / r)) < Math.Abs(Math.Log(best / r))) best = v;
+            return best;
+        }
+        // the 1176's Input is a gain before a fixed threshold (InputRef): the sound gets louder AND squeezed harder. Over
+        // our settings: Input = InputRef - threshold, and the gain after carries the Input too, so Output (the box's
+        // own knob) = gain after - Input. Turning Input moves the threshold down and the gain after up by the same dB
+        // (30.11, the user: «кручу в одну сторону, а график двигается в противоположные»: it moved the threshold only)
+        public const double InputRef = -10;
+        public static double Input(double thr) { return InputRef - thr; }
+        public static double Output(double thr, double mk) { return mk - Input(thr); }
+        public static void SetInput(CompPart q, double thr)
+        {
+            double d = thr - q.Thr; q.Thr = (float)thr; q.Makeup = (float)Clamp(q.Makeup - d, -12, 24);
+        }
+        public static double PeakRed(double thr) { return Clamp(-thr / 0.6, 0, 100); }
+        // the vari-mu's Time Constant 1..6, kept in the part's knee word as 4 x TC (rtdsp.h VmTimes); 6 dB (the knee a new
+        // device starts with) reads as TC 2
+        public static int Tc(double knee) { return (int)Clamp(Math.Round(knee / 4, MidpointRounding.AwayFromZero), 1, 6); }
+        public static float KneeOfTc(int tc) { return 4 * (float)Clamp(tc, 1, 6); }
+        public static float ThrOfPeakRed(double pr) { return (float)(-Clamp(pr, 0, 100) * 0.6); }
+        public static string PosText(double pos) { return pos.ToString("0.#", CultureInfo.InvariantCulture); }
+        // the ratios of all parts of a compressor to what its character's box has (a character picked)
+        public static void Snap(int chr, IEnumerable<CompPart> parts)
+        {
+            if (chr == 1 || chr == 2) foreach (var q in parts) q.Ratio = SnapRatio(chr, q.Ratio);
+            if (chr == 3) foreach (var q in parts) q.Knee = KneeOfTc(Tc(q.Knee));   // (the vari-mu: its Time Constant)
         }
     }
 }

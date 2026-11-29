@@ -658,7 +658,7 @@ static void TestApo(const wchar_t* dll, const wchar_t* dir)
     IAudioMediaType* mt16 = NULL; CreateAudioMediaTypeFromUncompressedAudioFormat(&pcm, &mt16);
     if (mt16) { hr = apo->IsInputFormatSupported(NULL, mt16, &sup); Check(hr == S_FALSE && sup, "16-bit integer is refused with a float offer", "(0x%08lX)", hr); if (sup) sup->Release(); sup = NULL; mt16->Release(); }
     HNSTIME lat = 0; apo->GetLatency(&lat);
-    Check(lat > 140000 && lat < 165000, "latency", "(%.2f ms)", lat / 10000.0);
+    Check(lat > 100000 && lat < 115000, "latency", "(%.2f ms; 30.11: the limiter 0.8 ms ahead instead of 5)", lat / 10000.0);
 
     const int N = 480;
     float* inBuf = (float*)_aligned_malloc(sizeof(float) * 2 * N, 32); float* outBuf = (float*)_aligned_malloc(sizeof(float) * 2 * N, 32);
@@ -1317,7 +1317,10 @@ static void TestCharacter()
         double fin = e.back(); int i = 0; while (i < (int)e.size() && e[i] > 0.63 * fin) i++;
         t63[k] = i * 1.0; delete d;   /* in ms (a block of 48 is 1 ms) */
     }
-    Check(t63[1] < t63[0] * 0.6, "character FET: the attack is faster than the clean one's", "63 %% of the reduction in %.0f ms (clean %.0f ms)", t63[1], t63[0]);
+    /* (30.11: the FET is the 1176 now: it hears the sound as it passes, not 10 ms ahead as the clean one; both are timed
+       from the moment the sound reaches the compressor) */
+    const double look = RTD_AHEAD / 48.0;
+    Check(t63[1] - look < (t63[0] - look) * 0.6, "character FET: the attack is faster than the clean one's", "63 %% of the reduction %.0f ms after the sound reaches it (clean %.0f ms)", t63[1] - look, t63[0] - look);
 
     /* optical: after a long loud stretch half of the reduction comes back fast, the rest slowly, and slower after a
        longer stretch (its memory) */
@@ -1333,15 +1336,47 @@ static void TestCharacter()
     Check(back100[1] > 0.35 && left1s[1] > 0.1 && left1s[1] > left1s[0], "character optical: a release in two stages, with a memory",
           "after 4 s of squeezing: %.0f %% back in 100 ms, %.0f %% still on after 1 s (after 0.5 s of squeezing: %.0f %%)", back100[1] * 100, left1s[1] * 100, left1s[0] * 100);
 
-    /* vari-mu: the ratio grows with the level */
+    /* vari-mu (30.11: the Fairchild model, no ratio to set): the ratio grows with the level by itself; its Time Constant
+       (in the knee word, 4 x TC): TC 4 lets go far slower than TC 1 */
     {
-        RtDsp* d = new RtDsp; d->Init(48000, 2); RtaParams p = CharParams(3, -30, 4, 5, 100); d->Set(&p);
+        RtDsp* d = new RtDsp; d->Init(48000, 2); RtaParams p = CharParams(3, -30, 4, 5, 100); p.kneeDb = 4; d->Set(&p);
         double gr[3]; const double lv[3] = { -24, -18, 0 };   /* dB of the tone's peak: 6, 12 and 30 dB over the threshold */
-        for (int k = 0; k < 3; k++) { ToneEnv(*d, pow(10, lv[k] / 20), 48000, NULL); gr[k] = d->env; }
+        for (int k = 0; k < 3; k++) { ToneEnv(*d, pow(10, lv[k] / 20), 48000 * 3, NULL); gr[k] = d->env; }
         double rLow = (lv[1] - lv[0]) / ((lv[1] + gr[1]) - (lv[0] + gr[0])), rHigh = (lv[2] - lv[1]) / ((lv[2] + gr[2]) - (lv[1] + gr[1]));
-        Check(rLow < 2.5 && rHigh > rLow + 1 && rHigh < 4.5, "character vari-mu: the ratio grows with the level", "%.1f:1 just over the threshold, %.1f:1 high over it (4:1 set)", rLow, rHigh);
+        Check(rLow < 2.6 && rHigh > rLow + 1.0, "character vari-mu: the ratio grows with the level", "%.1f:1 just over the threshold, %.1f:1 high over it", rLow, rHigh);
+        double sw = rtd_want(lv[2], -30, 0, 0, 3);
+        Check(fabs(gr[2] - sw) < 1.5, "character vari-mu (Fairchild, feedback): a steady tone settles on its curve", "%.1f dB (its curve %.1f)", gr[2], sw);
         delete d;
+        double left[2];
+        for (int k = 0; k < 2; k++)
+        {
+            RtDsp* v = new RtDsp; v->Init(48000, 2); RtaParams q = CharParams(3, -30, 4, 5, 100); q.kneeDb = k ? 16.f : 4.f; v->Set(&q);
+            ToneEnv(*v, 0.5, 48000, NULL); double start = v->env; std::vector<double> e; ToneEnv(*v, 0.001, 48000 / 2, &e);
+            left[k] = e.back() / start; delete v;
+        }
+        Check(left[0] < 0.4 && left[1] > 0.8, "character vari-mu: its Time Constant (TC 1 lets go in 0.3 s, TC 4 in 5 s)", "%.0f %% of the reduction still on 0.5 s after (TC 1), %.0f %% (TC 4)", left[0] * 100, left[1] * 100);
     }
+
+    /* 30.11, the models: a steady tone settles on the static curve (the FET's feedback does not move it), the optical on
+       its cell's curve; the FET bends the tone a little (its 2nd harmonic), the clean one does not */
+    static double g_h3; auto settle = [](int chr, double* h2) {
+        RtDsp* d = new RtDsp; d->Init(48000, 2); RtaParams p = CharParams(chr, -30, 4, 1, 100); d->Set(&p);
+        const int n = 48000 * 2; std::vector<float> buf(2 * 48), y(n); double sum = 0; int k = 0;
+        for (int t = 0; t < n; t += 48)
+        {
+            for (int i = 0; i < 48; i++) { double v = pow(10, -10 / 20.0) * sin(2 * PI * 1000 * (t + i) / 48000.0); buf[2 * i] = buf[2 * i + 1] = (float)v; }
+            d->Process(buf.data(), buf.data(), 48); for (int i = 0; i < 48; i++) y[t + i] = buf[2 * i];
+            if (t > n - 9600) { sum += d->env; k++; }
+        }
+        auto Lv = [&](double fr) { double re = 0, im = 0; for (int i = n / 2; i < n; i++) { double w = 0.5 - 0.5 * cos(2 * PI * (i - n / 2) / (n / 2)); re += y[i] * w * cos(2 * PI * fr * i / 48000.0); im += y[i] * w * sin(2 * PI * fr * i / 48000.0); } return 20 * log10(sqrt(re * re + im * im) + 1e-12); };
+        *h2 = Lv(2000) - Lv(1000); g_h3 = Lv(3000) - Lv(1000); delete d; return sum / k; };
+    double h2f, h2c, h2o;
+    double ef = settle(1, &h2f), ec = settle(0, &h2c), eo = settle(2, &h2o), want = rtd_want(-10, -30, 1.0 / 4 - 1, 0, 0), wo = rtd_optostatic(-10, -30, 4);
+    Check(fabs(ef - want) < 1.5, "character FET (1176, feedback): a steady tone settles on the curve", "%.1f dB (the curve %.1f; clean %.1f)", ef, want, ec);
+    Check(fabs(eo - wo) < 1.5, "character optical (LA-2A cell): a steady tone settles on its curve", "%.1f dB (its curve %.1f)", eo, wo);
+    Check(h2f > -70 && h2f < -30 && h2f > h2c + 10, "character FET: its own 2nd harmonic, small", "%.0f dB under the tone at %.0f dB down (clean %.0f dB)", -h2f, -ef, -h2c);
+    double h2v, ev = settle(3, &h2v), h3v = g_h3;
+    Check(h3v > -70 && h3v < -30 && h3v > h2v, "character vari-mu: the push-pull tube's bend, mostly the 3rd", "3rd %.0f dB, 2nd %.0f dB under the tone at %.0f dB down", -h3v, -h2v, -ev);
 }
 
 /* harmonics of a tone through the colour: the fundamental and the 2nd and 3rd, dB of the fundamental */
@@ -1383,6 +1418,47 @@ static void TestColor()
         Check(e < -100, "colour at 0 %: the sound as it was, only its delay later", "the rest %.0f dB (delay %d samples)", e, d->Latency());
         delete d;
     }
+}
+
+// 30.11, OTT: a quiet tone is pulled up, a loud one pushed down, by the preset's numbers in its part; depth 0 leaves the
+// level alone; the bass part has its own threshold and gain. The tones stand far from the crossovers (25 Hz, 470 Hz,
+// 12 kHz): near one, the part beside gets the tail of the tone through its filter at its own, very different gain (a
+// loud 1 kHz pushed down 29 dB in the middle comes out 6 dB louder by the top part's share), as in any OTT
+static double OttRun(double hz, double amp, float depth, float up = 100, float down = 100, float inDb = 0, float xo1 = 0, float xo2 = 0)
+{
+    RtDsp* d = new RtDsp; d->Init(48000, 2); RtaParams p = Blank(); p.flags = RTA_ON | RTA_OTT;
+    p.ottDepth = depth; p.ottTime = 100; p.ottUp = up; p.ottDown = down; p.ottInDb = inDb; p.ottXo1 = xo1; p.ottXo2 = xo2; d->Set(&p);
+    const int n = 48000 * 3; std::vector<float> buf(2 * n);
+    for (int i = 0; i < n; i++) buf[2 * i] = buf[2 * i + 1] = (float)(amp * sin(2 * PI * hz * i / 48000.0));
+    d->Process(buf.data(), buf.data(), n);
+    double a = Level(buf, n - 24000, n, hz, 48000) / amp; delete d; return 20 * log10(a);
+}
+static void TestOtt()
+{
+    // the level OTT reads is the peak of the part with the preset's 5.2 dB in; the gain = 5.2 + the part's gain + the squeeze
+    auto want = [](double inDb, int k, double up, double dn) {
+        const double TA[3] = { -33.8, -30.2, -35.5 }, RA[3] = { 66.7, 66.7, 1e9 }, TB[3] = { -40.8, -41.8, -40.8 }, MK[3] = { 10.3, 5.7, 10.3 };
+        double L = inDb + 5.2, g = 0;
+        if (L > TA[k]) g = -(L - TA[k]) * (1 - 1 / RA[k]) * dn; else if (L < TB[k]) g = (TB[k] - L) * (1 - 1 / 4.17) * up;
+        return 5.2 + MK[k] + g; };
+    // (a loud tone with the upward squeeze off: else the parts beside, which hear only the tail of it through their
+    // filters, lift that tail by 14 dB while the middle is pushed down by 29, and their share adds 4 dB; any OTT does it)
+    double q = OttRun(470, pow(10, -60 / 20.0), 100), l = OttRun(470, pow(10, -6 / 20.0), 100, 0, 100);
+    Check(fabs(q - want(-60, 1, 1, 1)) < 0.6 && fabs(l - want(-6, 1, 0, 1)) < 1.0, "OTT: a quiet tone pulled up, a loud one pushed down (the middle part)",
+        "(-60 dB: %+.2f dB, expected %+.2f; -6 dB: %+.2f dB, expected %+.2f)", q, want(-60, 1, 1, 1), l, want(-6, 1, 0, 1));
+    double b = OttRun(20, pow(10, -6 / 20.0), 100, 0, 100), t = OttRun(10000, pow(10, -60 / 20.0), 100);
+    Check(fabs(b - want(-6, 0, 0, 1)) < 1.0 && fabs(t - want(-60, 2, 1, 1)) < 0.6, "OTT: the bass and the top by their own numbers",
+        "(20 Hz at -6 dB: %+.2f, expected %+.2f; 10 kHz at -60 dB: %+.2f, expected %+.2f)", b, want(-6, 0, 0, 1), t, want(-60, 2, 1, 1));
+    double u0 = OttRun(470, pow(10, -60 / 20.0), 100, 0, 100), d0 = OttRun(470, pow(10, -6 / 20.0), 100, 100, 0);
+    Check(fabs(u0 - want(-60, 1, 0, 1)) < 0.6 && fabs(d0 - want(-6, 1, 1, 0)) < 0.6, "OTT: upward 0 % and downward 0 % take that squeeze away",
+        "(quiet, upward 0: %+.2f; loud, downward 0: %+.2f)", u0, d0);
+    // the parts' edges moved: a quiet 100 Hz under an edge at 1 kHz is the bass part's; a quiet 1.5 kHz over an edge at
+    // 200 Hz is the top's (each far enough from its edge)
+    double xb = OttRun(100, pow(10, -60 / 20.0), 100, 100, 100, 0, 1000, 4000), xt = OttRun(1500, pow(10, -60 / 20.0), 100, 100, 100, 0, 40, 200);
+    Check(fabs(xb - want(-60, 0, 1, 1)) < 1.0 && fabs(xt - want(-60, 2, 1, 1)) < 1.2, "OTT: the parts' edges move",
+        "(100 Hz under an edge at 1 kHz: %+.2f, expected the bass part's %+.2f; 1.5 kHz over an edge at 200 Hz: %+.2f, expected the top's %+.2f)", xb, want(-60, 0, 1, 1), xt, want(-60, 2, 1, 1));
+    double z = OttRun(470, 0.3, 0);
+    Check(fabs(z) < 0.05, "OTT: depth 0 leaves the sound's level as it was", "(%+.3f dB)", z);
 }
 
 // 21.11, the second compressor (first in the chain, in parts): alone it follows its formula, before the main one the main
@@ -1613,6 +1689,7 @@ int wmain(int argc, wchar_t** argv)
     TestComp2();
     TestMicChain();
     TestColor();
+    TestOtt();
     if (argc >= 3) { CoInitializeEx(NULL, COINIT_MULTITHREADED); TestApo(argv[1], argv[2]); }
     printf(g_fail ? "\n%d CHECK(S) FAILED\n" : "\nall checks passed\n", g_fail);
     return g_fail;

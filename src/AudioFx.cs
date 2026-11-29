@@ -146,7 +146,9 @@ namespace RedTune
         public bool ColorAuto = true;
         public int ColorType;
         public float ColorAmt = 50;
-        public static readonly int[] ColorOfChar = { 0, 2, 4, 1 };   // clean: none; FET: transistor; optical: transformer; tube: tube
+        // 30.11 (the characters named by their boxes): clean none; 1176 transistor; LA-2A tube (its 12AX7 / 12BH7 / 6AQ5);
+        // vari-mu transformer (the Fairchild's and the Manley's big iron)
+        public static readonly int[] ColorOfChar = { 0, 2, 1, 4 };
         public int ColorNow { get { return ColorAuto ? ColorOfChar[Math.Max(0, Math.Min(3, CompChar))] : ColorType; } }
         // 21.11 (the user): the second compressor (microphones), first in the chain, in up to three parts as the main one
         // (RTA_COMP2): C2Parts [0] the bass or the whole sound, [1] the middle, [2] the top; C2Split / C2Split2 as Split / Split2
@@ -170,6 +172,13 @@ namespace RedTune
         public bool LowCut;
         public float LowCutHz = 80;
         public int LowCutSlope = 2;   // 29.11 (the user: «какой уровень среза… давай добавим несколько настроек»): 1..4 = 12..48 dB/oct
+        // 30.11 (the user: «го», after Xfer OTT): OTT right before the limiter (RTA_OTT), output devices and microphones:
+        // three parts (88.3 Hz, 2.5 kHz), each pushed down above and pulled up below thresholds of Ableton's preset «OTT»
+        // (native\apo\rtdsp.h). The knobs are Xfer's: depth (%), time (% of the preset's attack and release), in and out
+        // (dB), how much upward and downward squeeze (%), the parts' own gains L / M / H (dB)
+        public bool Ott;
+        public float OttDepth = 100, OttTime = 100, OttIn, OttOut, OttUp = 100, OttDown = 100, OttLow, OttMid, OttHigh;
+        public float OttXo1 = 88.3f, OttXo2 = 2500;   // 30.11 (the user: the parts' edges set too): Xfer's unless moved
 
         // 29.11 (the user: «давай определимся с цепочкой»): microphones run in the order low cut -> gate -> equalizer ->
         // de-esser -> second compressor -> compressor -> limiter (RTA_MICCHAIN). Settings written for the order of
@@ -191,16 +200,35 @@ namespace RedTune
             if (Eq && Preamp != 0) { foreach (var q in C2Parts) q.Thr += Preamp; foreach (var q in Parts) q.Thr += Preamp; }
             Fit();
         }
+        // what a compressor of a character takes off a steady level, dB (<= 0): the effect's rtd_want. 30.11: FET (the
+        // 1176 model) a knee of 24/ratio dB at most (1.5 at least), optical (the LA-2A's cell) its own curve (rtd_optostatic)
+        public static double CharGr(double x, double thr, double ratio, double knee, int chr)
+        {
+            double over = x - thr, slope = 1.0 / Math.Max(1, ratio) - 1;
+            if (chr == 3)
+            {
+                // 30.11, the vari-mu model (rtdsp.h rtd_vmout / rtd_vmstatic): feedback, its own curve, no ratio to set
+                Func<double, double> vout = lo => { double ov = lo - thr + 6; if (ov <= 0) return 0; double t = ov / 32; return -7 * 32 * (t < 1 ? t * t * t - t * t * t * t / 2 : 0.5 + (t - 1)); };
+                double a = -80, b = 0;
+                for (int i = 0; i < 50; i++) { double m = 0.5 * (a + b); if (m - vout(x + m) > 0) b = m; else a = m; }
+                return 0.5 * (a + b);
+            }
+            if (chr == 2)
+            {
+                double A = Math.Pow(10, x / 20), L0 = Math.Pow(10, (thr + 6) / 20), gam = Math.Max(1, ratio) - 1, lo = 0, hi = 1;
+                if (gam <= 0) return 0;
+                for (int i = 0; i < 50; i++) { double g = 0.5 * (lo + hi), c = Math.Exp(gam * Math.Log(g * A / L0 + 1e-30)); if (g * (1 + c) > 1) hi = g; else lo = g; }
+                return 20 * Math.Log10(0.5 * (lo + hi));
+            }
+            if (chr == 1) knee = Math.Max(1.5, 24.0 / Math.Max(1, ratio));   // (30.11: the 1176 has no knee to set: its own)
+            if (2 * over < -knee) return 0;
+            if (knee > 0 && 2 * over <= knee) { double t = over + knee * 0.5; return slope * t * t / (2 * knee); }
+            return slope * over;
+        }
         // a steady level through the second compressor's part, dB (the effect's formulas: rtd_want, the mix)
         double C2Out(CompPart q, double x)
         {
-            double over = x - q.Thr, slope = 1.0 / Math.Max(1, q.Ratio) - 1, knee = q.Knee, gr;
-            if (C2Char == 3) { double o = over + 6, t = o / 24; gr = o <= 0 ? 0 : slope * 24 * (t < 1 ? t * t * t - t * t * t * t / 2 : 0.5 + (t - 1)); }
-            else
-            {
-                if (C2Char == 1) knee = Math.Min(knee, 1.5); else if (C2Char == 2) knee = Math.Max(knee, 10);
-                if (2 * over < -knee) gr = 0; else if (knee > 0 && 2 * over <= knee) { double t = over + knee * 0.5; gr = slope * t * t / (2 * knee); } else gr = slope * over;
-            }
+            double gr = CharGr(x, q.Thr, q.Ratio, q.Knee, C2Char);
             double g = 1 + (Math.Pow(10, (gr + q.Makeup) / 20) - 1) * C2Mix * 0.01;
             return x + 20 * Math.Log10(Math.Max(1e-9, g));
         }
@@ -289,6 +317,9 @@ namespace RedTune
             if (C2Split > 0) sb.Append(" c2xo=").Append(F(C2Split));
             if (C2Split > 0 && C2Split2 > 0) sb.Append(" c2xo2=").Append(F(C2Split2));
             sb.Append(" lc=").Append(LowCut ? 1 : 0).Append(" lchz=").Append(F(LowCutHz)).Append(" lcs=").Append(LowCutSlope);
+            sb.Append(" ott=").Append(Ott ? 1 : 0).Append(" ottd=").Append(F(OttDepth)).Append(" ottt=").Append(F(OttTime)).Append(" otti=").Append(F(OttIn)).Append(" otto=").Append(F(OttOut))
+              .Append(" ottu=").Append(F(OttUp)).Append(" ottdn=").Append(F(OttDown)).Append(" ottl=").Append(F(OttLow)).Append(" ottm=").Append(F(OttMid)).Append(" otth=").Append(F(OttHigh))
+              .Append(" ottx1=").Append(F(OttXo1)).Append(" ottx2=").Append(F(OttXo2));
             // the settings of the upper parts: kept also while they are not at work, so a choice of three parts is not lost by trying one
             sb.Append(" p2=").Append(Parts[1]).Append(" p3=").Append(Parts[2]);
             foreach (var b in Bands)
@@ -351,6 +382,9 @@ namespace RedTune
                     case "c2": p.Comp2 = f != 0; break; case "c2thr": p.C2Thr = f; break; case "c2ratio": p.C2Ratio = f; break; case "c2att": p.C2Att = f; break;
                     case "c2rel": p.C2Rel = f; break; case "c2knee": p.C2Knee = f; break; case "c2mk": p.C2Mk = f; break; case "c2mix": p.C2Mix = f; break; case "c2xo": p.C2Split = f; break; case "c2xo2": p.C2Split2 = f; break; case "c2ch": p.C2Char = (int)f; break;
                     case "lc": p.LowCut = f != 0; break; case "lchz": p.LowCutHz = f; break; case "lcs": p.LowCutSlope = (int)f; break;
+                    case "ott": p.Ott = f != 0; break; case "ottd": p.OttDepth = f; break; case "ottt": p.OttTime = f; break; case "otti": p.OttIn = f; break; case "otto": p.OttOut = f; break;
+                    case "ottu": p.OttUp = f; break; case "ottdn": p.OttDown = f; break; case "ottl": p.OttLow = f; break; case "ottm": p.OttMid = f; break; case "otth": p.OttHigh = f; break;
+                    case "ottx1": p.OttXo1 = f; break; case "ottx2": p.OttXo2 = f; break;
                 }
             }
             // settings written before the parts had their own (19.11): every part as the first, which is what they did then
@@ -392,8 +426,14 @@ namespace RedTune
             C2Split = float.IsNaN(C2Split) || C2Split < 40 ? 0 : Clamp(C2Split, 60, 1000);
             C2Split2 = C2Split <= 0 || float.IsNaN(C2Split2) || C2Split2 < 200 ? 0 : Clamp(C2Split2, Math.Max(400, C2Split * 2), 12000);
             C2Mix = Clamp(C2Mix, 0, 100); C2Char = Math.Max(0, Math.Min(3, C2Char));
+            Boxes.Snap(CompChar, Parts); Boxes.Snap(C2Char, C2Parts);   // 30.11: the 1176's ratios 4 / 8 / 12 / 20, the LA-2A's Compress / Limit
             LowCutHz = LowCutHz > 0 ? Clamp(LowCutHz, 20, 400) : 80;
             if (LowCutSlope < 1 || LowCutSlope > 4) LowCutSlope = 2;
+            OttDepth = Clamp(OttDepth, 0, 100); OttTime = Clamp(OttTime, 10, 400); OttIn = Clamp(OttIn, -24, 24); OttOut = Clamp(OttOut, -24, 24);
+            OttUp = Clamp(OttUp, 0, 100); OttDown = Clamp(OttDown, 0, 100); OttLow = Clamp(OttLow, -24, 24); OttMid = Clamp(OttMid, -24, 24); OttHigh = Clamp(OttHigh, -24, 24);
+            OttXo1 = OttXo1 > 0 ? Clamp(OttXo1, 30, 1000) : 88.3f; OttXo2 = OttXo2 > 0 ? Clamp(OttXo2, 200, 12000) : 2500;   // as the effect's rtd_sanitize
+            if (OttXo2 < OttXo1 * 2) OttXo2 = Math.Min(12000, OttXo1 * 2);
+            if (OttXo1 > OttXo2 / 2) OttXo1 = OttXo2 / 2;
             ResoDepth = Clamp(ResoDepth, 0, 100); ResoSharp = Clamp(ResoSharp, 0, 100); ResoAttack = Clamp(ResoAttack, 0, 200); ResoRelease = Clamp(ResoRelease, 10, 1000);
             foreach (var b in ResoPts) { b.Freq = Clamp(b.Freq, 100, 20000); b.Gain = b.HasGain ? Clamp(b.Gain, -24, 24) : 0; b.Q = Clamp(b.Q, 0.2f, 12); }
         }
@@ -417,6 +457,7 @@ namespace RedTune
         // scale), dB >= 0: all of it (the deepest lately) and the learned part of it
         public float[] RsCut = new float[SoundParams.ResoBins];
         public static double RsBinHz(double bin) { return bin * 48000.0 / 1024; }
+        public float[] OttGr = new float[3];   // 30.11 (version 15): what OTT's squeeze does to each part now, dB (+ up, - down)
         public float ToneLo, ToneHi; // 28.11: what the tone's answer does now, dB: under 280 Hz, 5..12 kHz (version 11; 0 while off)
         public float Room;   // 21.11: the room's reverb time the reverb remover hears, s (version 4; 0 while off or not heard yet)
         public float DsDb;   // 21.11: what the de-esser takes off the top, dB (<= 0; version 6, layout 3)
@@ -584,7 +625,7 @@ namespace RedTune
                 byte* p = s + OffParams;
                 *(uint*)p = (sp.On ? 1u : 0) | (sp.Eq ? 2u : 0) | (sp.Comp ? 4u : 0) | (sp.Limit ? 8u : 0) | (sp.Gate ? 16u : 0) | (sp.Denoise ? 32u : 0) | (sp.Dereverb ? 64u : 0) | (sp.Denoise && sp.DenoiseModel == 1 ? 128u : 0) | (sp.Denoise && sp.DenoiseModel == 2 ? 1024u : 0) | (sp.Dereverb && sp.DereverbModel == 1 ? 2048u : 0) | (sp.Tone && IsCapture(id) ? 4096u : 0) | (sp.DeEss && IsCapture(id) ? 256u : 0) | (sp.Comp2 && IsCapture(id) ? 512u : 0)
                     | (sp.Reso && IsCapture(id) ? 8192u : 0) | (sp.Reso && sp.ResoListen && IsCapture(id) ? 16384u : 0)
-                    | (sp.LowCut && IsCapture(id) ? 32768u : 0) | (IsCapture(id) ? 65536u : 0) | (sp.DeEss && sp.DeEssListen && IsCapture(id) ? 131072u : 0);   // 29.11: the low cut; every microphone runs in the microphone's order (RTA_MICCHAIN)
+                    | (sp.LowCut && IsCapture(id) ? 32768u : 0) | (IsCapture(id) ? 65536u : 0) | (sp.DeEss && sp.DeEssListen && IsCapture(id) ? 131072u : 0) | (sp.Ott ? 262144u : 0);   // 29.11: the low cut; every microphone runs in the microphone's order (RTA_MICCHAIN)
                   // 21.11 (the user): the de-esser is the microphone's only; 28.11: the resonance suppressor too
                 *(float*)(p + 4) = sp.Preamp;
                 for (int i = 0; i < MaxBands; i++)
@@ -612,7 +653,7 @@ namespace RedTune
                 }
                 c[52] = sp.C2Split; c[53] = sp.C2Split2; c[54] = sp.C2Mix; c[55] = sp.C2Char;
                 c[56] = sp.LowCutSlope;   // RtaParams.lowCutSlope
-                for (int k = 57; k < 64; k++) c[k] = 0;
+                c[57] = sp.OttDepth; c[58] = sp.OttTime; c[59] = sp.OttIn; c[60] = sp.OttOut; c[61] = sp.OttUp; c[62] = sp.OttDown; c[63] = 0;   // 30.11: OTT (RtaParams.ottDepth .. ottDown)
                 for (int i = 0; i < SoundParams.ResoCount; i++)   // 28.11 (layout 6): the resonance suppressor's curve (RtaParams.rsPts) and its five numbers
                 {
                     byte* b = (byte*)(c + 64) + i * 16; var pt = i < sp.ResoPts.Count ? sp.ResoPts[i] : null;
@@ -620,7 +661,9 @@ namespace RedTune
                     *(float*)(b + 4) = pt == null ? 1000f : pt.Freq; *(float*)(b + 8) = pt == null || !pt.HasGain ? 0f : pt.Gain; *(float*)(b + 12) = pt == null ? 1f : pt.Q;
                 }
                 c[88] = sp.ResoDepth; c[89] = sp.ResoSharp; c[90] = sp.ResoAttack; c[91] = sp.ResoRelease; c[92] = sp.ResoLearn ? 100 : 0;
-                for (int k = 93; k < 100; k++) c[k] = 0;
+                c[93] = sp.OttLow; c[94] = sp.OttMid; c[95] = sp.OttHigh;   // 30.11: OTT's parts' gains (RtaParams.ottLowDb .. ottHighDb)
+                c[96] = sp.OttXo1; c[97] = sp.OttXo2;   // ...and its crossovers (RtaParams.ottXo1 / ottXo2)
+                for (int k = 98; k < 100; k++) c[k] = 0;
                 Interlocked.Increment(ref *(int*)(s + OffSeq));
                 return true;
             }
@@ -649,6 +692,7 @@ namespace RedTune
                 };
                 for (int k = 0; k < 3; k++) { sm.PartGr[k] = *(float*)(m + 48 + k * 4); sm.PartLv[k] = *(float*)(m + 60 + k * 4); }
                 for (int k = 0; k < SoundParams.ResoBins; k++) sm.RsCut[k] = m[116 + k] * 0.1f;
+                for (int k = 0; k < 3; k++) sm.OttGr[k] = *(float*)(m + 116 + SoundParams.ResoBins + k * 4);   // 30.11 (version 15): RtaMeters.ottGr
                 return sm;
             }
         }

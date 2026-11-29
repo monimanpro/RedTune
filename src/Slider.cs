@@ -237,7 +237,8 @@ namespace RedTune
         readonly double min, max;
         int lo, hi, taken = 1, pressX; double pressV; bool drag, armed; int wheelAcc;
         public double MinRatio = 1.25;
-        public int Step = 100;
+        public int Step = 100;          // 30.11: 0 = a step that grows with the frequency (1 Hz under 100, 5 under 1000, 50 under 10 k, then 100)
+        public int? ResetLo, ResetHi;   // 30.11: the middle button puts both ends back (the slider standard)
         public Func<int, int, string> Caption;
         public event EventHandler Changed;
 
@@ -256,13 +257,14 @@ namespace RedTune
         double ValueAt(double f) { return min * Math.Pow(max / min, Math.Max(0, Math.Min(1, f))); }
         float XOf(double v) { return (float)(Pad + (TrackW - 2 * Pad) * Frac(v)); }
 
+        double Snap(double v) { int st = Step > 0 ? Step : v < 100 ? 1 : v < 1000 ? 5 : v < 10000 ? 50 : 100; return Math.Round(v / st) * st; }
         void Move(int which, double v)
         {
-            v = Math.Round(v / Step) * Step;
+            v = Snap(v);
             int l = lo, h = hi;
             if (which == 0) l = (int)Math.Max(min, Math.Min(h / MinRatio, v));
             else h = (int)Math.Min(max, Math.Max(l * MinRatio, v));
-            l = (int)(Math.Round(l / (double)Step) * Step); h = (int)(Math.Round(h / (double)Step) * Step);
+            l = (int)Snap(l); h = (int)Snap(h);
             if (l == lo && h == hi) return;
             lo = l; hi = h; Invalidate(); Update();
             var ev = Changed; if (ev != null) ev(this, EventArgs.Empty);
@@ -271,6 +273,11 @@ namespace RedTune
         protected override void OnMouseDown(MouseEventArgs e)
         {
             armed = true;
+            if (e.Button == MouseButtons.Middle && ResetLo.HasValue && ResetHi.HasValue && Enabled && (ResetLo.Value != lo || ResetHi.Value != hi))
+            {
+                lo = ResetLo.Value; hi = ResetHi.Value; Invalidate();
+                var ev = Changed; if (ev != null) ev(this, EventArgs.Empty);
+            }
             if (e.Button == MouseButtons.Left && e.X < TrackW)
             {
                 taken = Math.Abs(e.X - XOf(lo)) <= Math.Abs(e.X - XOf(hi)) ? 0 : 1;
@@ -291,7 +298,7 @@ namespace RedTune
         {
             if (!armed) { base.OnMouseWheel(e); return; }
             int n = Theme.WheelNotches(ref wheelAcc, e.Delta);
-            if (n != 0) Move(taken, (taken == 0 ? lo : hi) + n * Step);
+            if (n != 0) { double at = taken == 0 ? lo : hi; Move(taken, Step > 0 ? at + n * Step : Math.Max(at * Math.Pow(1.03, n), at + n)); }
             var he = e as HandledMouseEventArgs; if (he != null) he.Handled = true;
         }
 

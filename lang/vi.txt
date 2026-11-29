@@ -2468,3 +2468,36 @@ f	59c3cdfb	Red Tune sẽ gỡ hiệu ứng của nhà sản xuất khỏi chuỗ
 f	81b1f022	chương trình của nhà sản xuất, 
 f	8c7b9989	» và khởi động lại dịch vụ âm thanh của Windows. Âm thanh sẽ ngắt vài giây.\n\n
 f	e553f0aa	Âm thanh sẽ thay đổi và nhiều khả năng to hơn rõ rệt: hiệu ứng của nhà sản xuất hạ mức âm và đảm nhận một phần tinh chỉnh loa. Hãy giảm âm lượng trước. Danh sách hiệu ứng được giữ nguyên, công tắc sẽ đưa chúng trở lại.
+f	b5649e19	attack / release: 1 — 0,2 ms / 0,3 s, 2 — 0,2 ms / 0,8 s, 3 — 0,4 ms / 2 s, 4 — 0,4 ms / 5 s, 5 và 6 — release tự động: 2–10 s và 0,3–25 s
+f	8facb1a5	Càng cao càng nén mạnh; tỉ lệ nén tự tăng theo mức âm
+f	bdb77f5b	Mức âm sau khi nén
+f	32adeb21	1 — chậm nhất (0,8 ms), 7 — nhanh nhất (20 µs)
+f	8ed21dea	1 — chậm nhất (1,1 s), 7 — nhanh nhất (50 ms)
+f	b2b426a9	Đầu vào càng lớn thì càng to và nén càng mạnh; Output hạ lại xuống
+f	3c2ef643	4, 8, 12 hoặc 20 trên 1, như các nút của 1176
+f	b899f04f	Càng cao càng nén mạnh
+f	51509806	Compress — mềm (khoảng 3:1), Limit — cứng
+f	71f9c12e	Tên của các công ty khác
+f	7a0ee489	1176 và LA-2A là nhãn hiệu của Universal Audio, OTT là của Xfer Records. Chúng chỉ được nhắc đến để mô tả âm thanh; Red Tune không liên quan đến các công ty này
+f	1536a561	FET-76 (theo kiểu 1176): nhanh và dày, bắt đỉnh ngay lập tức, hơi sạn khi nén mạnh
+f	e99845ef	Opto-2A (theo kiểu LA-2A, quang học và đèn): mềm và mượt, cho giọng nói; nhả theo hai giai đoạn
+f	6ed9c4a5	Vari-Mu (đèn tự nén): mềm nhất, gần như không nén âm nhỏ, mức nén tăng theo mức âm
+f	2feacebe	Nén ở ba dải, cả xuống lẫn lên cùng lúc: ép phần to xuống, kéo chi tiết nhỏ lên. Dày và sáng
+f	c33d2749	Độ dày
+f	fa610797	Bao nhiêu âm đã xử lý: 100 % — chỉ có nó, ít hơn — âm gốc vẫn ở bên cạnh
+f	3e6e1fd5	Tốc độ attack và release của cả ba dải: ít hơn — nhanh và dữ hơn, nhiều hơn — mượt hơn
+f	0d14f67a	Đầu vào
+f	3f5d3cec	Bao nhiêu âm đi vào phần nén: nhiều hơn thì nén mạnh hơn và kéo âm nhỏ lên nhiều hơn
+f	91ea3187	Mức âm sau “Độ dày”
+f	4d97aaaf	Lên
+f	943b6c95	Kéo âm nhỏ lên bao nhiêu: chi tiết, phần đuôi, tiếng thở
+f	b17f4535	Xuống
+f	43071508	Ép âm to xuống bao nhiêu
+f	77bf1501	Nơi dải trầm kết thúc và dải cao bắt đầu: dải trung nằm giữa hai dải
+f	3fe8fb45	Mức âm của dải dưới
+f	f53e8019	Mức âm của dải từ
+f	5caf8eb9	Mức âm của dải trên
+f	78897b71	Hiệu ứng là bản cũ: “Độ dày” sẽ hoạt động sau khi âm thanh Windows khởi động lại
+f	88812145	trầm
+f	ce69b975	trung
+f	2bdce97f	cao

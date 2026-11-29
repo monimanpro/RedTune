@@ -53,6 +53,10 @@
                                    of before: second compressor -> gate -> equalizer -> de-esser -> compressor, the
                                    compressor's level read before the equalizer */
 
+#define RTA_OTT     262144u     /* 30.11 (the user: «го», after Xfer OTT / Ableton's preset «OTT»): the sound in three parts
+                                   (88.3 Hz, 2.5 kHz), each squeezed down above one threshold and pulled up below another,
+                                   just before the limiter: ottDepth .. ottDown, ottLowDb .. ottHighDb; meters ottGr */
+
 /* band types */
 enum { RTA_OFF = 0, RTA_BELL = 1, RTA_LOWSHELF = 2, RTA_HIGHSHELF = 3, RTA_HIGHPASS = 4, RTA_LOWPASS = 5, RTA_NOTCH = 6 };
 
@@ -106,13 +110,19 @@ typedef struct RtaParams                                                        
     RtaCompBand c2b[3];
     float c2Split, c2Split2, c2Mix, c2Char;
     float lowCutSlope;          /* 29.11 (in a word that was spare): the low cut's slope, 1..4 = 12..48 dB/oct; 0 as written before = 2 */
-    float spare2[7];
+    /* 30.11 (in the words that were spare, so the layout stays), OTT (RTA_OTT): depth 0..100 (the processed sound mixed
+       with the plain, part by part), time 10..400 % (the preset's attack and release scaled), in and out gain (dB),
+       how much of the upward and of the downward squeeze 0..100 %; the parts' own gains in spare3's words below */
+    float ottDepth, ottTime, ottInDb, ottOutDb, ottUp, ottDown;
+    float spare2[1];
     /* 28.11 (layout 6), the resonance suppressor (RTA_RESO): its sensitivity curve, six points written as bands (a
        kind of 1..5, the slope less one in bits 8..15; up = caught sooner and deeper there, a cut = left alone beyond
        it); the depth, the sharpness and the learned part 0..100; attack and release in ms */
     RtaBand rsPts[RTA_RSPTS];
     float rsDepth, rsSharp, rsAttackMs, rsReleaseMs, rsLearn;
-    float spare3[7];
+    float ottLowDb, ottMidDb, ottHighDb;    /* 30.11: OTT's parts' gains (L, M, H), dB, over the preset's own */
+    float ottXo1, ottXo2;       /* 30.11 (the user: the parts' edges set too): OTT's crossovers, Hz; 0 = Xfer's 88.3 / 2500 */
+    float spare3[2];
 } RtaParams;
 
 typedef struct RtaMeters                                                             /* 640 bytes, written by the effect */
@@ -136,7 +146,8 @@ typedef struct RtaMeters                                                        
     /* 29.11 (layout 7): what the resonance suppressor takes off every bin of its frame, in tenths of a dB (0..255),
        the deepest of the last few frames (the page looks thirty times a second, the effect works a hundred) */
     uint8_t rsCut[RTA_RSBINS];
-    float spareM[3];
+    float ottGr[3];             /* 30.11 (version 15, in the words that were spare): what OTT's squeeze does to each part now,
+                                   dB (+ pulled up, - pushed down; without the preset's gains), the mean of the last block */
 } RtaMeters;
 
 typedef struct RtaSlot

@@ -344,6 +344,7 @@ namespace RedTune
                     p.CompChar = 2; q.Invalidate(); wait();
                     var rd = Point.Round(q.DialAt(1)); down(rd.X, rd.Y); move(rd.X, rd.Y - 80); up(rd.X, rd.Y - 80); float relOpto = p.Release;
                     p.CompChar = 0; q.Invalidate(); wait();
+                    kd = Point.Round(q.DialAt(2));   // (30.11: the vari-mu, a model now, has no knee dial at all: where it stands for the clean one)
                     down(kd.X, kd.Y); move(kd.X, kd.Y - 40); up(kd.X, kd.Y - 40); float kneeClean = p.Knee;
                     line(kneeTube == kneeWas && relOpto == relWas && kneeClean != kneeWas, "dials by the character: the tube's knee stays " + kneeTube + " (dragged, wheeled), the optical's release stays " + relOpto + "; the clean one's knee moves (" + kneeWas + " -> " + kneeClean + ")");
                     p.Knee = kneeWas; p.CompChar = 0; q.Invalidate(); wait();

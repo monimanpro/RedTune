@@ -3,6 +3,14 @@
 Red Tune itself is licensed under GPL-3.0 (see `LICENSE`). This file has two parts: what ships with the program
 that is not Red Tune's own, and the projects Red Tune learned the hardware's interfaces from.
 
+## Trademarks
+
+1176, LA-2A and Teletronix are trademarks of Universal Audio, Inc.; OTT is a product of Xfer Records; Variable Mu is a
+trademark of Manley Laboratories. Red Tune is not affiliated with, endorsed or sponsored by these companies. The names
+appear in the hints of «Sound» only to describe the kind of sound its own compressor characters (FET-76, Opto-2A,
+Vari-Mu) and its multiband block «Density» were modelled after from public descriptions; no code, sample or measurement
+of their products is part of Red Tune.
+
 ## 1. What ships with Red Tune
 
 Four files, unchanged, next to the executable: three modules for the PawnIO driver (small programs the driver runs to

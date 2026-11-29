@@ -20,10 +20,11 @@
 /* 27.11: 9 = the own network is in this build (RTD_OWN, see rtdsp.h); a build without its weights stays 8;
    10 = its weights have the room's answer too (RTD_ROOMNET: the reverb remover by the network, RTA_ROOMNET) */
 #if defined(RTD_TONE)
-#define RTA_VERSION 14u     /* 28.11: the microphone's tone mended by the own network's third answer (RTA_TONE), meters toneLo / toneHi (11);
+#define RTA_VERSION 15u     /* 28.11: the microphone's tone mended by the own network's third answer (RTA_TONE), meters toneLo / toneHi (11);
                                12: the resonance suppressor (RTA_RESO, layout 6);
                                13 (29.11): the low cut (RTA_LOWCUT) and the microphone's order (RTA_MICCHAIN);
-                               14 (29.11): RNNoise, DeepFilterNet and the plain reverb remover gone: the own network does both */
+                               14 (29.11): RNNoise, DeepFilterNet and the plain reverb remover gone: the own network does both;
+                               15 (30.11): the limiter after A.O.M.'s, OTT (RTA_OTT) and its meters ottGr */
 #elif defined(RTD_ROOMNET)
 #define RTA_VERSION 10u
 #elif defined(RTD_OWN)
@@ -375,9 +376,11 @@ private:
         m->dsDb = dsp->dsMin;
         for (int i = 0; i < 3; i++) { m->c2Gr[i] = dsp->c2Min[i]; m->c2Lv[i] = dsp->c2LvNow[i]; }
         m->toneLo = dsp->toneLoNow; m->toneHi = dsp->toneHiNow;
+        for (int k = 0; k < 3; k++) m->ottGr[k] = dsp->ottGrNow[k];
         for (int c = 0; c < RTA_RSBINS; c++)
         {
-            const float a = dsp->reso.binCut[c] * 10.f + 0.5f;
+            const float bc = dsp->reso.binCut[2 * c] > dsp->reso.binCut[2 * c + 1] ? dsp->reso.binCut[2 * c] : dsp->reso.binCut[2 * c + 1];   /* 30.11: two of the finer bins per cell of the page */
+            const float a = bc * 10.f + 0.5f;
             m->rsCut[c] = (uint8_t)(a > 255 ? 255 : a < 0 ? 0 : a);
         }
         m->pid = GetCurrentProcessId(); m->version = RTA_VERSION; m->faults = dsp->faults; m->ringPos = ringPos;

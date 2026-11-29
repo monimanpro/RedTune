@@ -2468,3 +2468,36 @@ f	59c3cdfb	Red Tune akan mengeluarkan efek pabrikan dari rantai perangkat «
 f	81b1f022	program pabrikan, 
 f	8c7b9989	» dan memulai ulang layanan suara Windows. Suara akan terhenti beberapa detik.\n\n
 f	e553f0aa	Suara akan berubah dan kemungkinan besar jauh lebih keras: efek pabrikan menurunkan level dan mengerjakan sebagian penyetelan speaker. Kecilkan volume dulu. Daftar efek disimpan seperti semula, sakelar mengembalikannya.
+f	b5649e19	attack / release: 1 — 0,2 md / 0,3 d, 2 — 0,2 md / 0,8 d, 3 — 0,4 md / 2 d, 4 — 0,4 md / 5 d, 5 dan 6 — release otomatis: 2–10 d dan 0,3–25 d
+f	8facb1a5	Makin besar, makin kuat menekan; rasio naik sendiri mengikuti level
+f	bdb77f5b	Level setelah kompresi
+f	32adeb21	1 — paling lambat (0,8 md), 7 — paling cepat (20 µd)
+f	8ed21dea	1 — paling lambat (1,1 d), 7 — paling cepat (50 md)
+f	b2b426a9	Makin besar input, makin keras dan makin kuat menekan; Output menurunkannya kembali
+f	3c2ef643	4, 8, 12 atau 20 banding 1, seperti tombol 1176
+f	b899f04f	Makin besar, makin kuat menekan
+f	51509806	Compress — lembut (sekitar 3:1), Limit — keras
+f	71f9c12e	Nama perusahaan lain
+f	7a0ee489	1176 dan LA-2A adalah merek dagang Universal Audio, OTT milik Xfer Records. Disebut hanya untuk menggambarkan suara; Red Tune tidak terkait dengan perusahaan-perusahaan ini
+f	1536a561	FET-76 (meniru 1176): cepat dan padat, menangkap puncak seketika, sedikit kasar saat menekan kuat
+f	e99845ef	Opto-2A (meniru LA-2A, optik dan tabung): lembut dan halus, untuk suara; melepas dalam dua tahap
+f	6ed9c4a5	Vari-Mu (tabung yang menekan): paling lembut, hampir tidak menekan suara pelan, tekanan naik mengikuti level
+f	2feacebe	Menekan di tiga pita, ke bawah dan ke atas sekaligus: menurunkan yang keras, menaikkan detail yang pelan. Padat dan cerah
+f	c33d2749	Kepadatan
+f	fa610797	Seberapa banyak suara olahan: 100 % — hanya itu, lebih sedikit — suara asli tetap ada di sampingnya
+f	3e6e1fd5	Kecepatan attack dan release ketiga pita: lebih kecil — lebih cepat dan agresif, lebih besar — lebih halus
+f	0d14f67a	Input
+f	3f5d3cec	Seberapa banyak suara masuk ke penekanan: lebih besar menekan lebih kuat dan menaikkan bagian pelan lebih tinggi
+f	91ea3187	Level setelah “Kepadatan”
+f	4d97aaaf	Naik
+f	943b6c95	Seberapa banyak bagian pelan dinaikkan: detail, ekor suara, napas
+f	b17f4535	Turun
+f	43071508	Seberapa banyak bagian keras diturunkan
+f	77bf1501	Tempat nada rendah berakhir dan nada tinggi dimulai: nada tengah ada di antaranya
+f	3fe8fb45	Level pita di bawah
+f	f53e8019	Level pita dari
+f	5caf8eb9	Level pita di atas
+f	78897b71	Efeknya versi lama: “Kepadatan” akan bekerja setelah suara Windows dimulai ulang
+f	88812145	rendah
+f	ce69b975	tengah
+f	2bdce97f	tinggi
