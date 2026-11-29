@@ -1237,6 +1237,13 @@ namespace RedTune
                 m.Items.Add("Как в режиме «Баланс»", null, (s, e) => FromMode(Lenovo.Balance));
                 m.Items.Add("Как в режиме «Макс»", null, (s, e) => FromMode(Lenovo.Performance));
             }
+            else if (FwMode.Asus) // 30.11: ASUS's modes, read from the processor after a short switch (FwMode.Factory)
+            {
+                m.Items.Add(new ToolStripSeparator());
+                m.Items.Add("Как в режиме «Тихий»", null, (s, e) => FromAsusMode(Lenovo.Quiet));
+                m.Items.Add("Как в режиме «Баланс»", null, (s, e) => FromAsusMode(Lenovo.Balance));
+                m.Items.Add("Как в режиме «Макс»", null, (s, e) => FromAsusMode(Lenovo.Performance));
+            }
             if (selected.Name == PowerService.TuneName)
             {
                 m.Items.Add(new ToolStripSeparator());
@@ -1268,6 +1275,35 @@ namespace RedTune
             if (biosOcChecked) UpdateOc();
             Edited(); FollowCfg(); ShowTuneRow();
             bar.SetStatus("Для автотюна: " + t.CpuLong + " / " + t.CpuShort + " / " + t.CpuPeak + " W, " + t.CpuTemp + (edit.SameAs(selected) ? " °C — так уже и стоит" : " °C — сохраните пресет"));
+        }
+
+        // 30.11: the editor gets an ASUS mode's factory limits (APU: STAPM = long, fast = peak, slow = short; desktop silicon
+        // one PPT) and the default fan curves, as FromMode does on Lenovo. The firmware switches for a second meanwhile;
+        // under «Свой» the active preset's limits are written again after it. Nothing is saved until «Сохранить».
+        void FromAsusMode(int mode)
+        {
+            Collect();
+            bool custom = power.Mode == Lenovo.Custom && power.Active != null;
+            resetBtn.Enabled = false;
+            bar.SetStatus(L.T("Читаю заводские значения режима") + " «" + L.T(FwMode.Name(mode)) + "»…");
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                string err; int[] l = FwMode.Factory(mode, out err);
+                BeginInvoke((Action)(() =>
+                {
+                    resetBtn.Enabled = true;
+                    if (custom) power.Apply(power.Active);
+                    if (l == null) { bar.SetStatus(L.T("Не удалось прочитать заводские значения: ") + L.T(err ?? "")); return; }
+                    loading = true;
+                    if (AsusApu) { cpuLong.Value = l[0]; cpuPeak.Value = l[1]; cpuShort.Value = l[2]; }
+                    else cpuLong.Value = cpuShort.Value = cpuPeak.Value = l[1];
+                    cpuCross.Value = cpuLong.Value;
+                    editCpu = (int[])FanControl.DefaultCurve.Clone(); editGpu = (int[])FanControl.DefaultCurve.Clone(); editBoth = (int[])FanControl.DefaultCurve.Clone(); ShowFanCurve();
+                    loading = false;
+                    Edited();
+                    bar.SetStatus(L.T("Как в режиме") + " «" + L.T(FwMode.Name(mode)) + "»: " + cpuLong.Value + " / " + cpuShort.Value + " / " + cpuPeak.Value + " W — " + L.T("сохраните пресет"));
+                }));
+            });
         }
 
         void FromMode(int mode)

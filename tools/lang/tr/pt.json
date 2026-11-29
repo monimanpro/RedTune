@@ -2484,5 +2484,10 @@
 "wef9eefbb":"o controlador não respondeu",
 "w474ef982":"driver da ASUS: erro",
 "w244f4a4a":". A BIOS não tem comando de redefinição: não dá para voltar ao Auto",
-"wb03db3a9":" dB, o timbre foi ajustado ao microfone. As configurações estão aplicadas; Ctrl+Z traz de volta as anteriores"
+"wb03db3a9":" dB, o timbre foi ajustado ao microfone. As configurações estão aplicadas; Ctrl+Z traz de volta as anteriores",
+"wfd56d064":"Lendo os valores de fábrica do modo",
+"w02405b91":"Como no modo",
+"w6f2b46bd":"salve a predefinição",
+"w724d23bc":"o processador não informou seus limites",
+"w7e860d68":"nenhum modo da ASUS encontrado"
 }

@@ -1602,6 +1602,11 @@ w	00466153	pengontrol tidak punya tabel kipas
 w	ef9eefbb	pengontrol tidak menjawab
 w	474ef982	driver ASUS: galat
 w	244f4a4a	. BIOS tidak punya perintah reset: tidak bisa kembali ke Auto
+w	fd56d064	Membaca nilai bawaan pabrik dari mode
+w	02405b91	Seperti pada mode
+w	6f2b46bd	simpan preset
+w	724d23bc	prosesor tidak memberikan batasnya
+w	7e860d68	mode ASUS tidak ditemukan
 w	b03db3a9	 dB, warna suara sudah disesuaikan dengan mikrofon. Pengaturan sudah dipasang; Ctrl+Z mengembalikan yang lama
 f	7cb355d8	Folder Temp Anda — file lebih tua dari 
 f	c911db3c	 — file lebih tua dari 

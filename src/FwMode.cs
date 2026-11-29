@@ -63,6 +63,42 @@ namespace RedTune
             }
         }
 
+        // 30.11 (the user: on the friend's ASUS «Сбросить» had no modes to take values from, as Lenovo has): the factory
+        // limits of an ASUS mode. Its firmware keeps them nowhere Red Tune can read (the DSDT hands the mode to an SMI),
+        // so the mode is set for a second, the limits the processor then enforces are read (STAPM, fast, slow — Smu.Limits)
+        // and the mode that stood is set back. The mode is set even when it already stands: under «Свой» the firmware is in
+        // performance with the preset's limits, and setting the mode makes the firmware write its own. The caller puts
+        // «Свой»'s limits back. Under the gate, so the page's poll does not take the short switch for a change by hand.
+        public static int[] Factory(int m, out string err)
+        {
+            err = null;
+            if (!Asus) { err = "режимы ASUS не найдены"; return null; }
+            if (Hw.Simulated)
+            {
+                var sp = AmdPower.ClassOf(Hw.Cpu).Ppt; int w = m == Lenovo.Quiet ? sp.Min + (sp.Mid - sp.Min) / 2 : m == Lenovo.Balance ? sp.Mid : sp.Mid + (sp.Max - sp.Mid) / 2;
+                return new[] { w, w + 5, w };
+            }
+            lock (gate)
+            {
+                int was = RedTune.Asus.GetMode(), want = ToAsus(m);
+                try
+                {
+                    int r = RedTune.Asus.SetMode(want);
+                    if (r != 1) { err = r == RedTune.Asus.Failed ? "прошивка ASUS не ответила" : "прошивка ASUS не приняла режим (ответ " + r + ")"; return null; }
+                    System.Threading.Thread.Sleep(1000);
+                    var l = Smu.Limits();
+                    if (l == null) err = "процессор не отдал лимиты";
+                    Store.Log("ASUS: заводские лимиты режима " + want + ": " + (l == null ? "не прочитались" : l[0] + " / " + l[1] + " / " + l[2] + " W (STAPM / fast / slow)"));
+                    return l;
+                }
+                finally
+                {
+                    if (was >= 0 && was != want) RedTune.Asus.SetMode(was);
+                    lastRead = RedTune.Asus.GetMode();
+                }
+            }
+        }
+
         // the mode's name for people, the same words as the home page's buttons
         public static string Name(int m)
         {

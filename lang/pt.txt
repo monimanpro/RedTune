@@ -1602,6 +1602,11 @@ w	00466153	o controlador não tem tabela de ventoinhas
 w	ef9eefbb	o controlador não respondeu
 w	474ef982	driver da ASUS: erro
 w	244f4a4a	. A BIOS não tem comando de redefinição: não dá para voltar ao Auto
+w	fd56d064	Lendo os valores de fábrica do modo
+w	02405b91	Como no modo
+w	6f2b46bd	salve a predefinição
+w	724d23bc	o processador não informou seus limites
+w	7e860d68	nenhum modo da ASUS encontrado
 w	b03db3a9	 dB, o timbre foi ajustado ao microfone. As configurações estão aplicadas; Ctrl+Z traz de volta as anteriores
 f	7cb355d8	Sua pasta Temp: arquivos com mais de 
 f	c911db3c	 : arquivos com mais de 

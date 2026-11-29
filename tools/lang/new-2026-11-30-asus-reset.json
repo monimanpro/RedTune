@@ -1,0 +1,48 @@
+{
+ "wfd56d064": {
+  "es": "Leyendo los valores de fábrica del modo",
+  "pt": "Lendo os valores de fábrica do modo",
+  "zh": "正在读取该模式的出厂值",
+  "ko": "모드의 기본값을 읽는 중",
+  "th": "กำลังอ่านค่าจากโรงงานของโหมด",
+  "vi": "Đang đọc giá trị gốc của chế độ",
+  "id": "Membaca nilai bawaan pabrik dari mode"
+ },
+ "w02405b91": {
+  "es": "Como en el modo",
+  "pt": "Como no modo",
+  "zh": "与该模式相同",
+  "ko": "다음 모드와 같이",
+  "th": "เหมือนในโหมด",
+  "vi": "Như ở chế độ",
+  "id": "Seperti pada mode"
+ },
+ "w6f2b46bd": {
+  "es": "guarde el preajuste",
+  "pt": "salve a predefinição",
+  "zh": "请保存预设",
+  "ko": "프리셋을 저장하세요",
+  "th": "บันทึกพรีเซ็ต",
+  "vi": "hãy lưu preset",
+  "id": "simpan preset"
+ },
+ "w724d23bc": {
+  "es": "el procesador no dio sus límites",
+  "pt": "o processador não informou seus limites",
+  "zh": "处理器未返回其限制值",
+  "ko": "프로세서가 제한값을 알려주지 않았습니다",
+  "th": "โปรเซสเซอร์ไม่ส่งค่าขีดจำกัด",
+  "vi": "bộ xử lý không trả về giới hạn",
+  "id": "prosesor tidak memberikan batasnya"
+ },
+ "w7e860d68": {
+  "es": "no se encontraron modos de ASUS",
+  "pt": "nenhum modo da ASUS encontrado",
+  "zh": "未找到 ASUS 模式",
+  "ko": "ASUS 모드를 찾을 수 없습니다",
+  "th": "ไม่พบโหมดของ ASUS",
+  "vi": "không tìm thấy chế độ ASUS",
+  "id": "mode ASUS tidak ditemukan"
+ }
+}
+

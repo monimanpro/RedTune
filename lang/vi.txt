@@ -1602,6 +1602,11 @@ w	00466153	bộ điều khiển không có bảng quạt
 w	ef9eefbb	bộ điều khiển không phản hồi
 w	474ef982	trình điều khiển ASUS: lỗi
 w	244f4a4a	. BIOS không có lệnh đặt lại: không thể trả về Auto
+w	fd56d064	Đang đọc giá trị gốc của chế độ
+w	02405b91	Như ở chế độ
+w	6f2b46bd	hãy lưu preset
+w	724d23bc	bộ xử lý không trả về giới hạn
+w	7e860d68	không tìm thấy chế độ ASUS
 w	b03db3a9	 dB, âm sắc đã được chỉnh theo micro. Cài đặt đã được áp dụng; Ctrl+Z để trả lại cài đặt cũ
 f	7cb355d8	Thư mục Temp của bạn — tệp cũ hơn 
 f	c911db3c	 — tệp cũ hơn 

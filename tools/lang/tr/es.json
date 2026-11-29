@@ -2484,5 +2484,10 @@
 "wef9eefbb":"el controlador embebido no respondió",
 "w474ef982":"controlador de ASUS: error",
 "w244f4a4a":". La BIOS no tiene comando de restablecimiento: no se puede volver a Auto",
-"wb03db3a9":" dB, el timbre se ajustó al micrófono. Los ajustes están puestos; Ctrl+Z devuelve los anteriores"
+"wb03db3a9":" dB, el timbre se ajustó al micrófono. Los ajustes están puestos; Ctrl+Z devuelve los anteriores",
+"wfd56d064":"Leyendo los valores de fábrica del modo",
+"w02405b91":"Como en el modo",
+"w6f2b46bd":"guarde el preajuste",
+"w724d23bc":"el procesador no dio sus límites",
+"w7e860d68":"no se encontraron modos de ASUS"
 }

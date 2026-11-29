@@ -897,6 +897,8 @@ namespace RedTune
             { "у контроллера нет таблицы вентиляторов", "the controller has no fan table" }, { "контроллер не ответил", "the controller did not answer" },
             { "драйвер ASUS: ошибка", "ASUS driver: error" },
             { ". В BIOS нет команды сброса: вернуть Auto нельзя", ". The BIOS has no reset command: Auto cannot be set back" },
+            { "Читаю заводские значения режима", "Reading the factory values of the mode" }, { "Как в режиме", "As in the mode" }, { "сохраните пресет", "save the preset" },
+            { "процессор не отдал лимиты", "the processor did not give its limits" }, { "режимы ASUS не найдены", "no ASUS modes found" },
             { " дБ, тембр подогнан под микрофон. Настройки поставлены; Ctrl+Z вернёт прежние", " dB, the tone is fitted to the microphone. The settings are in place; Ctrl+Z brings the old ones back" },
         };
 

@@ -1602,6 +1602,11 @@ w	00466153	el controlador embebido no tiene tabla de ventiladores
 w	ef9eefbb	el controlador embebido no respondió
 w	474ef982	controlador de ASUS: error
 w	244f4a4a	. La BIOS no tiene comando de restablecimiento: no se puede volver a Auto
+w	fd56d064	Leyendo los valores de fábrica del modo
+w	02405b91	Como en el modo
+w	6f2b46bd	guarde el preajuste
+w	724d23bc	el procesador no dio sus límites
+w	7e860d68	no se encontraron modos de ASUS
 w	b03db3a9	 dB, el timbre se ajustó al micrófono. Los ajustes están puestos; Ctrl+Z devuelve los anteriores
 f	7cb355d8	Tu carpeta Temp: archivos de más de 
 f	c911db3c	 : archivos de más de 
