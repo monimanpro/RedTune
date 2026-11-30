@@ -1775,6 +1775,20 @@ f	dff82ac2	O Windows não deixou gravar o valor, código
 f	a5b6d060	 · ativo
 f	30d1b395	”, não mais fundo que 
 f	61003bc8	Erro do Red Tune Test em 
+f	b95455c1	O Red Tune Test fechou sozinho em 
+f	99c3d6c5	O Prime95 fechou sozinho em 
+f	9ed67615	 (código 
+f	7b9f89d5	: o núcleo não conseguiu executar uma instrução do processador
+f	d6754a6b	: acesso à memória fora dos limites
+f	72c644a8	: um erro de ponto flutuante
+f	8098ddc5	: memória insuficiente
+f	e7bdaab2	: o processo foi fechado de fora
+f	149f2ef3	um erro em um núcleo que já está em 0 (
+f	83b8b4fd	): não é a curva
+f	35908027	O conjunto que passou nas verificações, com margem de +
+f	9ccb468d	, é salvo como predefinição sem a verificação final: 
+f	6c142e41	As bordas da fase 1 foram mantidas: «A partir destas bordas» começa direto com a descida
+f	4e6df162	 sem a verificação final
 f	22f7053e	: as duas threads, Red Tune Test
 f	dfc8fc47	O Red Tune Test não está disponível: falta 
 f	8eefd4c0	 ou o processador não tem AVX2
@@ -1987,6 +2001,7 @@ f	dbe0fc18	não alterar
 f	db58571b	(simulação)
 f	051ef98b	Curva do Red Tune agora: CPU 
 f	daad1861	, GPU 
+f	55bf2711	, terceiro 
 f	b8b7e47a	 · a curva não está em vigor; o firmware controla as ventoinhas
 f	c24900b8	Agora 
 f	c4bebe8b	 °C · a curva pede 

@@ -1775,6 +1775,20 @@ f	dff82ac2	Windows 不允许写入该值，代码
 f	a5b6d060	 · 当前
 f	30d1b395	”，不深于 
 f	61003bc8	Red Tune Test 出错： 
+f	b95455c1	Red Tune Test 自行关闭： 
+f	99c3d6c5	Prime95 自行关闭： 
+f	9ed67615	 （代码 
+f	7b9f89d5	：核心未能执行一条处理器指令
+f	d6754a6b	：内存访问越界
+f	72c644a8	：浮点运算错误
+f	8098ddc5	：内存不足
+f	e7bdaab2	：进程被外部关闭
+f	149f2ef3	已处于 0 的核心出错（
+f	83b8b4fd	）：问题不在曲线
+f	35908027	通过检查的这组数值（余量 +
+f	9ccb468d	）已保存为未经最终检查的预设： 
+f	6c142e41	第 1 阶段的极限已保留：“从这些极限开始”将直接从下探开始
+f	4e6df162	 （未经最终检查）
 f	22f7053e	：两个线程，Red Tune Test
 f	dfc8fc47	Red Tune Test 不可用：缺少 
 f	8eefd4c0	 或处理器不支持 AVX2
@@ -1987,6 +2001,7 @@ f	dbe0fc18	不更改
 f	db58571b	（模拟）
 f	051ef98b	Red Tune 曲线当前：CPU 
 f	daad1861	，显卡 
+f	55bf2711	，第三个 
 f	b8b7e47a	 · 曲线未生效，由固件控制风扇
 f	c24900b8	当前 
 f	c4bebe8b	 °C · 曲线要求 

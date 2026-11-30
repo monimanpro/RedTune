@@ -97,6 +97,22 @@ namespace RedTune
             // 30.11: of the cores the last Failed() gave, those whose load closed without reporting a wrong result (the log
             // said «ошибка Prime95» for both, and Denisjx's run could not tell a weak core from a Prime95 that did not run)
             List<int> Closed { get; }
+            // 30.11: the exit code of each core in Closed (Denisjx's WER records: c000001d, the core mis-executed a plain AVX
+            // instruction) - written into the log line, so one log tells a core fault from a load that was closed
+            Dictionary<int, int> Codes { get; }
+        }
+
+        // the exit code as the log shows it: hex, and plain words for the codes that say what happened
+        public static string ExitWords(int code)
+        {
+            uint u = unchecked((uint)code);
+            string words =
+                u == 0xC000001D || u == 0xC0000096 ? "ядро не выполнило команду процессора" :
+                u == 0xC0000005 ? "обращение к памяти не туда" :
+                u == 0xC000008E || u == 0xC0000090 || u == 0xC0000091 || u == 0xC0000092 || u == 0xC0000093 ? "ошибка в вычислении с плавающей точкой" :
+                u == 0xC0000017 || u == 0xC000012D ? "не хватило памяти" :
+                u == 0xFFFFFFFF || u == 1 ? "процесс закрыт снаружи" : null;
+            return " (код " + u.ToString("x8") + (words != null ? ": " + words : "") + ")";
         }
 
         // the own test is picked on the Components page and can run here; otherwise Prime95
@@ -158,7 +174,7 @@ namespace RedTune
             // cores whose Prime95 reported an error or died
             public List<int> Failed()
             {
-                var bad = new List<int>(); var closed = new List<int>();
+                var bad = new List<int>(); var closed = new List<int>(); var codes = new Dictionary<int, int>();
                 foreach (var kv in procs)
                 {
                     bool dead; try { dead = kv.Value.HasExited; } catch { dead = true; }
@@ -166,12 +182,13 @@ namespace RedTune
                     bool err = false;
                     try { err = File.Exists(res) && P95Error.IsMatch(File.ReadAllText(res)); } catch { }
                     if (dead || err) bad.Add(kv.Key);
-                    if (dead && !err) closed.Add(kv.Key);
+                    if (dead && !err) { closed.Add(kv.Key); try { codes[kv.Key] = kv.Value.ExitCode; } catch { } }
                 }
-                Closed = closed;
+                Closed = closed; Codes = codes;
                 return bad;
             }
             public List<int> Closed { get; private set; } = new List<int>();
+            public Dictionary<int, int> Codes { get; private set; } = new Dictionary<int, int>();
 
             public void Dispose() { foreach (var p in procs.Values) try { if (!p.HasExited) p.Kill(); } catch { } StopAll(); }
         }

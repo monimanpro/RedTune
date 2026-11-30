@@ -1775,6 +1775,20 @@ f	dff82ac2	Windows tidak mengizinkan nilai ditulis, kode
 f	a5b6d060	 · aktif
 f	30d1b395	”, tidak lebih dalam dari 
 f	61003bc8	Galat Red Tune Test pada 
+f	b95455c1	Red Tune Test tertutup sendiri pada 
+f	99c3d6c5	Prime95 tertutup sendiri pada 
+f	9ed67615	 (kode 
+f	7b9f89d5	: inti gagal menjalankan instruksi prosesor
+f	d6754a6b	: akses memori di luar batas
+f	72c644a8	: galat perhitungan floating-point
+f	8098ddc5	: memori tidak cukup
+f	e7bdaab2	: proses ditutup dari luar
+f	149f2ef3	galat pada inti yang sudah di 0 (
+f	83b8b4fd	): bukan karena kurva
+f	35908027	Set yang lolos pemeriksaan, dengan cadangan +
+f	9ccb468d	, disimpan sebagai preset tanpa pemeriksaan akhir: 
+f	6c142e41	Tepi fase 1 disimpan: «Dari tepi-tepi ini» langsung mulai dari penurunan
+f	4e6df162	 tanpa pemeriksaan akhir
 f	22f7053e	: kedua thread, Red Tune Test
 f	dfc8fc47	Red Tune Test tidak tersedia: tidak ada 
 f	8eefd4c0	 atau prosesor tidak punya AVX2
@@ -1987,6 +2001,7 @@ f	dbe0fc18	jangan ubah
 f	db58571b	(simulasi)
 f	051ef98b	Kurva Red Tune sekarang: CPU 
 f	daad1861	, GPU 
+f	55bf2711	, ketiga 
 f	b8b7e47a	 · kurva belum berlaku, firmware yang mengendalikan kipas
 f	c24900b8	Sekarang 
 f	c4bebe8b	 °C · kurva meminta 

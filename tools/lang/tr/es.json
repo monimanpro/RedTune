@@ -2522,5 +2522,20 @@
 "f78897b71":"El efecto es de una versión anterior: “Densidad” funcionará después de reiniciar el sonido de Windows",
 "f88812145":"graves",
 "fce69b975":"medios",
-"f2bdce97f":"agudos"
+"f2bdce97f":"agudos",
+"fb95455c1":"Red Tune Test se cerró solo en ",
+"f99c3d6c5":"Prime95 se cerró solo en ",
+"f9ed67615":" (código ",
+"f7b9f89d5":": el núcleo no pudo ejecutar una instrucción del procesador",
+"fd6754a6b":": acceso a memoria fuera de rango",
+"f72c644a8":": un error de coma flotante",
+"f8098ddc5":": memoria insuficiente",
+"fe7bdaab2":": el proceso se cerró desde fuera",
+"f149f2ef3":"un error en un núcleo que ya está en 0 (",
+"f83b8b4fd":"): no es la curva",
+"f35908027":"El conjunto que pasó las comprobaciones, con un margen de +",
+"f9ccb468d":", se guarda como preajuste sin la comprobación final: ",
+"f6c142e41":"Los bordes de la fase 1 se conservan: «Desde estos bordes» empieza directamente con el descenso",
+"f4e6df162":" sin la comprobación final",
+"f55bf2711":", tercero "
 }

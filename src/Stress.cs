@@ -327,18 +327,19 @@ namespace RedTune
             // cores whose worker reported a wrong result or died
             public List<int> Failed()
             {
-                var bad = new List<int>(); var closed = new List<int>();
+                var bad = new List<int>(); var closed = new List<int>(); var codes = new Dictionary<int, int>();
                 foreach (var kv in procs)
                 {
                     bool dead; try { dead = kv.Value.HasExited; } catch { dead = true; }
                     bool err; lock (wrong) err = wrong.Contains(kv.Key);
                     if (dead || err) bad.Add(kv.Key);
-                    if (dead && !err) closed.Add(kv.Key);
+                    if (dead && !err) { closed.Add(kv.Key); try { codes[kv.Key] = kv.Value.ExitCode; } catch { } }
                 }
-                Closed = closed;
+                Closed = closed; Codes = codes;
                 return bad;
             }
             public List<int> Closed { get; private set; } = new List<int>();
+            public Dictionary<int, int> Codes { get; private set; } = new Dictionary<int, int>();
 
             // Fermat passes done so far on a core (0 before its first report): shows the worker is alive and how fast it goes
             public long Passes(int core) { lock (passes) { long v; return passes.TryGetValue(core, out v) ? v : 0; } }

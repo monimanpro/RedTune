@@ -1,0 +1,137 @@
+{
+ "fb95455c1": {
+  "es": "Red Tune Test se cerró solo en ",
+  "pt": "O Red Tune Test fechou sozinho em ",
+  "zh": "Red Tune Test 自行关闭：",
+  "ko": "Red Tune Test가 스스로 종료됨: ",
+  "th": "Red Tune Test ปิดไปเองที่ ",
+  "vi": "Red Tune Test tự đóng trên ",
+  "id": "Red Tune Test tertutup sendiri pada "
+ },
+ "f99c3d6c5": {
+  "es": "Prime95 se cerró solo en ",
+  "pt": "O Prime95 fechou sozinho em ",
+  "zh": "Prime95 自行关闭：",
+  "ko": "Prime95가 스스로 종료됨: ",
+  "th": "Prime95 ปิดไปเองที่ ",
+  "vi": "Prime95 tự đóng trên ",
+  "id": "Prime95 tertutup sendiri pada "
+ },
+ "f9ed67615": {
+  "es": " (código ",
+  "pt": " (código ",
+  "zh": "（代码 ",
+  "ko": " (코드 ",
+  "th": " (รหัส ",
+  "vi": " (mã ",
+  "id": " (kode "
+ },
+ "f7b9f89d5": {
+  "es": ": el núcleo no pudo ejecutar una instrucción del procesador",
+  "pt": ": o núcleo não conseguiu executar uma instrução do processador",
+  "zh": "：核心未能执行一条处理器指令",
+  "ko": ": 코어가 프로세서 명령을 실행하지 못했습니다",
+  "th": ": คอร์ไม่สามารถทำคำสั่งของโปรเซสเซอร์ได้",
+  "vi": ": nhân không thực thi được một lệnh của bộ xử lý",
+  "id": ": inti gagal menjalankan instruksi prosesor"
+ },
+ "fd6754a6b": {
+  "es": ": acceso a memoria fuera de rango",
+  "pt": ": acesso à memória fora dos limites",
+  "zh": "：内存访问越界",
+  "ko": ": 잘못된 메모리 접근",
+  "th": ": เข้าถึงหน่วยความจำผิดตำแหน่ง",
+  "vi": ": truy cập bộ nhớ ngoài phạm vi",
+  "id": ": akses memori di luar batas"
+ },
+ "f72c644a8": {
+  "es": ": un error de coma flotante",
+  "pt": ": um erro de ponto flutuante",
+  "zh": "：浮点运算错误",
+  "ko": ": 부동소수점 오류",
+  "th": ": ข้อผิดพลาดในการคำนวณทศนิยม",
+  "vi": ": lỗi tính toán dấu phẩy động",
+  "id": ": galat perhitungan floating-point"
+ },
+ "f8098ddc5": {
+  "es": ": memoria insuficiente",
+  "pt": ": memória insuficiente",
+  "zh": "：内存不足",
+  "ko": ": 메모리 부족",
+  "th": ": หน่วยความจำไม่พอ",
+  "vi": ": không đủ bộ nhớ",
+  "id": ": memori tidak cukup"
+ },
+ "fe7bdaab2": {
+  "es": ": el proceso se cerró desde fuera",
+  "pt": ": o processo foi fechado de fora",
+  "zh": "：进程被外部关闭",
+  "ko": ": 프로세스가 외부에서 종료됨",
+  "th": ": โปรเซสถูกปิดจากภายนอก",
+  "vi": ": tiến trình bị đóng từ bên ngoài",
+  "id": ": proses ditutup dari luar"
+ },
+ "f149f2ef3": {
+  "es": "un error en un núcleo que ya está en 0 (",
+  "pt": "um erro em um núcleo que já está em 0 (",
+  "zh": "已处于 0 的核心出错（",
+  "ko": "이미 0인 코어에서 오류 (",
+  "th": "ข้อผิดพลาดบนคอร์ที่อยู่ที่ 0 แล้ว (",
+  "vi": "lỗi trên nhân đã ở mức 0 (",
+  "id": "galat pada inti yang sudah di 0 ("
+ },
+ "f83b8b4fd": {
+  "es": "): no es la curva",
+  "pt": "): não é a curva",
+  "zh": "）：问题不在曲线",
+  "ko": "): 커브 문제가 아닙니다",
+  "th": "): ไม่ใช่เพราะเคิร์ฟ",
+  "vi": "): không phải do đường cong",
+  "id": "): bukan karena kurva"
+ },
+ "f35908027": {
+  "es": "El conjunto que pasó las comprobaciones, con un margen de +",
+  "pt": "O conjunto que passou nas verificações, com margem de +",
+  "zh": "通过检查的这组数值（余量 +",
+  "ko": "검사를 통과한 세트(여유 +",
+  "th": "ชุดค่าที่ผ่านการตรวจสอบ พร้อมส่วนเผื่อ +",
+  "vi": "Bộ giá trị đã qua các bước kiểm tra, với dự phòng +",
+  "id": "Set yang lolos pemeriksaan, dengan cadangan +"
+ },
+ "f9ccb468d": {
+  "es": ", se guarda como preajuste sin la comprobación final: ",
+  "pt": ", é salvo como predefinição sem a verificação final: ",
+  "zh": "）已保存为未经最终检查的预设：",
+  "ko": ")는 최종 검사 없이 프리셋으로 저장됩니다: ",
+  "th": " ถูกบันทึกเป็นพรีเซ็ตโดยไม่มีการตรวจสอบสุดท้าย: ",
+  "vi": ", được lưu thành preset không qua kiểm tra cuối: ",
+  "id": ", disimpan sebagai preset tanpa pemeriksaan akhir: "
+ },
+ "f6c142e41": {
+  "es": "Los bordes de la fase 1 se conservan: «Desde estos bordes» empieza directamente con el descenso",
+  "pt": "As bordas da fase 1 foram mantidas: «A partir destas bordas» começa direto com a descida",
+  "zh": "第 1 阶段的极限已保留：“从这些极限开始”将直接从下探开始",
+  "ko": "1단계 한계점이 저장되었습니다: «이 한계점에서 시작»은 바로 하강부터 시작합니다",
+  "th": "ขอบของระยะที่ 1 ถูกเก็บไว้: «จากขอบเหล่านี้» จะเริ่มที่การลดลงทันที",
+  "vi": "Các ngưỡng của giai đoạn 1 được giữ lại: «Từ các ngưỡng này» sẽ bắt đầu ngay từ bước hạ dần",
+  "id": "Tepi fase 1 disimpan: «Dari tepi-tepi ini» langsung mulai dari penurunan"
+ },
+ "f4e6df162": {
+  "es": " sin la comprobación final",
+  "pt": " sem a verificação final",
+  "zh": "（未经最终检查）",
+  "ko": " (최종 검사 없음)",
+  "th": " ไม่มีการตรวจสอบสุดท้าย",
+  "vi": " chưa qua kiểm tra cuối",
+  "id": " tanpa pemeriksaan akhir"
+ },
+ "f55bf2711": {
+  "es": ", tercero ",
+  "pt": ", terceiro ",
+  "zh": "，第三个 ",
+  "ko": ", 세 번째 ",
+  "th": ", ตัวที่สาม ",
+  "vi": ", quạt thứ ba ",
+  "id": ", ketiga "
+ }
+}

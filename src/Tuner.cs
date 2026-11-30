@@ -1341,7 +1341,11 @@ namespace RedTune
             var wrong = bad.Where(c => !closed.Contains(c)).ToList();
             var parts = new List<string>();
             if (wrong.Count > 0) parts.Add(HeavyError + string.Join(", ", wrong.Select(CoreName)));
-            if (closed.Count > 0) parts.Add(HeavyClosed + string.Join(", ", closed.Select(CoreName)));
+            // 30.11: with the exit code, cores grouped by it: «Prime95 закрылся сам на CCD1 Core 5 (код c000001d: …)»
+            var codes = load.Codes ?? new Dictionary<int, int>();
+            if (closed.Count > 0)
+                parts.Add(HeavyClosed + string.Join(", ", closed.GroupBy(c => codes.ContainsKey(c) ? Load.ExitWords(codes[c]) : "")
+                    .Select(g => string.Join(", ", g.Select(CoreName)) + g.Key)));
             return string.Join("; ", parts);
         }
 

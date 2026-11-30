@@ -61,7 +61,12 @@ namespace RedTune
         public int MaxRpm = 5100, MinRpm = 1700;
         public bool Panic { get; private set; }
         public bool Blind { get; private set; }
-        public readonly int[] Target = new int[2]; // where each fan is being led (0 = the firmware)
+        public readonly int[] Target; // where each fan is being led (0 = the firmware)
+        // 30.11: 3 on a laptop with a third fan (Denisjx's R9000P: fans 1, 2 and 4): it gets the higher of the two
+        // fans' wants, in the same RPM scale (FanControl turns it into the fan's own range)
+        public readonly int Fans;
+
+        public FanBrain(int fans = 2) { Fans = fans < 3 ? 2 : 3; Target = new int[Fans]; ch = new Chan[Fans]; for (int i = 0; i < Fans; i++) ch[i] = new Chan(); }
 
         sealed class Chan
         {
@@ -75,14 +80,14 @@ namespace RedTune
             public void Forget() { At.Clear(); Deg.Clear(); Held = double.NaN; }
         }
 
-        readonly Chan[] ch = { new Chan(), new Chan() };
+        readonly Chan[] ch;
         double last = -1, blindSince = -1;
         bool shared;
 
         public void Reset()
         {
-            ch[0] = new Chan(); ch[1] = new Chan();
-            last = -1; blindSince = -1; Panic = false; Blind = false; Target[0] = Target[1] = 0;
+            for (int i = 0; i < Fans; i++) { ch[i] = new Chan(); Target[i] = 0; }
+            last = -1; blindSince = -1; Panic = false; Blind = false;
         }
 
         // the order was not taken: say it again at the next step
@@ -90,7 +95,7 @@ namespace RedTune
 
         public int[] Step(double now, int cpu, int gpu, int[] rpm, int[] curveCpu, int[] curveGpu, bool oneCurve, int source, FanOptions o)
         {
-            var order = new[] { -1, -1 };
+            var order = Enumerable.Repeat(-1, Fans).ToArray();
             double dt = last < 0 ? 0 : Math.Max(0, Math.Min(now - last, 2));
             last = now;
 
@@ -100,7 +105,7 @@ namespace RedTune
                 if (blindSince < 0) blindSince = now;
                 Blind = now - blindSince >= BlindS;
                 if (!Blind)
-                    for (int i = 0; i < 2; i++)
+                    for (int i = 0; i < Fans; i++)
                         if (ch[i].Sent > 0 && now - ch[i].SentAt >= RefreshS) { order[i] = ch[i].Sent; ch[i].SentAt = now; }
                 return order;
             }
@@ -113,7 +118,7 @@ namespace RedTune
             // one curve ↔ two: the readings were of another temperature, begin them afresh (the fans stay where they are)
             if (oneCurve != shared) { shared = oneCurve; ch[0].Forget(); ch[1].Forget(); }
 
-            var want = new double[2];
+            var want = new double[Fans];
             if (oneCurve)
             {
                 int t = FanControl.SharedTemp(source, cpu, gpu);
@@ -125,9 +130,10 @@ namespace RedTune
                 want[1] = Want(ch[1], now, gpu > 0 ? gpu : hot, hot, curveGpu, o);
                 if (o.Pair) want[0] = want[1] = Math.Max(want[0], want[1]);
             }
-            if (Panic) want[0] = want[1] = MaxRpm;
+            if (Fans > 2) want[2] = Math.Max(want[0], want[1]);
+            if (Panic) for (int i = 0; i < Fans; i++) want[i] = MaxRpm;
 
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < Fans; i++)
             {
                 var c = ch[i];
                 double w = want[i];
@@ -222,7 +228,12 @@ namespace RedTune
     sealed class FanControl : IDisposable
     {
         public const uint CpuFanId = 0x04030001, GpuFanId = 0x04030002;
-        static readonly uint[] Ids = { CpuFanId, GpuFanId };
+        // 30.11: the fans the firmware lists (LENOVO_FAN_TEST_DATA FanId -> 0x04030000 + id). Our 83LT has 1 and 2;
+        // Denisjx's R9000P 83RV has a third, id 4 (2000..6500 RPM, 0x04030004 read 2500 in his report)
+        uint[] Ids = { CpuFanId, GpuFanId };
+        public int Fans { get { return Ids.Length; } }
+        // the third fan's own range: the brain's speeds are % of MaxRpm, the third fan gets the same % of its own top
+        public int ThirdMax, ThirdMin;
         public static readonly int[] DefaultCurve = { 0, 0, 0, 0, 0, 35, 42, 50, 65, 85, 100 }; // % at 0,10..100 °C; under the minimum = the firmware's own table
         const int EveryMs = 500;
         // 27.11: the firmware says 1700, but the fans of the R7000P hold any speed the app gives down to ~800 RPM
@@ -236,7 +247,7 @@ namespace RedTune
         readonly Func<PowerPreset> presetNow;  // the active preset and the firmware's mode: PowerService's, or the live test's own
         readonly Func<int> modeNow;
         readonly Settings s;
-        readonly FanBrain brain = new FanBrain();
+        FanBrain brain = new FanBrain();
         readonly Stopwatch clock = Stopwatch.StartNew();
         readonly object gate = new object();
         Thread thread;
@@ -247,13 +258,13 @@ namespace RedTune
         // what the page shows
         public volatile bool Active;
         public int CpuTemp = -1, GpuTemp = -1;
-        public readonly int[] Rpm = new int[2], Target = new int[2];
+        public readonly int[] Rpm = new int[3], Target = new int[3]; // [2]: the third fan, when there is one
         public event Action Updated; // from the worker thread
         // 20.11: «Питание» is open and shows the live temperatures and speeds. While the curve is off and nobody looks,
         // the loop reads nothing: 4 firmware reads every half second cost ~3 % of a core in Windows' WMI service for
         // numbers nobody used. The fans themselves are the firmware's then; the curve, once on, is read as before.
         public volatile bool Watched;
-        public event Action<int, int> Sent; // a speed the firmware took: fan (0 CPU, 1 GPU), RPM; from the worker thread
+        public event Action<int, int> Sent; // a speed the firmware took: fan (0 CPU, 1 GPU, 2 the third), RPM; from the worker thread
 
         static FanControl current;
         // 30.11: an ASUS without fan curves in its firmware: the same brain and curves, the temperature from the processor
@@ -284,18 +295,37 @@ namespace RedTune
             // ASUS: no table of limits to read; the top as the report saw it, the lowest the MyASUS test asks for (~30 %)
             if (Asus) { MaxRpm = brain.MaxRpm = 5000; FirmwareMin = 1500; brain.MinRpm = MinRpm; return; }
             int max = MaxRpm, min = FirmwareMin;
+            uint third = 0; int thirdMax = 0, thirdMin = 0;
             try
             {
                 using (var q = new ManagementObjectSearcher(@"root\WMI", "SELECT * FROM LENOVO_FAN_TEST_DATA"))
                     foreach (ManagementObject o in q.Get())
                     {
-                        var tops = o["FanMaxSpeed"] as uint[]; var lows = o["FanMinSpeed"] as uint[];
-                        if (tops != null && tops.Length > 0 && tops.Min() > 0) max = (int)tops.Min();
-                        if (lows != null && lows.Length > 0 && lows.Max() > 0) min = (int)lows.Max();
+                        var tops = o["FanMaxSpeed"] as uint[] ?? new uint[0]; var lows = o["FanMinSpeed"] as uint[]; var ids = o["FanId"] as uint[];
+                        if (lows == null || lows.Length != tops.Length) lows = null;
+                        // the two fans of the curves (ids 1 and 2) set the common range; a third (another id) keeps its own
+                        var two = new List<int>();
+                        for (int k = 0; k < tops.Length; k++)
+                        {
+                            uint id = ids != null && ids.Length == tops.Length ? ids[k] : (uint)(k + 1);
+                            if (id == 1 || id == 2) two.Add(k);
+                            else if (third == 0 && id > 2 && id < 256 && lows != null && tops[k] > lows[k])
+                            { third = id; thirdMax = (int)tops[k]; thirdMin = (int)lows[k]; }
+                        }
+                        if (two.Count == 0) two = Enumerable.Range(0, tops.Length).ToList();
+                        if (two.Count > 0 && two.Min(k => tops[k]) > 0) max = (int)two.Min(k => tops[k]);
+                        if (lows != null && two.Count > 0 && two.Max(k => lows[k]) > 0) min = (int)two.Max(k => lows[k]);
                     }
             }
             catch (Exception ex) { Store.Log("вентиляторы: нет LENOVO_FAN_TEST_DATA (" + ex.Message + "), беру 1700..5100"); }
             if (min >= max) { Store.Log("вентиляторы: пределы из прошивки не годятся (" + min + ".." + max + "), беру 1700..5100"); min = 1700; max = 5100; }
+            // the third fan only when the firmware also answers for its speed
+            if (third != 0 && Lenovo.GetFeature(0x04030000u + third) == int.MinValue)
+            { Store.Log("вентиляторы: третий вентилятор (" + third + ") в списке прошивки, но его обороты не читаются: веду только два"); third = 0; }
+            Ids = third != 0 ? new[] { CpuFanId, GpuFanId, 0x04030000u + third } : new[] { CpuFanId, GpuFanId };
+            ThirdMax = third != 0 ? thirdMax : 0; ThirdMin = third != 0 ? thirdMin : 0;
+            if (brain.Fans != Fans) brain = new FanBrain(Fans);
+            if (third != 0) Store.Log("вентиляторы: третий вентилятор (" + third + "), " + thirdMin + ".." + thirdMax + " об/мин: идёт по большей из двух кривых, в процентах от своего максимума");
             MaxRpm = brain.MaxRpm = max; FirmwareMin = min; brain.MinRpm = MinRpm;
         }
 
@@ -320,7 +350,7 @@ namespace RedTune
                 Active = false;
                 if (Asus) { given[0] = given[1] = 0; AsusFan.Want(new[] { -1, -1 }, 0); } // the helper gives them back
                 else foreach (var id in Ids) try { Lenovo.SetFeature(id, 0); } catch (Exception ex) { Store.Quiet("вентиляторы: отдать прошивке", ex); }
-                brain.Reset(); Target[0] = Target[1] = 0; panicSaid = false;
+                brain.Reset(); Target[0] = Target[1] = Target[2] = 0; panicSaid = false;
                 Store.Log("вентиляторы: управление отдано прошивке (" + why + ")");
             }
             finally { if (mine) Monitor.Exit(gate); }
@@ -354,7 +384,7 @@ namespace RedTune
             else
             {
                 cpu = Temp(Lenovo.CpuTemp); gpu = Temp(Lenovo.GpuTemp);
-                for (int i = 0; i < 2; i++) { var r = Lenovo.GetFeature(Ids[i]); Rpm[i] = r == int.MinValue ? 0 : r; }
+                for (int i = 0; i < Fans; i++) { var r = Lenovo.GetFeature(Ids[i]); Rpm[i] = r == int.MinValue ? 0 : r; }
             }
             CpuTemp = cpu; GpuTemp = gpu;
             lock (gate)
@@ -368,18 +398,21 @@ namespace RedTune
                 }
 
                 brain.MinRpm = MinRpm; // the expert switch acts at once
+                // the brain sees the third fan's real speed in its own scale (% of MaxRpm), as it gives it
+                var turns = Rpm.Take(brain.Fans).ToArray();
+                if (brain.Fans > 2 && ThirdMax > 0) turns[2] = (int)Math.Round(Rpm[2] * (double)MaxRpm / ThirdMax);
                 var order = p.FanShared
-                    ? brain.Step(clock.Elapsed.TotalSeconds, cpu, gpu, Rpm, p.FanBoth ?? DefaultCurve, p.FanBoth ?? DefaultCurve, true, p.FanSource, FanOptions.From(s))
-                    : brain.Step(clock.Elapsed.TotalSeconds, cpu, gpu, Rpm, p.FanCpu ?? DefaultCurve, p.FanGpu ?? DefaultCurve, false, 0, FanOptions.From(s));
+                    ? brain.Step(clock.Elapsed.TotalSeconds, cpu, gpu, turns, p.FanBoth ?? DefaultCurve, p.FanBoth ?? DefaultCurve, true, p.FanSource, FanOptions.From(s))
+                    : brain.Step(clock.Elapsed.TotalSeconds, cpu, gpu, turns, p.FanCpu ?? DefaultCurve, p.FanGpu ?? DefaultCurve, false, 0, FanOptions.From(s));
                 if (brain.Blind) { Release("нет показаний температуры"); return; }
                 if (brain.Panic != panicSaid)
                 {
                     panicSaid = brain.Panic;
-                    Store.Log(panicSaid ? "вентиляторы: аварийный режим, оба на максимум (ЦП " + cpu + " °C, ГП " + gpu + " °C)" : "вентиляторы: аварийный режим снят");
+                    Store.Log(panicSaid ? "вентиляторы: аварийный режим, все на максимум (ЦП " + cpu + " °C, ГП " + gpu + " °C)" : "вентиляторы: аварийный режим снят");
                 }
-                for (int i = 0; i < 2; i++)
+                for (int i = 0; i < brain.Fans; i++)
                 {
-                    Target[i] = brain.Target[i];
+                    Target[i] = i < 2 ? brain.Target[i] : Third(brain.Target[i]);
                     if (order[i] >= 0 && !Give(i, order[i])) brain.Unsaid(i);
                 }
                 if (Asus)
@@ -395,6 +428,7 @@ namespace RedTune
             try
             {
                 if (Asus) { given[i] = rpm; var hs = Sent; if (hs != null) try { hs(i, rpm); } catch { } return true; } // sent with the round (Cycle)
+                if (i >= 2) rpm = Third(rpm);
                 Lenovo.SetFeature(Ids[i], rpm);
                 var h = Sent; if (h != null) try { h(i, rpm); } catch { }
                 return true;
@@ -405,6 +439,15 @@ namespace RedTune
                 if (failSaid < 0 || sec - failSaid >= 30) { failSaid = sec; Store.Log("вентиляторы: запись " + rpm + " об/мин: " + ex.Message); }
                 return false;
             }
+        }
+
+        // a speed of the brain's scale as the third fan's own: the same % of its top, no lower than its minimum (or the
+        // expert low minimum, as for the other two); 0 stays 0 (the firmware's)
+        int Third(int rpm)
+        {
+            if (rpm <= 0 || ThirdMax <= 0) return rpm;
+            int low = s.Expert && s.FanLowMin ? Math.Min(ThirdMin, LowMinRpm) : ThirdMin;
+            return Math.Max(low, Math.Min(ThirdMax, (int)Math.Round(rpm * (double)ThirdMax / Math.Max(1, MaxRpm))));
         }
 
         // the temperature of the shared curve: 0 CPU, 1 GPU, 2 the hotter of the two
@@ -450,7 +493,7 @@ namespace RedTune
             var preset = new PowerPreset { Name = "проверка вентиляторов" };
             preset.FanCurveOn = false; preset.FanMax = false; preset.FanShared = false;
             var watch = Stopwatch.StartNew();
-            var given = new[] { new List<KeyValuePair<double, int>>(), new List<KeyValuePair<double, int>>() };
+            var given = new[] { new List<KeyValuePair<double, int>>(), new List<KeyValuePair<double, int>>(), new List<KeyValuePair<double, int>>() };
             var rows = new StringBuilder();
             var fans = new FanControl(() => preset, () => mode, s);
             fans.Sent += (i, v) => { lock (given) given[i].Add(new KeyValuePair<double, int>(watch.Elapsed.TotalSeconds, v)); };

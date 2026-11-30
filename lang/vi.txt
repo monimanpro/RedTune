@@ -1775,6 +1775,20 @@ f	dff82ac2	Windows không cho ghi giá trị, mã
 f	a5b6d060	 · đang dùng
 f	30d1b395	”, không sâu hơn 
 f	61003bc8	Lỗi Red Tune Test trên 
+f	b95455c1	Red Tune Test tự đóng trên 
+f	99c3d6c5	Prime95 tự đóng trên 
+f	9ed67615	 (mã 
+f	7b9f89d5	: nhân không thực thi được một lệnh của bộ xử lý
+f	d6754a6b	: truy cập bộ nhớ ngoài phạm vi
+f	72c644a8	: lỗi tính toán dấu phẩy động
+f	8098ddc5	: không đủ bộ nhớ
+f	e7bdaab2	: tiến trình bị đóng từ bên ngoài
+f	149f2ef3	lỗi trên nhân đã ở mức 0 (
+f	83b8b4fd	): không phải do đường cong
+f	35908027	Bộ giá trị đã qua các bước kiểm tra, với dự phòng +
+f	9ccb468d	, được lưu thành preset không qua kiểm tra cuối: 
+f	6c142e41	Các ngưỡng của giai đoạn 1 được giữ lại: «Từ các ngưỡng này» sẽ bắt đầu ngay từ bước hạ dần
+f	4e6df162	 chưa qua kiểm tra cuối
 f	22f7053e	: cả hai luồng, Red Tune Test
 f	dfc8fc47	Red Tune Test không khả dụng: thiếu 
 f	8eefd4c0	 hoặc bộ xử lý không có AVX2
@@ -1987,6 +2001,7 @@ f	dbe0fc18	không thay đổi
 f	db58571b	(mô phỏng)
 f	051ef98b	Đường cong Red Tune hiện tại: CPU 
 f	daad1861	, GPU 
+f	55bf2711	, quạt thứ ba 
 f	b8b7e47a	 · đường cong chưa có hiệu lực, firmware đang điều khiển quạt
 f	c24900b8	Hiện tại 
 f	c4bebe8b	 °C · đường cong yêu cầu 

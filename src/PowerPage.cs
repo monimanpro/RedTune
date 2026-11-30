@@ -473,7 +473,7 @@ namespace RedTune
             var hs = Asus && fans.Active ? AsusFan.Read() : null;
             string helper = !Asus || !fans.Active ? null : hs == null ? L.T("Запускается помощник Red Tune для вентиляторов ASUS…")
                 : hs.Error.Length > 0 ? L.T("Вентиляторами управляет прошивка: ") + L.T(hs.Error) : hs.Busy ? L.T("Вентиляторами управляет прошивка: их сейчас проверяет MyASUS") : null;
-            string who = helper != null ? helper : fans.Active ? "Сейчас кривая Red Tune: ЦП " + fans.Rpm[0] + ", ГП " + fans.Rpm[1] + " об/мин"
+            string who = helper != null ? helper : fans.Active ? "Сейчас кривая Red Tune: ЦП " + fans.Rpm[0] + ", ГП " + fans.Rpm[1] + (fans.Fans > 2 ? ", третий " + fans.Rpm[2] : "") + " об/мин"
                 : p != null && p.FanCurveOn && p.FanMax ? "Сейчас полная скорость"
                 : p != null && p.FanCurveOn && power.Mode != Lenovo.Custom ? "Включится в режиме «Свой»; сейчас вентиляторами управляет прошивка" : null;
             fanOnRow.SetSub(who ?? FanOnSub);
