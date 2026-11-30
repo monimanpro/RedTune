@@ -184,7 +184,11 @@ namespace RedTune
             resultRow.Visible = has && st.Done && st.Failed == null;
             if (has)
             {
-                var started = DateTime.TryParse(st.StartedAt, out var t0) ? DateTime.Now - t0 : TimeSpan.Zero;
+                // 30.11: a finished run counts up to its end (Denisjx's screenshot the morning after said «8 ч 48 мин» for a run
+                // that stopped at 01:25); a state from before EndedAt takes the time of its last log line
+                var t1 = DateTime.Now;
+                if (st.Done && !DateTime.TryParse(st.EndedAt, out t1)) t1 = Tuner.LastNoteTime(st) ?? DateTime.Now;
+                var started = DateTime.TryParse(st.StartedAt, out var t0) && t1 > t0 ? t1 - t0 : TimeSpan.Zero;
                 var left = tuner.SegmentEnd - DateTime.Now;
                 var head = st.Done ? (st.Failed != null ? "Остановлено: " + st.Failed : "Готово")
                     : !tuner.Running ? (st.Paused ? "На паузе" : "Ждёт продолжения")

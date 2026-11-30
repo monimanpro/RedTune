@@ -94,6 +94,9 @@ namespace RedTune
         {
             string Name { get; }
             List<int> Failed();     // the cores whose load reported a wrong result or died
+            // 30.11: of the cores the last Failed() gave, those whose load closed without reporting a wrong result (the log
+            // said «ошибка Prime95» for both, and Denisjx's run could not tell a weak core from a Prime95 that did not run)
+            List<int> Closed { get; }
         }
 
         // the own test is picked on the Components page and can run here; otherwise Prime95
@@ -155,7 +158,7 @@ namespace RedTune
             // cores whose Prime95 reported an error or died
             public List<int> Failed()
             {
-                var bad = new List<int>();
+                var bad = new List<int>(); var closed = new List<int>();
                 foreach (var kv in procs)
                 {
                     bool dead; try { dead = kv.Value.HasExited; } catch { dead = true; }
@@ -163,9 +166,12 @@ namespace RedTune
                     bool err = false;
                     try { err = File.Exists(res) && P95Error.IsMatch(File.ReadAllText(res)); } catch { }
                     if (dead || err) bad.Add(kv.Key);
+                    if (dead && !err) closed.Add(kv.Key);
                 }
+                Closed = closed;
                 return bad;
             }
+            public List<int> Closed { get; private set; } = new List<int>();
 
             public void Dispose() { foreach (var p in procs.Values) try { if (!p.HasExited) p.Kill(); } catch { } StopAll(); }
         }

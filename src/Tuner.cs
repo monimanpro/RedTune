@@ -19,6 +19,7 @@ namespace RedTune
         public string Failed { get; set; }
         public int[] Cur { get; set; } = new int[Hw.CurveCores];
         public string StartedAt { get; set; }
+        public string EndedAt { get; set; }             // 30.11: when it finished or stopped; «Прошло» on the page counts up to it, not to now
         public string Round { get; set; }               // set while a round runs: still set after a reset
         public int Rounds { get; set; }
         public int Resets { get; set; }
@@ -285,6 +286,16 @@ namespace RedTune
             Post();
         }
 
+        // the time of the last note («dd.MM HH:mm  …»), the year from the start; null when it cannot be read
+        public static DateTime? LastNoteTime(TuneState s)
+        {
+            if (s == null || s.Log == null || s.Log.Count == 0 || !DateTime.TryParse(s.StartedAt, out var t0)) return null;
+            var line = s.Log[s.Log.Count - 1];
+            if (line.Length < 11 || !DateTime.TryParseExact(line.Substring(0, 11), "dd.MM HH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var t)) return null;
+            var at = new DateTime(t0.Year, t.Month, t.Day, t.Hour, t.Minute, 0);
+            return at < t0.Date ? at.AddYears(1) : at;
+        }
+
         void Post() { if (Simulate != null) return; ui.Post(_ => { var h = Changed; if (h != null) h(); }, null); }
 
         static string CoreName(int c) { return Hw.CoreName(c); }
@@ -467,12 +478,46 @@ namespace RedTune
 
         public Func<int[]> ActiveValues = () => new int[Hw.CurveCores];
         public Action<int[]> Finished;
+        // the run stopped on a core that errs at 0, and what it hands to Finished is the last set that passed its checks, with
+        // the margin, not a set through the final check (30.11)
+        public bool PartialResult;
+        int[] partial;
 
         void Finish()
         {
             Note(State.Failed != null ? "Остановлено: " + State.Failed : "Готово. Итог: " + Hw.Describe(State.Cur));
+            State.EndedAt = DateTime.Now.ToString("s");
             Save();
-            if (State.Failed == null && Finished != null) { var v = (int[])State.Cur.Clone(); ui.Post(_ => Finished(v), null); }
+            PartialResult = State.Failed != null && partial != null;
+            var v = State.Failed == null ? (int[])State.Cur.Clone() : partial;
+            if (v != null && Finished != null) ui.Post(_ => Finished(v), null);
+            partial = null;
+        }
+
+        // 30.11, Denisjx's R9000P (8 h 48 min): Prime95 named CCD1 Core 5 at the start of the all-core load while that core stood
+        // at 0 already. A core at 0 did not count as named, so the failure went as nameless and the whole set went up +3, three
+        // times, to all zeros, and the run ended with nothing. A core that errs at 0 runs at the voltage it has without the curve
+        // (and at 0 it holds the shared voltage for the others), so no curve value helps it: the run stops at once and names it,
+        // the other cores are not lifted for it. Applies after phase 1 (there only the core under test is loaded).
+        bool ZeroCoreStop(string why)
+        {
+            var vals = roundValues ?? State.Cur;
+            if (vals == null) return false;
+            var bad = lastBad.Distinct().Where(i => i >= 0 && i < vals.Length).ToList();
+            if (bad.Count == 0 || bad.Any(i => vals[i] < 0)) return false;
+            State.Failed = "ошибка на ядре, которое уже на 0 (" + why + "): дело не в кривой";
+            State.Done = true;
+            // what passed so far: the set before the trial in the descent, the set the descent ended with in the final check.
+            // The start set and the common-level steps have no passed set of their own; the check of a curve saves nothing.
+            int[] passed = !SetPhase ? null : State.Step == "deep" ? State.Base : State.Step == "final" ? State.Cur : null;
+            if (passed != null && passed.Length == Hw.CurveCores && passed.Any(x => x < 0))
+            {
+                partial = passed.Select((x, i) => bad.Contains(i) ? 0 : x < 0 ? Math.Min(0, x + FinalMargin) : x).ToArray();
+                Note("Набор, который прошёл проверки, с запасом +" + FinalMargin + " сохраняется пресетом без итоговой проверки: " + Store.Join(partial));
+            }
+            else if (SetPhase && State.Kind == "daily" && State.Edge != null && State.Edge.Length == Hw.CurveCores)
+                Note("Края фазы 1 сохранены: «От готовых краёв» начнёт сразу со спуска");
+            return true;
         }
 
         // ---------- what the next round is ----------
@@ -515,6 +560,7 @@ namespace RedTune
         void Record(bool ok, string why)
         {
             if (State.Phase == 1) { RecordCore(ok); return; }
+            if (!ok && ZeroCoreStop(why)) return;
             if (SetPhase) { RecordSet(ok, why); return; }
             var st = CurStage;
             // 16.11: when Prime95 names the core whose result went wrong and that core ran on its own value this round, that
@@ -1135,7 +1181,7 @@ namespace RedTune
             {
                 int left = (int)(end - DateTime.Now).TotalMilliseconds;
                 if (left > 0 && stop.WaitHandle.WaitOne(Math.Min(2000, left))) return null;
-                if (load != null) { var bad = load.Failed(); if (bad.Count > 0) { lastBad = lastBad.Concat(bad).Distinct().ToList(); return HeavyError + string.Join(", ", bad.Select(CoreName)); } }
+                if (load != null) { var bad = load.Failed(); if (bad.Count > 0) { lastBad = lastBad.Concat(bad).Distinct().ToList(); return HeavyFail(load, bad); } }
                 var w = WheaSet();
                 if (w != null) return w;
                 if (left <= 0) return null;
@@ -1286,6 +1332,18 @@ namespace RedTune
         string HeavyName { get { return Own ? "Red Tune Test" : "Prime95"; } }
         string HeavyLow { get { return Own ? "Red Tune Test" : "Prime95"; } }
         string HeavyError { get { return Own ? "ошибка Red Tune Test на " : "ошибка Prime95 на "; } }
+        string HeavyClosed { get { return Own ? "Red Tune Test закрылся сам на " : "Prime95 закрылся сам на "; } }
+
+        // 30.11: a wrong result and a load that closed by itself are told apart in the log (Load.IHeavy.Closed); both still fail the round
+        string HeavyFail(Load.IHeavy load, List<int> bad)
+        {
+            var closed = (load.Closed ?? new List<int>()).Where(bad.Contains).ToList();
+            var wrong = bad.Where(c => !closed.Contains(c)).ToList();
+            var parts = new List<string>();
+            if (wrong.Count > 0) parts.Add(HeavyError + string.Join(", ", wrong.Select(CoreName)));
+            if (closed.Count > 0) parts.Add(HeavyClosed + string.Join(", ", closed.Select(CoreName)));
+            return string.Join("; ", parts);
+        }
 
         // waits up to minutes, checking every 10 s; returns the failure or null
         string Watch(int minutes, string what, DateTime since, CancellationToken stop, Load.IHeavy p95) { return WatchSec(minutes * 60, 10000, what, since, stop, p95); }
@@ -1296,7 +1354,7 @@ namespace RedTune
             while (DateTime.Now < SegmentEnd)
             {
                 if (stop.WaitHandle.WaitOne(everyMs)) return null;
-                if (p95 != null) { var bad = p95.Failed(); if (bad.Count > 0) { lastBad = bad; return HeavyError + string.Join(", ", bad.Select(CoreName)); } }
+                if (p95 != null) { var bad = p95.Failed(); if (bad.Count > 0) { lastBad = bad; return HeavyFail(p95, bad); } }
                 var w = CheckWhea(since);
                 if (w != null) return w;
             }
@@ -1418,7 +1476,7 @@ namespace RedTune
                     if (stop.WaitHandle.WaitOne(20000)) return null;
                     var bad = p.Failed();
                     if (bad.Count > 0) lastBad = bad;
-                    if (bad.Count > 0) return HeavyError + string.Join(", ", bad.Select(CoreName));
+                    if (bad.Count > 0) return HeavyFail(p, bad);
                 }
                 Load.StopAll();
                 var w = CheckWhea(since);
