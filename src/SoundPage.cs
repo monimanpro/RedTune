@@ -556,13 +556,16 @@ namespace RedTune
             remove.Click += (o, e) => RemoveFromDevice();
             saver.Tick += (o, e) => { saver.Stop(); AudioFx.Save(); };
             tick.Tick += (o, e) => Tick();
-            VisibleChanged += (o, e) => { if (Visible) { Reload(); tick.Start(); } else { tick.Stop(); FitEnd(null); EndListen(); MonitorOff(); MicListen.Stop(); } };
+            VisibleChanged += (o, e) => { if (Visible) { Reload(); tick.Start(); } else Hidden(); };
             // a run of changes ends half a second after the last one, but not while the mouse still holds something
             gestureEnd.Tick += (o, e) => { if (Control.MouseButtons != MouseButtons.None) return; gestureEnd.Stop(); gesture = false; };
             Disposed += (o, e) => { try { FitEnd(null); EndListen(); MonitorOff(); MicListen.Stop(); } catch { } tick.Dispose(); saver.Dispose(); gestureEnd.Dispose(); };
         }
 
         // the microphone into the output: asked once each time, since through speakers the microphone hears itself and howls
+        // the page is out of sight (another page, or the window in the tray): nothing records, nothing ticks
+        void Hidden() { tick.Stop(); FitEnd(null); EndListen(); MonitorOff(); MicListen.Stop(); }
+
         void SwitchMonitor(bool on)
         {
             if (!on) { MonitorOff(); UpdateListen(); return; }
@@ -707,8 +710,11 @@ namespace RedTune
         // effects only while some program records from it)
         void UpdateListen()
         {
-            // (listening to oneself records too, with or without the effect: the raw sound can be heard as well)
-            bool want = mic && Visible && dev != null && ((state.Attached && p.On) || MicListen.Monitor);
+            // (listening to oneself records too, with or without the effect: the raw sound can be heard as well;
+            // a minimized window needs no meters, so only listening to oneself keeps recording then)
+            var f = FindForm();
+            bool seen = f != null && f.WindowState != FormWindowState.Minimized;
+            bool want = mic && Visible && dev != null && ((seen && state.Attached && p.On) || MicListen.Monitor);
             if (want) MicListen.Start(dev.Id); else if (MicListen.Device != Guid.Empty) MicListen.Stop();
         }
 
@@ -1256,7 +1262,10 @@ namespace RedTune
 
         void Tick()
         {
-            if (dev == null || !Visible) return;
+            // 30.11: the window hidden to the tray raises no VisibleChanged on the page (WinForms tells children only when
+            // they become visible), so the tick finds it out: without this the microphone stayed recorded in the tray
+            if (!Visible) { Hidden(); return; }
+            if (dev == null) return;
             lastTick = clock.ElapsedMilliseconds;
             ticks++;
             var m = state.Attached ? AudioFx.Meters(dev.Id) : null;
