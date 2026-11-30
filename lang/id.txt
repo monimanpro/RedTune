@@ -1783,12 +1783,11 @@ f	d6754a6b	: akses memori di luar batas
 f	72c644a8	: galat perhitungan floating-point
 f	8098ddc5	: memori tidak cukup
 f	e7bdaab2	: proses ditutup dari luar
-f	149f2ef3	galat pada inti yang sudah di 0 (
-f	83b8b4fd	): bukan karena kurva
-f	35908027	Set yang lolos pemeriksaan, dengan cadangan +
-f	9ccb468d	, disimpan sebagai preset tanpa pemeriksaan akhir: 
-f	6c142e41	Tepi fase 1 disimpan: «Dari tepi-tepi ini» langsung mulai dari penurunan
-f	4e6df162	 tanpa pemeriksaan akhir
+f	9592921a	: galat bahkan di 0 (
+f	93899de3	tetap di 0, galatnya tidak dihitung lagi
+f	b130c733	tetap di 0, galatnya tidak dihitung lagi
+f	4e65e997	: di 0, galat bahkan pada kurva pabrik — bukan karena kurva, melainkan intinya sendiri
+f	1c70ba06	semua inti galat bahkan di 0 — bukan karena kurva
 f	22f7053e	: kedua thread, Red Tune Test
 f	dfc8fc47	Red Tune Test tidak tersedia: tidak ada 
 f	8eefd4c0	 atau prosesor tidak punya AVX2

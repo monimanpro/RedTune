@@ -1783,12 +1783,11 @@ f	d6754a6b	: acesso à memória fora dos limites
 f	72c644a8	: um erro de ponto flutuante
 f	8098ddc5	: memória insuficiente
 f	e7bdaab2	: o processo foi fechado de fora
-f	149f2ef3	um erro em um núcleo que já está em 0 (
-f	83b8b4fd	): não é a curva
-f	35908027	O conjunto que passou nas verificações, com margem de +
-f	9ccb468d	, é salvo como predefinição sem a verificação final: 
-f	6c142e41	As bordas da fase 1 foram mantidas: «A partir destas bordas» começa direto com a descida
-f	4e6df162	 sem a verificação final
+f	9592921a	: erro mesmo em 0 (
+f	93899de3	fica em 0, os erros dele não contam mais
+f	b130c733	ficam em 0, os erros deles não contam mais
+f	4e65e997	: em 0, falham mesmo com a curva de fábrica — não é a curva, são os próprios núcleos
+f	1c70ba06	todos os núcleos falham mesmo em 0 — não é a curva
 f	22f7053e	: as duas threads, Red Tune Test
 f	dfc8fc47	O Red Tune Test não está disponível: falta 
 f	8eefd4c0	 ou o processador não tem AVX2

@@ -55,6 +55,7 @@ namespace RedTune
         public int Drops { get; set; }                  // uni: failures in a row at this level that named nobody
         public string Kind { get; set; } = "strict";    // 18.11: daily (edges, then the set down with all cores loaded) or strict (the common level with a chain of loads)
         public List<int> Fixed { get; set; } = new List<int>(); // cores that erred at a value of their own: not deepened any more
+        public List<int> Zero { get; set; } = new List<int>();  // 30.11: cores that erred at 0: they stay at 0, keep their load, and their errors count no more
         public int[] Strikes { get; set; }              // deep: how many times the load or WHEA reported the core in a trial that took it deeper
         public List<TryGroup> Queue { get; set; } = new List<TryGroup>(); // deep: the groups of cores still to be tried deeper
     }
@@ -478,46 +479,41 @@ namespace RedTune
 
         public Func<int[]> ActiveValues = () => new int[Hw.CurveCores];
         public Action<int[]> Finished;
-        // the run stopped on a core that errs at 0, and what it hands to Finished is the last set that passed its checks, with
-        // the margin, not a set through the final check (30.11)
-        public bool PartialResult;
-        int[] partial;
-
         void Finish()
         {
+            var zero = ZeroList();
+            if (State.Failed == null && zero.Count > 0) Note(string.Join(", ", zero.Select(CoreName)) + ": на 0, ошибаются даже на заводской кривой — это не кривая, а сами ядра");
             Note(State.Failed != null ? "Остановлено: " + State.Failed : "Готово. Итог: " + Hw.Describe(State.Cur));
             State.EndedAt = DateTime.Now.ToString("s");
             Save();
-            PartialResult = State.Failed != null && partial != null;
-            var v = State.Failed == null ? (int[])State.Cur.Clone() : partial;
-            if (v != null && Finished != null) ui.Post(_ => Finished(v), null);
-            partial = null;
+            if (State.Failed == null && Finished != null) { var v = (int[])State.Cur.Clone(); ui.Post(_ => Finished(v), null); }
         }
 
-        // 30.11, Denisjx's R9000P (8 h 48 min): Prime95 named CCD1 Core 5 at the start of the all-core load while that core stood
-        // at 0 already. A core at 0 did not count as named, so the failure went as nameless and the whole set went up +3, three
-        // times, to all zeros, and the run ended with nothing. A core that errs at 0 runs at the voltage it has without the curve
-        // (and at 0 it holds the shared voltage for the others), so no curve value helps it: the run stops at once and names it,
-        // the other cores are not lifted for it. Applies after phase 1 (there only the core under test is loaded).
-        bool ZeroCoreStop(string why)
+        // 30.11, Denisjx's R9000P: at the start of the all-core load Prime95 named CCD1 Core 5 while it stood at 0, and in the
+        // evening's two runs CCD2 Core 5 too (wrong results, not a closed Prime95), while alone in phase 1 they held −42…−45.
+        // No curve value helps a core that errs at 0 (no plus on a laptop: the user's word «плюс как будто вообще не вариант …
+        // держать все на нуле»). First version (0.5.8) stopped the run there, with nothing for the other cores. Now («го новый
+        // метод») such a core stays at 0 to the end and keeps its load, so the others are checked under the same full load,
+        // and its errors count no more (Hold, WatchSec, the stage bursts and WHEA leave them out); the others are tuned as
+        // before. Only when every core errs at 0 the run stops. Applies after phase 1 (there only the core under test is loaded).
+        List<int> ZeroList() { return State.Zero ?? (State.Zero = new List<int>()); }
+        bool Counts(int c) { return !ZeroList().Contains(c); }
+
+        // true: the round's failure was only cores at 0, now marked; the same part runs again. Otherwise the cores at 0 are
+        // taken out of lastBad and the round goes on to the usual handling of the others.
+        bool ZeroCores(string why)
         {
             var vals = roundValues ?? State.Cur;
             if (vals == null) return false;
             var bad = lastBad.Distinct().Where(i => i >= 0 && i < vals.Length).ToList();
-            if (bad.Count == 0 || bad.Any(i => vals[i] < 0)) return false;
-            State.Failed = "ошибка на ядре, которое уже на 0 (" + why + "): дело не в кривой";
-            State.Done = true;
-            // what passed so far: the set before the trial in the descent, the set the descent ended with in the final check.
-            // The start set and the common-level steps have no passed set of their own; the check of a curve saves nothing.
-            int[] passed = !SetPhase ? null : State.Step == "deep" ? State.Base : State.Step == "final" ? State.Cur : null;
-            if (passed != null && passed.Length == Hw.CurveCores && passed.Any(x => x < 0))
-            {
-                partial = passed.Select((x, i) => bad.Contains(i) ? 0 : x < 0 ? Math.Min(0, x + FinalMargin) : x).ToArray();
-                Note("Набор, который прошёл проверки, с запасом +" + FinalMargin + " сохраняется пресетом без итоговой проверки: " + Store.Join(partial));
-            }
-            else if (SetPhase && State.Kind == "daily" && State.Edge != null && State.Edge.Length == Hw.CurveCores)
-                Note("Края фазы 1 сохранены: «От готовых краёв» начнёт сразу со спуска");
-            return true;
+            if (bad.Count == 0) return false;
+            var fresh = bad.Where(i => vals[i] >= 0 && Counts(i)).ToList();
+            foreach (int c in fresh) { ZeroList().Add(c); State.Cur[c] = 0; Fix(c); }
+            if (fresh.Count > 0) Note(string.Join(", ", fresh.Select(CoreName)) + ": ошибка даже на 0 (" + why + ") — " + (fresh.Count == 1 ? "остаётся на 0, его ошибки дальше не считаются" : "остаются на 0, их ошибки дальше не считаются"));
+            if (ZeroList().Count >= vals.Length) { State.Failed = "все ядра ошибаются даже на 0 — дело не в кривой"; State.Done = true; return true; }
+            if (bad.All(i => !Counts(i))) return true;
+            lastBad = lastBad.Where(Counts).ToList();
+            return false;
         }
 
         // ---------- what the next round is ----------
@@ -560,7 +556,7 @@ namespace RedTune
         void Record(bool ok, string why)
         {
             if (State.Phase == 1) { RecordCore(ok); return; }
-            if (!ok && ZeroCoreStop(why)) return;
+            if (!ok && ZeroCores(why)) return;
             if (SetPhase) { RecordSet(ok, why); return; }
             var st = CurStage;
             // 16.11: when Prime95 names the core whose result went wrong and that core ran on its own value this round, that
@@ -907,7 +903,7 @@ namespace RedTune
         void BeginDaily(string how)
         {
             State.Phase = 3; State.Step = "set"; State.Sub = 0;
-            State.Fixed = new List<int>(); State.Queue = new List<TryGroup>(); State.Base = null; State.Level = null; State.Strikes = null;
+            State.Fixed = new List<int>(); State.Zero = new List<int>(); State.Queue = new List<TryGroup>(); State.Base = null; State.Level = null; State.Strikes = null;
             Note(how + ". Края: " + Store.Join(State.Edge) + " · старт «край +" + Level0 + "», не глубже " + StartCap + ": " + Store.Join(State.Cur));
         }
 
@@ -915,7 +911,7 @@ namespace RedTune
         {
             int n = Hw.CurveCores;
             State.Phase = 3; State.Step = "uni"; State.Sub = 0; State.Uni = UniStart; State.Passed = 1;
-            State.Fixed = new List<int>(); State.Queue = new List<TryGroup>(); State.Base = null; State.Level = null;
+            State.Fixed = new List<int>(); State.Zero = new List<int>(); State.Queue = new List<TryGroup>(); State.Base = null; State.Level = null;
             if (State.Gain == null || State.Gain.Length != n) State.Gain = new int[n];
             if (State.Edge == null || State.Edge.Length != n) State.Edge = new int[n];
             State.Cur = Enumerable.Repeat(UniStart, n).ToArray();
@@ -1167,6 +1163,8 @@ namespace RedTune
             var hits = Load.WheaHits(wheaFrom);
             if (hits.Count == 0) return null;
             wheaFrom = hits.Max(h => h.When).AddSeconds(1);
+            hits = hits.Where(h => h.Core < 0 || Counts(h.Core)).ToList(); // a core that errs at 0 is not counted (ZeroCores)
+            if (hits.Count == 0) return null;
             var cores = hits.Where(h => h.Core >= 0).Select(h => h.Core).Distinct().ToList();
             if (cores.Count > 0) lastBad = lastBad.Concat(cores).Distinct().ToList();
             return hits[0].Text;
@@ -1181,7 +1179,7 @@ namespace RedTune
             {
                 int left = (int)(end - DateTime.Now).TotalMilliseconds;
                 if (left > 0 && stop.WaitHandle.WaitOne(Math.Min(2000, left))) return null;
-                if (load != null) { var bad = load.Failed(); if (bad.Count > 0) { lastBad = lastBad.Concat(bad).Distinct().ToList(); return HeavyFail(load, bad); } }
+                if (load != null) { var bad = load.Failed().Where(Counts).ToList(); if (bad.Count > 0) { lastBad = lastBad.Concat(bad).Distinct().ToList(); return HeavyFail(load, bad); } }
                 var w = WheaSet();
                 if (w != null) return w;
                 if (left <= 0) return null;
@@ -1320,7 +1318,7 @@ namespace RedTune
         // the first WHEA error since the round started, or null; a WHEA 47 from a core's own MCA bank names that core (Load.WheaHits)
         string CheckWhea(DateTime since)
         {
-            var hits = Load.WheaHits(since);
+            var hits = Load.WheaHits(since).Where(h => h.Core < 0 || Counts(h.Core)).ToList(); // not a core that errs at 0 (ZeroCores)
             if (hits.Count == 0) return null;
             var cores = hits.Where(h => h.Core >= 0).Select(h => h.Core).Distinct().ToList();
             if (cores.Count > 0) lastBad = lastBad.Concat(cores).Distinct().ToList();
@@ -1358,7 +1356,7 @@ namespace RedTune
             while (DateTime.Now < SegmentEnd)
             {
                 if (stop.WaitHandle.WaitOne(everyMs)) return null;
-                if (p95 != null) { var bad = p95.Failed(); if (bad.Count > 0) { lastBad = bad; return HeavyFail(p95, bad); } }
+                if (p95 != null) { var bad = p95.Failed().Where(Counts).ToList(); if (bad.Count > 0) { lastBad = bad; return HeavyFail(p95, bad); } }
                 var w = CheckWhea(since);
                 if (w != null) return w;
             }
@@ -1478,7 +1476,7 @@ namespace RedTune
                 using (var p = Load.Heavy(settings, cores, true))
                 {
                     if (stop.WaitHandle.WaitOne(20000)) return null;
-                    var bad = p.Failed();
+                    var bad = p.Failed().Where(Counts).ToList();
                     if (bad.Count > 0) lastBad = bad;
                     if (bad.Count > 0) return HeavyFail(p, bad);
                 }
@@ -1650,6 +1648,8 @@ namespace RedTune
                     bool load = sub.Kind == "bursts" || sub.Kind == "heavy" || sub.Kind == "core" || sub.Kind == "steps";
                     if (!load) bad = bad.Where(i => !N.Contains(i)).ToList();
                     if (rnd != null) bad = bad.Where(i => rnd.NextDouble() < 0.25 * (T[i] - values[i])).ToList();
+                    // a core marked as erring at 0 is not counted by the checks any more (Hold, WatchSec, WHEA)
+                    bad = bad.Where(i => !N.Contains(i) || t.Counts(i)).ToList();
                     ok = bad.Count == 0;
                     if (!ok)
                     {

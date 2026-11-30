@@ -1783,12 +1783,11 @@ f	d6754a6b	: truy cập bộ nhớ ngoài phạm vi
 f	72c644a8	: lỗi tính toán dấu phẩy động
 f	8098ddc5	: không đủ bộ nhớ
 f	e7bdaab2	: tiến trình bị đóng từ bên ngoài
-f	149f2ef3	lỗi trên nhân đã ở mức 0 (
-f	83b8b4fd	): không phải do đường cong
-f	35908027	Bộ giá trị đã qua các bước kiểm tra, với dự phòng +
-f	9ccb468d	, được lưu thành preset không qua kiểm tra cuối: 
-f	6c142e41	Các ngưỡng của giai đoạn 1 được giữ lại: «Từ các ngưỡng này» sẽ bắt đầu ngay từ bước hạ dần
-f	4e6df162	 chưa qua kiểm tra cuối
+f	9592921a	: lỗi ngay cả ở 0 (
+f	93899de3	giữ ở 0, lỗi của nhân này không còn được tính
+f	b130c733	giữ ở 0, lỗi của các nhân này không còn được tính
+f	4e65e997	: ở 0, lỗi ngay cả với đường cong gốc — không phải do đường cong mà do chính các nhân
+f	1c70ba06	mọi nhân đều lỗi ngay cả ở 0 — không phải do đường cong
 f	22f7053e	: cả hai luồng, Red Tune Test
 f	dfc8fc47	Red Tune Test không khả dụng: thiếu 
 f	8eefd4c0	 hoặc bộ xử lý không có AVX2

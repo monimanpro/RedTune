@@ -47,7 +47,7 @@ namespace RedTune
             watch.Notify = Warn;
             tuner.Finished = v =>
             {
-                var name = "Автотюн " + DateTime.Now.ToString("dd.MM HH:mm") + (tuner.PartialResult ? " без итоговой проверки" : "");
+                var name = "Автотюн " + DateTime.Now.ToString("dd.MM HH:mm");
                 curve.Presets.Insert(0, new CurvePreset { Name = name, Values = v });
                 curve.SavePresets();
                 TunePage.LastResultName = name;

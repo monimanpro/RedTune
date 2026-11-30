@@ -1783,12 +1783,11 @@ f	d6754a6b	: acceso a memoria fuera de rango
 f	72c644a8	: un error de coma flotante
 f	8098ddc5	: memoria insuficiente
 f	e7bdaab2	: el proceso se cerró desde fuera
-f	149f2ef3	un error en un núcleo que ya está en 0 (
-f	83b8b4fd	): no es la curva
-f	35908027	El conjunto que pasó las comprobaciones, con un margen de +
-f	9ccb468d	, se guarda como preajuste sin la comprobación final: 
-f	6c142e41	Los bordes de la fase 1 se conservan: «Desde estos bordes» empieza directamente con el descenso
-f	4e6df162	 sin la comprobación final
+f	9592921a	: error incluso en 0 (
+f	93899de3	se queda en 0, sus errores ya no cuentan
+f	b130c733	se quedan en 0, sus errores ya no cuentan
+f	4e65e997	: en 0, fallan incluso con la curva de fábrica — no es la curva, son los propios núcleos
+f	1c70ba06	todos los núcleos fallan incluso en 0 — no es la curva
 f	22f7053e	: ambos hilos, Red Tune Test
 f	dfc8fc47	Red Tune Test no está disponible: falta 
 f	8eefd4c0	 o el procesador no tiene AVX2

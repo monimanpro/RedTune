@@ -2537,5 +2537,10 @@
 "f9ccb468d":", disimpan sebagai preset tanpa pemeriksaan akhir: ",
 "f6c142e41":"Tepi fase 1 disimpan: «Dari tepi-tepi ini» langsung mulai dari penurunan",
 "f4e6df162":" tanpa pemeriksaan akhir",
-"f55bf2711":", ketiga "
+"f55bf2711":", ketiga ",
+"f9592921a":": galat bahkan di 0 (",
+"f93899de3":"tetap di 0, galatnya tidak dihitung lagi",
+"fb130c733":"tetap di 0, galatnya tidak dihitung lagi",
+"f4e65e997":": di 0, galat bahkan pada kurva pabrik — bukan karena kurva, melainkan intinya sendiri",
+"f1c70ba06":"semua inti galat bahkan di 0 — bukan karena kurva"
 }

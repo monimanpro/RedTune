@@ -2537,5 +2537,10 @@
 "f9ccb468d":", se guarda como preajuste sin la comprobación final: ",
 "f6c142e41":"Los bordes de la fase 1 se conservan: «Desde estos bordes» empieza directamente con el descenso",
 "f4e6df162":" sin la comprobación final",
-"f55bf2711":", tercero "
+"f55bf2711":", tercero ",
+"f9592921a":": error incluso en 0 (",
+"f93899de3":"se queda en 0, sus errores ya no cuentan",
+"fb130c733":"se quedan en 0, sus errores ya no cuentan",
+"f4e65e997":": en 0, fallan incluso con la curva de fábrica — no es la curva, son los propios núcleos",
+"f1c70ba06":"todos los núcleos fallan incluso en 0 — no es la curva"
 }

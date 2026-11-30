@@ -1,0 +1,47 @@
+{
+ "f9592921a": {
+  "es": ": error incluso en 0 (",
+  "pt": ": erro mesmo em 0 (",
+  "zh": "：即使在 0 也出错（",
+  "ko": ": 0에서도 오류 (",
+  "th": ": ผิดพลาดแม้ที่ 0 (",
+  "vi": ": lỗi ngay cả ở 0 (",
+  "id": ": galat bahkan di 0 ("
+ },
+ "f93899de3": {
+  "es": "se queda en 0, sus errores ya no cuentan",
+  "pt": "fica em 0, os erros dele não contam mais",
+  "zh": "保持在 0，其错误不再计入",
+  "ko": "0에 그대로 두며, 이 코어의 오류는 더 이상 세지 않습니다",
+  "th": "คงไว้ที่ 0 ข้อผิดพลาดของคอร์นี้จะไม่นับอีก",
+  "vi": "giữ ở 0, lỗi của nhân này không còn được tính",
+  "id": "tetap di 0, galatnya tidak dihitung lagi"
+ },
+ "fb130c733": {
+  "es": "se quedan en 0, sus errores ya no cuentan",
+  "pt": "ficam em 0, os erros deles não contam mais",
+  "zh": "保持在 0，它们的错误不再计入",
+  "ko": "0에 그대로 두며, 이 코어들의 오류는 더 이상 세지 않습니다",
+  "th": "คงไว้ที่ 0 ข้อผิดพลาดของคอร์เหล่านี้จะไม่นับอีก",
+  "vi": "giữ ở 0, lỗi của các nhân này không còn được tính",
+  "id": "tetap di 0, galatnya tidak dihitung lagi"
+ },
+ "f4e65e997": {
+  "es": ": en 0, fallan incluso con la curva de fábrica — no es la curva, son los propios núcleos",
+  "pt": ": em 0, falham mesmo com a curva de fábrica — não é a curva, são os próprios núcleos",
+  "zh": "：保持 0，即使在出厂曲线上也出错——问题不在曲线，而在这些核心本身",
+  "ko": ": 0으로 둠, 기본 커브에서도 오류가 납니다 — 커브 문제가 아니라 코어 자체의 문제입니다",
+  "th": ": อยู่ที่ 0 ผิดพลาดแม้บนเคิร์ฟจากโรงงาน — ไม่ใช่เพราะเคิร์ฟ แต่เป็นที่ตัวคอร์เอง",
+  "vi": ": ở 0, lỗi ngay cả với đường cong gốc — không phải do đường cong mà do chính các nhân",
+  "id": ": di 0, galat bahkan pada kurva pabrik — bukan karena kurva, melainkan intinya sendiri"
+ },
+ "f1c70ba06": {
+  "es": "todos los núcleos fallan incluso en 0 — no es la curva",
+  "pt": "todos os núcleos falham mesmo em 0 — não é a curva",
+  "zh": "所有核心即使在 0 也出错——问题不在曲线",
+  "ko": "모든 코어가 0에서도 오류가 납니다 — 커브 문제가 아닙니다",
+  "th": "ทุกคอร์ผิดพลาดแม้ที่ 0 — ไม่ใช่เพราะเคิร์ฟ",
+  "vi": "mọi nhân đều lỗi ngay cả ở 0 — không phải do đường cong",
+  "id": "semua inti galat bahkan di 0 — bukan karena kurva"
+ }
+}
