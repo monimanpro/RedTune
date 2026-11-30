@@ -311,7 +311,8 @@ namespace RedTune
             Theme.Tube(g, new RectangleF(x0, cy - th / 2f, x1 - x0, th));
             var bar = new RectangleF(a, cy - th / 2f, Math.Max(1, b - a), th);
             Theme.Fill(g, bar, th / 2f, Enabled ? Theme.Accent : Theme.Muted);
-            Theme.GlassKnob(g, a, cy, Theme.KnobSize, 1f, Enabled ? Theme.Accent : Theme.Muted, th, !Enabled);
+            // 30.11: the bar runs between the knobs, so the left knob takes its light from the right (from = 0), the right one from the left
+            Theme.GlassKnob(g, a, cy, Theme.KnobSize, 1f, Enabled ? Theme.Accent : Theme.Muted, th, !Enabled, 0f);
             Theme.GlassKnob(g, b, cy, Theme.KnobSize, 1f, Enabled ? Theme.Accent : Theme.Muted, th, !Enabled);
             string text = Caption != null ? Caption(lo, hi) : lo + "–" + hi;
             Theme.Text1(g, text, Theme.Bold, new Rectangle(TrackW, 0, Width - TrackW, Height), Enabled ? Theme.Text : Theme.Text2, TextFormatFlags.Right);

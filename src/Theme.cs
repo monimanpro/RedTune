@@ -217,7 +217,9 @@ namespace RedTune
                         g.FillPath(b, p);
                 }
                 var turn = g.Save();
-                if (from != 180f) { g.TranslateTransform(cx, cy); g.RotateTransform(from - 180f); g.TranslateTransform(-cx, -cy); }
+                // 30.11: light from the right is the mirror image (a turn by 180° would also move the dash up by a pixel)
+                if (from == 0f) { g.TranslateTransform(cx, 0); g.ScaleTransform(-1, 1); g.TranslateTransform(-cx, 0); }
+                else if (from != 180f) { g.TranslateTransform(cx, cy); g.RotateTransform(from - 180f); g.TranslateTransform(-cx, -cy); }
                 if (lit > 0.01f && through == null && under == null)
                     using (var gp = new GraphicsPath())
                     {
