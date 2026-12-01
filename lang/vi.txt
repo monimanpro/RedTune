@@ -1592,6 +1592,16 @@ w	ea6e7861	Trong lúc tinh chỉnh sẽ bật «Tùy chỉnh» với «00 Tinh c
 w	7303928e	Hãy sửa điều này trước: 
 w	a04d3b09	Prime95: giải nén tệp đã tải về và chọn thư mục của nó (Cài đặt → Thành phần → «Chọn thư mục»), hoặc chọn tải Red Tune Test ở đó. Tệp p95….zip trong thư mục Tải về sẽ được Red Tune tự giải nén.
 w	6f1416b1	 · cần đăng nhập GitHub; nếu không có tài khoản, hãy dùng «Báo cáo đầy đủ ra tệp» và gửi tệp đó
+w	1fdf0c18	Gửi báo cáo
+w	6af811eb	Đang thu thập báo cáo phần cứng, nhật ký và thiết lập của Red Tune (không có tên) rồi gửi cho tác giả: khoảng nửa phút…
+w	cf3a87ce	Đã gửi báo cáo cho tác giả. Số báo cáo: 
+w	cbec5add	Không gửi được báo cáo: 
+w	1733bd3f	. Tệp nằm trên màn hình nền, tên 
+w	e568b408	 — có thể tự gửi cho tác giả
+w	9d536161	bản dựng này không có khóa gửi
+w	917f55d6	không kết nối được GitHub
+w	12231169	khóa gửi đã hết hạn, cần bản Red Tune mới hơn
+w	01ec840a	GitHub trả lời 
 w	7bf46ee8	Đang khởi động trình trợ giúp của Red Tune cho quạt ASUS…
 w	b4fe0b2b	Firmware điều khiển quạt: MyASUS đang kiểm tra quạt
 w	f2da3405	Firmware điều khiển quạt: 
@@ -2339,6 +2349,7 @@ f	2d5c5b73	128 bit
 f	5fb7975c	Lỗi Prime95 trên 
 f	2817f0b4	Prime95 AVX2 trên 
 f	b314b6e2	Các đợt tải sau khi nghỉ trên 
+f	7a2888f2	Lỗi tính toán trong tải Red Tune trên 
 f	d79fb677	Các cú giật trên 
 f	14aaf06f	: tải 20 giây, nghỉ 10 giây
 f	4319bd66	 trên 

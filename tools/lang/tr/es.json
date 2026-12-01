@@ -2542,5 +2542,21 @@
 "f93899de3":"se queda en 0, sus errores ya no cuentan",
 "fb130c733":"se quedan en 0, sus errores ya no cuentan",
 "f4e65e997":": en 0, fallan incluso con la curva de fábrica — no es la curva, son los propios núcleos",
-"f1c70ba06":"todos los núcleos fallan incluso en 0 — no es la curva"
+"f1c70ba06":"todos los núcleos fallan incluso en 0 — no es la curva",
+"f7a2888f2":"Error de cálculo en la carga de Red Tune en ",
+"w209ec823":"El formulario se abrió en el navegador. Arrastra el archivo ",
+"w992bc3ac":" del escritorio al campo «Logs» del formulario, marca lo que funciona y pulsa «Create»",
+"w49d62e1f":" · GitHub requiere que inicies sesión; sin cuenta, simplemente envía este archivo",
+"w54ee7e56":"El formulario se abrió en el navegador: añade qué hacías antes del error, arrastra el archivo ",
+"wdf75dec7":" del escritorio al campo «Logs» y pulsa «Create»",
+"w1fdf0c18":"Enviar el informe",
+"w6af811eb":"Reuniendo el informe de hardware, el registro y los ajustes de Red Tune (sin nombres) y enviándolos al autor: medio minuto aprox.…",
+"wcf3a87ce":"El informe se envió al autor. Su número: ",
+"wcbec5add":"El informe no se envió: ",
+"w1733bd3f":". Está en el escritorio, el archivo ",
+"we568b408":" — se puede enviar al autor a mano",
+"w9d536161":"esta compilación no tiene clave de envío",
+"w917f55d6":"sin conexión con GitHub",
+"w12231169":"la clave de envío caducó, hace falta una versión más nueva de Red Tune",
+"w01ec840a":"GitHub respondió "
 }

@@ -888,6 +888,12 @@ namespace RedTune
             { "Сначала поправьте: ", "Fix this first: " },
             { "Prime95: распакуйте скачанный архив и укажите папку (Настройки → Компоненты → «Указать папку») или выберите там нагрузку Red Tune Test. Архив p95….zip в «Загрузках» Red Tune распакует сам.", "Prime95: unpack the downloaded archive and choose its folder (Settings → Components → «Choose folder»), or pick the Red Tune Test load there. An archive p95….zip in Downloads is unpacked by Red Tune itself." },
             { " · нужен вход в GitHub; без аккаунта — «Полный отчёт в файл» и пришли файл", " · GitHub needs you signed in; without an account, use «Full report to a file» and send the file" },
+            { "Отправить отчёт", "Send the report" },
+            { "Собираю отчёт о железе, журнал и настройки Red Tune (имён в них нет) и отправляю автору: около полуминуты…", "Collecting the hardware report, the journal and Red Tune’s settings (no names in them) and sending them to the author: about half a minute…" },
+            { "Отчёт отправлен автору. Номер отчёта: ", "The report is sent to the author. Its number: " }, { "Отчёт не отправился: ", "The report was not sent: " },
+            { ". Он лежит на рабочем столе, файл ", ". It is on the desktop, the file " }, { " — его можно прислать автору", " — it can be sent to the author by hand" },
+            { "в этой сборке нет ключа отправки", "this build has no sending key" }, { "нет связи с GitHub", "no connection to GitHub" },
+            { "ключ отправки устарел, нужна новая версия Red Tune", "the sending key is out of date, a newer Red Tune is needed" }, { "GitHub ответил ", "GitHub answered " },
             // 30.11: ASUS fans through Red Tune's SYSTEM helper (AsusFan), the memory page without a BIOS reset, the voice fit's tone
             { "Запускается помощник Red Tune для вентиляторов ASUS…", "Starting Red Tune’s helper for the ASUS fans…" },
             { "Вентиляторами управляет прошивка: их сейчас проверяет MyASUS", "The firmware drives the fans: MyASUS is testing them now" },
@@ -1366,6 +1372,7 @@ namespace RedTune
             { "Схема не создана: ", "The plan was not created: " }, { "Windows не дала скопировать схему (код ", "Windows did not let the plan be copied (code " },
             { "ошибка своего теста на ", "own test error on " }, { ": оба потока, свой тест", ": both threads, own test" }, { "Свой тест", "Own test" }, { "128 бит", "128-bit" },
             { "ошибка Prime95 на ", "Prime95 error on " }, { "Prime95 AVX2 на ", "Prime95 AVX2 on " }, { "Всплески после простоя на ", "Bursts after idle on " },
+            { "ошибка счёта в нагрузке Red Tune на ", "computation error in the Red Tune load on " },
             { "Рывки на ", "Jolts on " }, { ": 20 с нагрузка, 10 с простой", ": 20 s load, 10 s idle" }, { " на ", " on " },
             { "Распределение: запуск сразу на ", "Distribution: starts right on " },
             // the source at the end of a startup line («path · source») and the memory summary line

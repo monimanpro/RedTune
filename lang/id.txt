@@ -1592,6 +1592,16 @@ w	ea6e7861	Selama penyetelan, «Kustom» dengan «00 Penyetelan» dinyalakan; se
 w	7303928e	Perbaiki ini dulu: 
 w	a04d3b09	Prime95: ekstrak arsip yang diunduh lalu pilih foldernya (Pengaturan → Komponen → «Pilih folder»), atau pilih beban Red Tune Test di sana. Arsip p95….zip di folder Unduhan diekstrak sendiri oleh Red Tune.
 w	6f1416b1	 · GitHub mengharuskan masuk; tanpa akun, gunakan «Laporan lengkap ke berkas» lalu kirim berkasnya
+w	1fdf0c18	Kirim laporan
+w	6af811eb	Mengumpulkan laporan perangkat keras, jurnal, dan pengaturan Red Tune (tanpa nama) lalu mengirimkannya ke pembuat: sekitar setengah menit…
+w	cf3a87ce	Laporan terkirim ke pembuat. Nomor laporan: 
+w	cbec5add	Laporan tidak terkirim: 
+w	1733bd3f	. Berkasnya ada di desktop, bernama 
+w	e568b408	 — bisa dikirim sendiri ke pembuat
+w	9d536161	build ini tidak punya kunci pengiriman
+w	917f55d6	tidak ada koneksi ke GitHub
+w	12231169	kunci pengiriman kedaluwarsa, perlu Red Tune yang lebih baru
+w	01ec840a	GitHub menjawab 
 w	7bf46ee8	Memulai pembantu Red Tune untuk kipas ASUS…
 w	b4fe0b2b	Firmware mengendalikan kipas: MyASUS sedang mengujinya
 w	f2da3405	Firmware mengendalikan kipas: 
@@ -2339,6 +2349,7 @@ f	2d5c5b73	128 bit
 f	5fb7975c	Galat Prime95 pada 
 f	2817f0b4	Prime95 AVX2 pada 
 f	b314b6e2	Lonjakan setelah diam pada 
+f	7a2888f2	Galat perhitungan pada beban Red Tune di 
 f	d79fb677	Sentakan pada 
 f	14aaf06f	: beban 20 dtk, diam 10 dtk
 f	4319bd66	 pada 

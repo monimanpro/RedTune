@@ -413,6 +413,7 @@ namespace RedTune
                     if (State.Done) break;
                     State.Round = desc; State.Rounds++; Save();
                     lastBad = new List<int>(); roundValues = values;
+                    Load.TakeFaults(); // a note left from before this round is not this round's
                     Note("Раунд: " + desc + " · " + Hw.Describe(values));
                     string why;
                     if (Simulate != null) why = Simulate() ? null : "имитация";
@@ -425,6 +426,7 @@ namespace RedTune
                         // the second came into the log after the core had been raised for the first, and raised it again)
                         if (!same) { Smu.Write(values); written = (int[])values.Clone(); wheaFrom = DateTime.Now; Thread.Sleep(3000); }
                         why = body(stop);
+                        if (why == null && !stop.IsCancellationRequested) why = LoadFault(); // an error after the part's last look
                         Load.StopAll();
                         if (!SetPhase) { try { Smu.Write(new int[Hw.CurveCores]); } catch (Exception ex) { Store.Quiet("автотюн: ядра на 0", ex); } written = null; }
                     }
@@ -1170,6 +1172,17 @@ namespace RedTune
             return hits[0].Text;
         }
 
+        // 01.12 (GitHub #4): a computation error in one of the program's own loads (clock steps, wake-ups, storm, the light
+        // load) names the core its thread was pinned to, as a wrong result from Prime95 does (Load.TakeFaults)
+        string LoadFault()
+        {
+            var hits = Load.TakeFaults().Where(f => f.Core >= 0 && f.Core < Hw.CurveCores && Counts(f.Core)).ToList();
+            if (hits.Count == 0) return null;
+            var cores = hits.Select(f => f.Core).Distinct().ToList();
+            lastBad = lastBad.Concat(cores).Distinct().ToList();
+            return "ошибка счёта в нагрузке Red Tune на " + string.Join(", ", cores.Select(CoreName)) + " (" + string.Join(", ", hits.Select(f => f.Text).Distinct()) + ")";
+        }
+
         // waits, looking at the load and at WHEA every two seconds; the failure or null
         string Hold(int seconds, string what, CancellationToken stop, Load.IHeavy load)
         {
@@ -1180,6 +1193,8 @@ namespace RedTune
                 int left = (int)(end - DateTime.Now).TotalMilliseconds;
                 if (left > 0 && stop.WaitHandle.WaitOne(Math.Min(2000, left))) return null;
                 if (load != null) { var bad = load.Failed().Where(Counts).ToList(); if (bad.Count > 0) { lastBad = lastBad.Concat(bad).Distinct().ToList(); return HeavyFail(load, bad); } }
+                var f = LoadFault();
+                if (f != null) return f;
                 var w = WheaSet();
                 if (w != null) return w;
                 if (left <= 0) return null;
@@ -1357,6 +1372,8 @@ namespace RedTune
             {
                 if (stop.WaitHandle.WaitOne(everyMs)) return null;
                 if (p95 != null) { var bad = p95.Failed().Where(Counts).ToList(); if (bad.Count > 0) { lastBad = bad; return HeavyFail(p95, bad); } }
+                var f = LoadFault();
+                if (f != null) return f;
                 var w = CheckWhea(since);
                 if (w != null) return w;
             }
@@ -1508,8 +1525,7 @@ namespace RedTune
                     {
                         CoreCurve.CapSet(caps[i++ % caps.Length]);
                         if (stop.WaitHandle.WaitOne(15000)) break;
-                        var w = CheckWhea(since);
-                        if (w != null) r = w;
+                        r = LoadFault() ?? CheckWhea(since);
                     }
                     cs.Cancel(); load.Join(5000);
                     return r;

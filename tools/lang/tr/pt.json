@@ -2542,5 +2542,21 @@
 "f93899de3":"fica em 0, os erros dele não contam mais",
 "fb130c733":"ficam em 0, os erros deles não contam mais",
 "f4e65e997":": em 0, falham mesmo com a curva de fábrica — não é a curva, são os próprios núcleos",
-"f1c70ba06":"todos os núcleos falham mesmo em 0 — não é a curva"
+"f1c70ba06":"todos os núcleos falham mesmo em 0 — não é a curva",
+"f7a2888f2":"Erro de cálculo na carga do Red Tune em ",
+"w209ec823":"O formulário abriu no navegador. Arraste o arquivo ",
+"w992bc3ac":" da área de trabalho para o campo «Logs» do formulário, marque o que funciona e clique em «Create»",
+"w49d62e1f":" · o GitHub exige login; sem conta, basta enviar este arquivo",
+"w54ee7e56":"O formulário abriu no navegador: diga o que você fazia antes do erro, arraste o arquivo ",
+"wdf75dec7":" da área de trabalho para o campo «Logs» e clique em «Create»",
+"w1fdf0c18":"Enviar o relatório",
+"w6af811eb":"Reunindo o relatório de hardware, o registro e as configurações do Red Tune (sem nomes) e enviando ao autor: cerca de meio minuto…",
+"wcf3a87ce":"O relatório foi enviado ao autor. Número: ",
+"wcbec5add":"O relatório não foi enviado: ",
+"w1733bd3f":". Ele está na área de trabalho, o arquivo ",
+"we568b408":" — pode ser enviado ao autor manualmente",
+"w9d536161":"esta compilação não tem chave de envio",
+"w917f55d6":"sem conexão com o GitHub",
+"w12231169":"a chave de envio expirou, é preciso uma versão mais nova do Red Tune",
+"w01ec840a":"o GitHub respondeu "
 }

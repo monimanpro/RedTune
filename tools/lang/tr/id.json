@@ -2542,5 +2542,21 @@
 "f93899de3":"tetap di 0, galatnya tidak dihitung lagi",
 "fb130c733":"tetap di 0, galatnya tidak dihitung lagi",
 "f4e65e997":": di 0, galat bahkan pada kurva pabrik — bukan karena kurva, melainkan intinya sendiri",
-"f1c70ba06":"semua inti galat bahkan di 0 — bukan karena kurva"
+"f1c70ba06":"semua inti galat bahkan di 0 — bukan karena kurva",
+"f7a2888f2":"Galat perhitungan pada beban Red Tune di ",
+"w209ec823":"Formulir terbuka di browser. Seret berkas ",
+"w992bc3ac":" dari desktop ke kolom «Logs» di formulir, centang yang berfungsi lalu tekan «Create»",
+"w49d62e1f":" · GitHub mengharuskan masuk; tanpa akun, cukup kirim berkas ini",
+"w54ee7e56":"Formulir terbuka di browser: tambahkan apa yang kamu lakukan sebelum kesalahan, seret berkas ",
+"wdf75dec7":" dari desktop ke kolom «Logs» lalu tekan «Create»",
+"w1fdf0c18":"Kirim laporan",
+"w6af811eb":"Mengumpulkan laporan perangkat keras, jurnal, dan pengaturan Red Tune (tanpa nama) lalu mengirimkannya ke pembuat: sekitar setengah menit…",
+"wcf3a87ce":"Laporan terkirim ke pembuat. Nomor laporan: ",
+"wcbec5add":"Laporan tidak terkirim: ",
+"w1733bd3f":". Berkasnya ada di desktop, bernama ",
+"we568b408":" — bisa dikirim sendiri ke pembuat",
+"w9d536161":"build ini tidak punya kunci pengiriman",
+"w917f55d6":"tidak ada koneksi ke GitHub",
+"w12231169":"kunci pengiriman kedaluwarsa, perlu Red Tune yang lebih baru",
+"w01ec840a":"GitHub menjawab "
 }

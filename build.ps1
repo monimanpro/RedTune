@@ -47,6 +47,21 @@ Copy-Item $apo "$root\bin\audio" -Force
 $ico = "$root\redtune.ico"
 # built into the exe: the logo and the languages (lang\es.txt … : L.Load finds them as RedTune.lang.<code>.txt)
 $res = @("/resource:$root\src\logo.png,RedTune.logo.png") + @(Get-ChildItem "$root\lang\*.txt" | ForEach-Object { "/resource:$($_.FullName),RedTune.lang.$($_.Name)" })
+# 01.12: the key the program sends reports with (src\Report.cs). It is never in the repository: taken from the
+# environment (GitHub Actions: the secret REPORT_TOKEN) or from a file beside the repository, and put into the exe as a
+# resource. Without it the program is built without sending: «Отправить отчёт» then leaves the archive on the desktop.
+$reportKey = $env:REDTUNE_REPORT_TOKEN
+$reportKeyFile = Join-Path (Split-Path $root -Parent) "RedTune-devtools\report-token.txt"
+if (-not $reportKey -and (Test-Path $reportKeyFile)) { $reportKey = Get-Content $reportKeyFile -Raw }
+if ($reportKey -and $reportKey.Trim().Length -gt 10) {
+    $mask = [Text.Encoding]::ASCII.GetBytes("RedTune.report.key/2026")   # the same bytes as Report.Mask: not a protection, only no plain text in the exe
+    $kb = [Text.Encoding]::ASCII.GetBytes($reportKey.Trim())
+    for ($n = 0; $n -lt $kb.Length; $n++) { $kb[$n] = $kb[$n] -bxor $mask[$n % $mask.Length] }
+    $keyRes = Join-Path ([IO.Path]::GetTempPath()) "redtune-report.key"
+    [IO.File]::WriteAllBytes($keyRes, $kb)
+    $res += "/resource:$keyRes,RedTune.report.key"
+    Write-Host "report sending: the key is built in"
+} else { Write-Host "report sending: no key, built without it" }
 
 function Compile([string[]]$extra) {
     & $csc.FullName /nologo /target:winexe /platform:x64 /optimize+ /unsafe /langversion:latest /utf8output `

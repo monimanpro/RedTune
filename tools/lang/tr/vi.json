@@ -2542,5 +2542,21 @@
 "f93899de3":"giữ ở 0, lỗi của nhân này không còn được tính",
 "fb130c733":"giữ ở 0, lỗi của các nhân này không còn được tính",
 "f4e65e997":": ở 0, lỗi ngay cả với đường cong gốc — không phải do đường cong mà do chính các nhân",
-"f1c70ba06":"mọi nhân đều lỗi ngay cả ở 0 — không phải do đường cong"
+"f1c70ba06":"mọi nhân đều lỗi ngay cả ở 0 — không phải do đường cong",
+"f7a2888f2":"Lỗi tính toán trong tải Red Tune trên ",
+"w209ec823":"Biểu mẫu đã mở trong trình duyệt. Kéo tệp ",
+"w992bc3ac":" từ màn hình nền vào ô «Logs» của biểu mẫu, đánh dấu những gì hoạt động rồi nhấn «Create»",
+"w49d62e1f":" · cần đăng nhập GitHub; nếu không có tài khoản, chỉ cần gửi tệp này",
+"w54ee7e56":"Biểu mẫu đã mở trong trình duyệt: ghi thêm bạn đang làm gì trước lỗi, kéo tệp ",
+"wdf75dec7":" từ màn hình nền vào ô «Logs» rồi nhấn «Create»",
+"w1fdf0c18":"Gửi báo cáo",
+"w6af811eb":"Đang thu thập báo cáo phần cứng, nhật ký và thiết lập của Red Tune (không có tên) rồi gửi cho tác giả: khoảng nửa phút…",
+"wcf3a87ce":"Đã gửi báo cáo cho tác giả. Số báo cáo: ",
+"wcbec5add":"Không gửi được báo cáo: ",
+"w1733bd3f":". Tệp nằm trên màn hình nền, tên ",
+"we568b408":" — có thể tự gửi cho tác giả",
+"w9d536161":"bản dựng này không có khóa gửi",
+"w917f55d6":"không kết nối được GitHub",
+"w12231169":"khóa gửi đã hết hạn, cần bản Red Tune mới hơn",
+"w01ec840a":"GitHub trả lời "
 }

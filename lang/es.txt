@@ -1592,6 +1592,16 @@ w	ea6e7861	Durante el ajuste se activa «Personalizado» con «00 Ajuste»; desp
 w	7303928e	Primero corrige esto: 
 w	a04d3b09	Prime95: descomprime el archivo descargado y elige su carpeta (Ajustes → Componentes → «Elegir carpeta»), o elige allí la carga Red Tune Test. Un archivo p95….zip en Descargas lo descomprime Red Tune por sí mismo.
 w	6f1416b1	 · GitHub requiere que inicies sesión; sin cuenta, usa «Informe completo a un archivo» y envía el archivo
+w	1fdf0c18	Enviar el informe
+w	6af811eb	Reuniendo el informe de hardware, el registro y los ajustes de Red Tune (sin nombres) y enviándolos al autor: medio minuto aprox.…
+w	cf3a87ce	El informe se envió al autor. Su número: 
+w	cbec5add	El informe no se envió: 
+w	1733bd3f	. Está en el escritorio, el archivo 
+w	e568b408	 — se puede enviar al autor a mano
+w	9d536161	esta compilación no tiene clave de envío
+w	917f55d6	sin conexión con GitHub
+w	12231169	la clave de envío caducó, hace falta una versión más nueva de Red Tune
+w	01ec840a	GitHub respondió 
 w	7bf46ee8	Iniciando el ayudante de Red Tune para los ventiladores de ASUS…
 w	b4fe0b2b	El firmware controla los ventiladores: MyASUS los está probando ahora
 w	f2da3405	El firmware controla los ventiladores: 
@@ -2339,6 +2349,7 @@ f	2d5c5b73	128 bits
 f	5fb7975c	Error de Prime95 en 
 f	2817f0b4	Prime95 AVX2 en 
 f	b314b6e2	Ráfagas tras el reposo en 
+f	7a2888f2	Error de cálculo en la carga de Red Tune en 
 f	d79fb677	Sacudidas en 
 f	14aaf06f	: 20 s de carga, 10 s de reposo
 f	4319bd66	 en 

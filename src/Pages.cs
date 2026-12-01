@@ -204,8 +204,8 @@ namespace RedTune
             // 16.11: the full report into a file on the desktop (Diag): for a laptop the program was never tried on, to send
             // to whoever adds support for it. It only reads, and carries no names.
             var full = new FlatButton("Полный отчёт в файл");
-            // 21.11: the report straight into the GitHub form (the browser opens it filled in; Red Tune itself sends nothing)
-            var hwSend = new FlatButton("Отправить на GitHub", true);
+            // 01.12: sent by the program itself, encrypted, to the author (sendReport below)
+            var hwSend = new FlatButton("Отправить отчёт", true);
             var hwRow = Row(Hw.Short(), Hw.Details(), hwSend, copy, full);
             full.Click += (o, e) =>
             {
@@ -252,75 +252,60 @@ namespace RedTune
                     try { BeginInvoke((Action)(() => { try { Clipboard.SetText(text); hwRow.SetSub("Отчёт о системе скопирован — его можно вставить в сообщение"); } catch { hwRow.SetSub("Не удалось скопировать отчёт"); } })); } catch { }
                 });
             };
-            // the form «Hardware report» of the issue templates, its fields filled from the address (ids: report, version);
-            // a report too long for an address goes to the clipboard and the form opens without it
-            // 27.11: the FULL report goes too (the fans and sensors of the firmware are only in it): too long for an
-            // address, so it is put on the clipboard and the form has a field to paste it into («Full report»)
-            hwSend.Click += (o, e) =>
+            // 01.12 (the user: «делай автомат»): «Отправить отчёт» sends by itself (Report.Send): the archive of everything the
+            // program keeps as text and the full report (Diag.LogsZip), encrypted, into the author's private repository. No
+            // browser, no GitHub account, nothing to paste or drag. Only when it cannot be sent (no connection, a build without
+            // the sending key) the archive is left on the desktop, with a line that says so. Before 01.12 the button opened the
+            // GitHub form in the browser and asked to paste the report: of six reports none came with it.
+            Action<FlatButton, Row, string> sendReport = (btn, row, kind) =>
             {
-                hwSend.Enabled = false;
-                hwRow.SetSub("Собираю полный отчёт: это только чтение, около полуминуты…");
+                btn.Enabled = false;
+                row.SetSub("Собираю отчёт о железе, журнал и настройки Red Tune (имён в них нет) и отправляю автору: около полуминуты…");
                 System.Threading.Tasks.Task.Run(() =>
                 {
-                    var text = report();
-                    string whole = null;
-                    try { whole = Diag.ForGitHub(s); } catch { }
-                    var url = "https://github.com/" + Updater.Repo + "/issues/new?template=hardware-report.yml&title=" + Uri.EscapeDataString("[Hardware] " + Hw.Short())
-                        + "&version=" + Uri.EscapeDataString(Updater.Current.ToString());
-                    var withReport = url + "&report=" + Uri.EscapeDataString(text);
-                    bool fits = withReport.Length <= 7500;
+                    string zip = null, id = null, err = null, left = null;
+                    try
+                    {
+                        string fullText = null; try { fullText = Diag.Full(s); } catch { }
+                        zip = Diag.LogsZip(fullText, System.IO.Path.Combine(System.IO.Path.GetTempPath(), System.IO.Path.GetFileName(Diag.LogsPath())));
+                        id = Report.Send(System.IO.File.ReadAllBytes(zip), kind);
+                    }
+                    catch (Exception ex) { err = ex.Message; }
+                    // not sent: the archive goes to the desktop, to be sent by hand
+                    if (id == null && zip != null) try { left = Diag.LogsPath(); System.IO.File.Copy(zip, left, true); } catch { left = null; }
+                    if (zip != null) try { System.IO.File.Delete(zip); } catch { }
+                    Store.Log(id != null ? "отчёт отправлен автору: " + id : "отчёт не отправился: " + err);
                     try
                     {
                         BeginInvoke((Action)(() =>
                         {
-                            hwSend.Enabled = true;
-                            try { Clipboard.SetText(whole ?? text); } catch { whole = null; }
-                            try { Process.Start(fits ? withReport : url); }
-                            catch (Exception ex) { hwRow.SetSub(L.T("Браузер не открылся: ") + ex.Message); return; }
-                            hwRow.SetSub(whole != null && fits ? "Форма открылась в браузере. Полный отчёт скопирован: щёлкни в поле «Full report» и нажми Ctrl+V, отметь, что работает, и нажми «Create»"
-                                : whole != null ? "Форма открылась в браузере. Полный отчёт скопирован: вставь его (Ctrl+V) в поля «System report» и «Full report»"
-                                : fits ? "Форма открылась в браузере с отчётом внутри: отметь, что работает, и нажми «Create»" : "Форма открылась в браузере, отчёт скопирован: вставь его в поле «System report»");
-                            // 28.11 (a 4PDA user: «не отправляет отчет на ГитХаб»): GitHub takes an issue only from a signed-in account
-                            hwRow.SetSub(L.T(hwRow.Sub) + L.T(" · нужен вход в GitHub; без аккаунта — «Полный отчёт в файл» и пришли файл"));
+                            btn.Enabled = true;
+                            if (id != null) { row.SetSub(L.T("Отчёт отправлен автору. Номер отчёта: ") + id); return; }
+                            if (left == null) { row.SetSub(L.T("Отчёт не отправился: ") + err); return; }
+                            try { Process.Start("explorer.exe", "/select,\"" + left + "\""); } catch { }
+                            row.SetSub(L.T("Отчёт не отправился: ") + err + L.T(". Он лежит на рабочем столе, файл ") + System.IO.Path.GetFileName(left) + L.T(" — его можно прислать автору"));
                         }));
                     }
                     catch { }
                 });
             };
+            hwSend.Click += (o, e) => sendReport(hwSend, hwRow, "hardware");
             Row(Hw.VerifiedModel ? "Эта модель проверена" : "Эта модель ещё не проверена",
                 Hw.HomeModel ? "Всё, что есть в программе, проверялось на этом ноутбуке" : Hw.VerifiedModel ? "Модель в списке проверенных: та же платформа, что у Legion R7000P, на котором проверялось всё; что ещё не проверено — в «Компонентах»"
                 : "Red Tune проверялся на Legion R7000P. Здесь он работает по тем же правилам, но части с пометкой «не проверено» на такой модели ещё не видели в работе. Отчёт выше поможет добавить её");
 
-            // 21.11: the last error nothing caught (Crash), with the Bug form filled in; shown only when there is one
+            // 21.11: the last error nothing caught (Crash); shown only when there is one. 01.12: sent like the report above (crash.txt is in the archive)
             var crash = Crash.Last();
             if (crash != null)
             {
                 Section("Ошибки");
-                var send = new FlatButton("Отправить на GitHub", true);
+                var send = new FlatButton("Отправить отчёт", true);
                 var open = new FlatButton("Открыть");
                 var clear = new FlatButton("Убрать");
                 var crow = Row((crash.Fatal ? L.T("Red Tune завершился с ошибкой · ") : L.T("Ошибка, программа продолжила работу · ")) + crash.Time.ToString("dd.MM HH:mm"), crash.Kind, send, open, clear);
                 open.Click += (o, e) => { try { Process.Start("notepad.exe", "\"" + Crash.FilePath + "\""); } catch { } };
                 clear.Click += (o, e) => { try { File.Delete(Crash.FilePath); } catch { } crow.SetSub("Убрано"); send.Enabled = open.Enabled = clear.Enabled = false; };
-                send.Click += (o, e) =>
-                {
-                    crow.SetSub("Собираю отчёт…");
-                    System.Threading.Tasks.Task.Run(() =>
-                    {
-                        string report = ""; try { report = Hw.Report(); } catch { }
-                        var url = Crash.BugUrl(crash, report);
-                        try
-                        {
-                            BeginInvoke((Action)(() =>
-                            {
-                                try { Clipboard.SetText(Crash.ForForm(crash.Text)); } catch { }
-                                try { Process.Start(url); } catch (Exception ex) { crow.SetSub(L.T("Браузер не открылся: ") + ex.Message); return; }
-                                crow.SetSub("Форма открылась в браузере: допиши, что ты делал перед ошибкой, и нажми «Create». Вся запись ещё и в буфере");
-                            }));
-                        }
-                        catch { }
-                    });
-                };
+                send.Click += (o, e) => sendReport(send, crow, "crash");
             }
 
             // 21.11: new versions from GitHub (Updater): look now, install (only a copy the setup installed), or the page

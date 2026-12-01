@@ -202,14 +202,64 @@ namespace RedTune
         // lines name the user's presets and may name the programs the distribution or the clean-up dealt with. The
         // file («Полный отчёт в файл») keeps it. An issue takes 65536 characters with everything else in it: a report
         // longer than 58 thousand loses its end, with a line that says so
-        public static string ForGitHub(Settings s)
+        public static string ForGitHub(Settings s) { return ForGitHub(Full(s)); }
+
+        // the same from a full report that is made already (the archive below takes the same text)
+        public static string ForGitHub(string full)
         {
             const int most = 58000;
-            string t = Full(s);
+            string t = full ?? "";
             int log = t.IndexOf("=== Журнал Red Tune", StringComparison.Ordinal);
             if (log > 0) t = t.Substring(0, log) + "=== Журнал Red Tune ===\r\n(в отчёт для GitHub не входит; он есть в «Полный отчёт в файл»)\r\n";
             if (t.Length > most) t = t.Substring(0, most) + "\r\n… (отчёт обрезан: целиком он в «Полный отчёт в файл»)\r\n";
             return t;
+        }
+
+        // 01.12 (the user: «а че мы не можем через гит собирать нормально логи?», then «клади все что нужно, чтобы ты потом
+        // мог понять что все ок или нет»): the archive «Отправить отчёт» sends (Report.Send). The six reports of the first
+        // week all came without the journal: the GitHub form opened by an address carries little text, an issue takes 65536
+        // characters, and nobody pasted the rest. The archive holds everything the program keeps as text in its folder (the
+        // journal whole with its .old half, the last error, the auto-tune's state, the settings, the presets, the histories)
+        // and the full report. The user's and the computer's names are cut out of every file (Clean), as in the report.
+        // Pictures, backup copies and the folders (the Prime95 copies, …) stay out. LogsPath: where it is left, on the
+        // desktop, when it could not be sent.
+        public static string LogsPath()
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "RedTune-logs-" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".zip");
+        }
+
+        static readonly string[] LogKinds = { ".log", ".old", ".txt", ".json", ".ini" };
+
+        // fullReport: Full(s) when it is made already, or null (then the archive goes without report.txt); returns path
+        public static string LogsZip(string fullReport, string path)
+        {
+            var enc = new UTF8Encoding(true);
+            using (var fs = new FileStream(path, FileMode.Create, FileAccess.Write))
+            using (var zip = new System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                Action<string, string> add = (name, text) =>
+                {
+                    var e = zip.CreateEntry(name, System.IO.Compression.CompressionLevel.Optimal);
+                    using (var w = new StreamWriter(e.Open(), enc)) w.Write(Clean(text));
+                };
+                if (!string.IsNullOrEmpty(fullReport)) add("report.txt", fullReport);
+                if (Directory.Exists(Store.DataDir))
+                    foreach (var f in Directory.GetFiles(Store.DataDir).OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+                    {
+                        var name = Path.GetFileName(f);
+                        if (Array.IndexOf(LogKinds, Path.GetExtension(f).ToLowerInvariant()) < 0 || name.IndexOf(".bak", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                        try
+                        {
+                            if (new FileInfo(f).Length > 8 * 1024 * 1024) { add(name + ".пропущен.txt", "файл больше 8 МБ"); continue; }
+                            // the journal is open for writing while the program runs
+                            using (var src = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                            using (var r = new StreamReader(src, Encoding.UTF8, true))
+                                add(name, r.ReadToEnd());
+                        }
+                        catch (Exception ex) { try { add(name + ".не-прочитался.txt", ex.Message); } catch { } }
+                    }
+            }
+            return path;
         }
 
         // no names in the report: the Windows user, the computer, the profile folder

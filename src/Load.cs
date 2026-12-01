@@ -208,6 +208,21 @@ namespace RedTune
             return t;
         }
 
+        // 01.12 (GitHub #4, dolphinarius, 83LV, 0.5.9: Red Tune closed in the middle of the tune with IndexOutOfRangeException
+        // in Spin under the clock steps). The walk through `table` cannot leave it on a sound processor (the table is a shuffle
+        // of its own indexes, the walk starts below 2^20), so an index out of range there is a number the core computed or read
+        // wrong: the very error the tune looks for. Uncaught in the load's thread it closed the whole program, the run stood
+        // still until the next start, and that start counted the round as a reset (in the set's clock steps over all cores:
+        // every core +3). Now the thread notes the core it is pinned to and stops; the tune takes the notes (TakeFaults) and
+        // names the core, as it does with a wrong result from Prime95. Only the walk is guarded: a mistake of the program
+        // anywhere else still shows as a crash and is never put on a core.
+        public class Fault { public int Core; public string Text; }
+        static readonly List<Fault> faults = new List<Fault>();
+
+        static void Faulted(int core, Exception ex) { lock (faults) faults.Add(new Fault { Core = core, Text = ex.GetType().Name }); }
+
+        public static List<Fault> TakeFaults() { lock (faults) { var r = faults.ToList(); faults.Clear(); return r; } }
+
         static int Work(int ms, int seed)
         {
             var end = Environment.TickCount + ms;
@@ -226,10 +241,25 @@ namespace RedTune
             var t = new Thread(() =>
             {
                 var rnd = new Random(core * 97 + Environment.TickCount);
-                var helper = new Thread(() => { if (Hw.ThreadsPerCore > 1) Pin(core * Hw.ThreadsPerCore + 1); var r2 = new Random(core); while (!stop.IsCancellationRequested) { Thread.Sleep(r2.Next(200, 3000)); if (!stop.IsCancellationRequested) Work(r2.Next(20, 400), r2.Next()); } }) { IsBackground = true, Priority = ThreadPriority.AboveNormal };
+                var helper = new Thread(() =>
+                {
+                    if (Hw.ThreadsPerCore > 1) Pin(core * Hw.ThreadsPerCore + 1);
+                    var r2 = new Random(core);
+                    while (!stop.IsCancellationRequested)
+                    {
+                        Thread.Sleep(r2.Next(200, 3000));
+                        if (stop.IsCancellationRequested) break;
+                        try { Work(r2.Next(20, 400), r2.Next()); } catch (Exception ex) { Faulted(core, ex); break; }
+                    }
+                }) { IsBackground = true, Priority = ThreadPriority.AboveNormal };
                 helper.Start();
                 Pin(core * Hw.ThreadsPerCore);
-                while (!stop.IsCancellationRequested) { Thread.Sleep(rnd.Next(200, 3000)); if (!stop.IsCancellationRequested) Work(rnd.Next(20, 400), rnd.Next()); }
+                while (!stop.IsCancellationRequested)
+                {
+                    Thread.Sleep(rnd.Next(200, 3000));
+                    if (stop.IsCancellationRequested) break;
+                    try { Work(rnd.Next(20, 400), rnd.Next()); } catch (Exception ex) { Faulted(core, ex); break; }
+                }
                 helper.Join();
             }) { IsBackground = true, Priority = ThreadPriority.AboveNormal };
             t.Start();
@@ -265,17 +295,17 @@ namespace RedTune
                     {
                         var rnd = new Random(id * 7919 + Environment.TickCount);
                         var sw = Stopwatch.StartNew();
-                        double next = 0; long move = 0;
+                        double next = 0; long move = 0; int at = -1; // at: the core the thread is pinned to now
                         while (!stop.IsCancellationRequested && DateTime.Now < end)
                         {
                             if (sw.ElapsedMilliseconds >= move)
                             {
                                 int c = cores[rnd.Next(cores.Length)];
-                                Pin(c * Hw.ThreadsPerCore + rnd.Next(Hw.ThreadsPerCore));
+                                Pin(c * Hw.ThreadsPerCore + rnd.Next(Hw.ThreadsPerCore)); at = c;
                                 move = sw.ElapsedMilliseconds + rnd.Next(1500, 6000);
                             }
                             double ms = rnd.Next(1000) < kd[3] ? kd[4] + rnd.NextDouble() * (kd[5] - kd[4]) : kd[1] + rnd.NextDouble() * (kd[2] - kd[1]);
-                            Spin(sw, ms, rnd.Next());
+                            try { Spin(sw, ms, rnd.Next()); } catch (Exception ex) { Faulted(at, ex); return; }
                             next += kd[0];
                             double wait = next - sw.Elapsed.TotalMilliseconds;
                             if (wait >= 1) Thread.Sleep((int)wait); else if (wait < -100) next = sw.Elapsed.TotalMilliseconds; // fell behind: catch up, as a player drops frames
@@ -308,7 +338,11 @@ namespace RedTune
                 {
                     if (stop.IsCancellationRequested || DateTime.Now >= end) return;
                     var halt = new ManualResetEventSlim(false);
-                    var th = new Thread(() => { Pin(c * Hw.ThreadsPerCore); var sw = Stopwatch.StartNew(); while (!halt.IsSet) Spin(sw, 5, c); }) { IsBackground = true, Priority = ThreadPriority.AboveNormal };
+                    var th = new Thread(() =>
+                    {
+                        Pin(c * Hw.ThreadsPerCore); var sw = Stopwatch.StartNew();
+                        try { while (!halt.IsSet) Spin(sw, 5, c); } catch (Exception ex) { Faulted(c, ex); }
+                    }) { IsBackground = true, Priority = ThreadPriority.AboveNormal };
                     th.Start();
                     try
                     {
@@ -331,7 +365,15 @@ namespace RedTune
             for (int i = 0; i < n; i++)
             {
                 int id = i; go[i] = new ManualResetEvent(false);
-                var th = new Thread(() => { Pin(id); while (true) { go[id].WaitOne(); if (quit) return; go[id].Reset(); Work(burstMs[id], id * 1009 + Environment.TickCount); } }) { IsBackground = true, Priority = ThreadPriority.AboveNormal };
+                var th = new Thread(() =>
+                {
+                    Pin(id);
+                    while (true)
+                    {
+                        go[id].WaitOne(); if (quit) return; go[id].Reset();
+                        try { Work(burstMs[id], id * 1009 + Environment.TickCount); } catch (Exception ex) { Faulted(id / Hw.ThreadsPerCore, ex); return; }
+                    }
+                }) { IsBackground = true, Priority = ThreadPriority.AboveNormal };
                 th.Start(); threads.Add(th);
             }
             var rnd = new Random();
