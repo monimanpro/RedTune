@@ -21,24 +21,30 @@ namespace RedTune
     //    only on the author's machine and in no repository. What lies on GitHub cannot be read by GitHub, by anyone who
     //    gets into the repository, or by anyone who digs the sending key out of this program.
     //  - the sending key (Token) can only write files into that one repository. It is not in the sources: the build takes
-    //    it from the environment or from a file beside the repository (build.ps1) and puts it into the exe as a resource.
-    //    Dug out of the exe it lets a stranger add rubbish there, nothing more; then the key is replaced.
+    //    it from the environment or from a file beside the repository (build.ps1) and compiles it in as four pieces of
+    //    text (BuiltInKey, a file the build writes outside the repository). Dug out of the exe it lets a stranger add
+    //    rubbish there, nothing more; then the key is replaced.
+    //    01.12, the first 0.5.10 installer: the key was an embedded resource, masked and unmasked at start with a loop.
+    //    Kaspersky called the installer «HEUR:Trojan-Dropper.MSIL.Agent.gen» (0.5.9 was clean there): a hidden blob the
+    //    program decodes is how a dropper carries its load. So: no resource, no decoding, plain pieces of text.
     //  - a build without the key (a fork, a pull request) sends nothing: the archive is left on the desktop.
     //
     // The file's name says what the report is from without opening it: time (UTC), the machine type, the BIOS, the
     // program's version, the kind and a short id the user is shown. No names: Diag.Clean has been over every file inside.
-    static class Report
+    static partial class Report
     {
         public const string Repo = "monimanpro/RedTune-reports";
         const string KeyModulus = "w2c/OXUWbRWhtwMr4kJTqXjTdw1covfhiLv+NKjwMjSAeN+m1rL3OBCsxMwVN6xMZOK/jmRi43Ntt1j4b0WpOdNbvGgvp9sCL1KyMW9FsWowo0JSxtBHwglfEJYAiEvQ2phCTeQpjUdA1ng6Afu8jr5hAGMrqtG3OeM7fd+rIw5EzM/SCV8EWybTtuWBIJ3CygTBfi3tk2CuArHsg5uREY4Ljz4wfupi8Khr1t3ob5AEvswOe6fZFnbBQPIV4Cq8//NVK3ib/6mbrDE/I/iqkS3hBHSGSH6WozM61O8MTsyD35gVnwhODaWgISo5Jn+bJMa1b24njKyHEq+trpNu+MAkoV3lz2MGIbjDU/x30O1wnKzubOmYP4OBi0JB7T+L9eQjlSVJX/45S14qHlnw83kAj7CaM/hIuL2FPiM/EJYGjaJ5lmC+hR/btxQIoqawFnDfYR+mL3s6N2mxwSl/GNP37C5KoWRuI5Xd5cKu9Dw2air/kGOKvABkrIT0Pdp5";
         const string KeyExponent = "AQAB";
         static readonly byte[] Magic = { (byte)'R', (byte)'T', (byte)'R', (byte)'1' };
-        // not a protection, only so that the key does not lie in the exe as plain text (build.ps1 uses the same bytes)
-        static readonly byte[] Mask = Encoding.ASCII.GetBytes("RedTune.report.key/2026");
-
         static string token; static bool tokenRead;
 
-        // the sending key: RT_REPORT_TOKEN for a lab run, otherwise the resource the build put in; null: this build cannot send
+        // the key's four pieces, in the order 3rd, 1st, 4th, 2nd: the body is in a file build.ps1 writes when it has the
+        // key (not in the repository); without that file the call is compiled away and the build cannot send. In pieces
+        // and out of order only so that the whole key does not lie in the exe as one line of text; not a protection.
+        static partial void BuiltInKey(ref string[] pieces);
+
+        // the sending key: RT_REPORT_TOKEN for a lab run, otherwise what the build put in; null: this build cannot send
         static string Token()
         {
             if (tokenRead) return token;
@@ -47,15 +53,11 @@ namespace RedTune
             {
                 var env = Environment.GetEnvironmentVariable("RT_REPORT_TOKEN");
                 if (!string.IsNullOrWhiteSpace(env)) return token = env.Trim();
-                using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("RedTune.report.key"))
-                {
-                    if (s == null) return null;
-                    var b = new byte[s.Length];
-                    int got = 0; while (got < b.Length) { int n = s.Read(b, got, b.Length - got); if (n <= 0) break; got += n; }
-                    for (int i = 0; i < b.Length; i++) b[i] ^= Mask[i % Mask.Length];
-                    var t = Encoding.ASCII.GetString(b).Trim();
-                    return token = t.Length > 10 ? t : null;
-                }
+                string[] p = null;
+                BuiltInKey(ref p);
+                if (p == null || p.Length != 4) return null;
+                var t = p[1] + p[3] + p[0] + p[2];
+                return token = t.Length > 10 ? t : null;
             }
             catch { return null; }
         }

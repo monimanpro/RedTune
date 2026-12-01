@@ -48,18 +48,22 @@ $ico = "$root\redtune.ico"
 # built into the exe: the logo and the languages (lang\es.txt … : L.Load finds them as RedTune.lang.<code>.txt)
 $res = @("/resource:$root\src\logo.png,RedTune.logo.png") + @(Get-ChildItem "$root\lang\*.txt" | ForEach-Object { "/resource:$($_.FullName),RedTune.lang.$($_.Name)" })
 # 01.12: the key the program sends reports with (src\Report.cs). It is never in the repository: taken from the
-# environment (GitHub Actions: the secret REPORT_TOKEN) or from a file beside the repository, and put into the exe as a
-# resource. Without it the program is built without sending: «Отправить отчёт» then leaves the archive on the desktop.
+# environment (GitHub Actions: the secret REPORT_TOKEN) or from a file beside the repository, and compiled in from a
+# source file written outside the repository (the body of Report.BuiltInKey). Without it the program is built without
+# sending: «Отправить отчёт» then leaves the archive on the desktop.
+# The key goes in as four pieces of plain text, out of order. Not as a masked resource unmasked at start: the first
+# 0.5.10 installer had it so, and Kaspersky took the hidden blob for a dropper's load.
 $reportKey = $env:REDTUNE_REPORT_TOKEN
 $reportKeyFile = Join-Path (Split-Path $root -Parent) "RedTune-devtools\report-token.txt"
 if (-not $reportKey -and (Test-Path $reportKeyFile)) { $reportKey = Get-Content $reportKeyFile -Raw }
-if ($reportKey -and $reportKey.Trim().Length -gt 10) {
-    $mask = [Text.Encoding]::ASCII.GetBytes("RedTune.report.key/2026")   # the same bytes as Report.Mask: not a protection, only no plain text in the exe
-    $kb = [Text.Encoding]::ASCII.GetBytes($reportKey.Trim())
-    for ($n = 0; $n -lt $kb.Length; $n++) { $kb[$n] = $kb[$n] -bxor $mask[$n % $mask.Length] }
-    $keyRes = Join-Path ([IO.Path]::GetTempPath()) "redtune-report.key"
-    [IO.File]::WriteAllBytes($keyRes, $kb)
-    $res += "/resource:$keyRes,RedTune.report.key"
+$keySrc = Join-Path ([IO.Path]::GetTempPath()) "RedTuneReportKey.g.cs"
+Remove-Item $keySrc -ErrorAction SilentlyContinue
+if ($reportKey -and $reportKey.Trim() -match '^[A-Za-z0-9_]{20,}$') {
+    $k = $reportKey.Trim(); $q = [int][Math]::Floor($k.Length / 4)
+    $p = $k.Substring(0, $q), $k.Substring($q, $q), $k.Substring(2 * $q, $q), $k.Substring(3 * $q)
+    # Report.Token puts them together as [1] + [3] + [0] + [2]
+    [IO.File]::WriteAllText($keySrc, "namespace RedTune { static partial class Report { static partial void BuiltInKey(ref string[] pieces) { pieces = new[] { `"$($p[2])`", `"$($p[0])`", `"$($p[3])`", `"$($p[1])`" }; } } }")
+    $src += $keySrc
     Write-Host "report sending: the key is built in"
 } else { Write-Host "report sending: no key, built without it" }
 
@@ -77,6 +81,7 @@ if (-not (Test-Path $ico)) {
     Remove-Item "$root\bin\icongen.exe" -ErrorAction SilentlyContinue
 }
 Compile @("/win32icon:$ico")
+Remove-Item $keySrc -ErrorAction SilentlyContinue   # the key's source file does not stay on the disk
 Get-Item "$root\bin\RedTune.exe" | Select-Object Name, Length, LastWriteTime
 
 if ($Installer) {
