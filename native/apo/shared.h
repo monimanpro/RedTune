@@ -49,9 +49,9 @@
 #define RTA_MICCHAIN 65536u     /* 29.11 (version 13, the user: «давай определимся с цепочкой»): the microphone's order —
                                    low cut -> gate -> equalizer -> de-esser -> second compressor -> compressor -> limiter;
                                    the gate reads the sound before any compressor, both compressors read it after the
-                                   equalizer and the de-esser. Without the flag (output devices, older programs) the order
-                                   of before: second compressor -> gate -> equalizer -> de-esser -> compressor, the
-                                   compressor's level read before the equalizer */
+                                   equalizer and the de-esser. 02.12 (version 16): output devices run in this order too
+                                   (the old one read the compressor's level before the equalizer), so the flag no longer
+                                   changes anything */
 
 #define RTA_OTT     262144u     /* 30.11 (the user: «го», after Xfer OTT / Ableton's preset «OTT»): the sound in three parts
                                    (88.3 Hz, 2.5 kHz), each squeezed down above one threshold and pulled up below another,
@@ -141,8 +141,10 @@ typedef struct RtaMeters                                                        
     float dsDb;                 /* 21.11 (layout 3): what the de-esser takes off the top, dB (<= 0, the deepest of the last ~0.3 s) */
     float c2Gr[3];              /* 21.11 (layout 5): what each part of the second compressor takes off, dB (<= 0, the deepest of ~0.3 s) */
     float c2Lv[3];              /* ...and the level each part reads, dB (-140 while off or not in parts) */
-    float toneLo, toneHi;       /* 28.11 (version 11, in the two words that were spare): what the tone's answer does at its
-                                   strength now, dB: the mean under 280 Hz and the mean from 5 to 12 kHz (0 while it is off) */
+    float toneLo;               /* 28.11 (version 11, in a word that was spare): what the tone's answer does at its strength
+                                   now, dB, the mean under 280 Hz (0 while it is off; the page no longer has the tone) */
+    float compIn;               /* 02.12 (version 16, in the word that was the tone's top): the highest sample that came into
+                                   the compressor lately, linear (as inPeak; after the equalizer: the page's monitor draws it) */
     /* 29.11 (layout 7): what the resonance suppressor takes off every bin of its frame, in tenths of a dB (0..255),
        the deepest of the last few frames (the page looks thirty times a second, the effect works a hundred) */
     uint8_t rsCut[RTA_RSBINS];

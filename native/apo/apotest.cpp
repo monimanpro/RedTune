@@ -229,14 +229,16 @@ static void TestDsp()
         }
     }
 
-    // 19.11: the compressor's level is taken before the equalizer: a raised bass does not change how much is taken off
+    // 02.12 (was 19.11's «the compressor's level is taken before the equalizer», copied from Nahimic: with a raised bass
+    // the limiter got what the compressor never saw, the user's speakers rasped): an output device's compressor reads the
+    // sound it squeezes, after the equalizer, with no flag sent
     {
         RtaParams c = Blank(); c.flags = RTA_ON | RTA_EQ | RTA_COMP; c.thrDb = -30; c.ratio = 2; c.kneeDb = 0; c.attackMs = 5; c.releaseMs = 60;
         Band(c, 0, RTA_LOWSHELF, 400, 12, 0.7f);
         RtDsp* d = new RtDsp; d->Init(48000, 2); d->Set(&c);
         double outPeak; SineGain(*d, 100, 0.1, 3.0, &outPeak);
-        double eq = Analytic(c, 100, 48000), want = -20 + eq - 5; // 10 dB over the threshold at 2:1 = 5 dB off, whatever the equalizer adds
-        Check(fabs(outPeak - want) < 0.15, "the equalizer does not drive the compressor", "(out %.2f dB, expected %.2f dB, equalizer %+.2f dB)", outPeak, want, eq);
+        double eq = Analytic(c, 100, 48000), lv = -20 + eq, want = lv - (lv + 30) / 2; // the equalized level over the threshold, half of it off at 2:1
+        Check(fabs(outPeak - want) < 0.15, "the equalizer drives the compressor (it reads what it squeezes)", "(out %.2f dB, expected %.2f dB, equalizer %+.2f dB)", outPeak, want, eq);
         delete d;
     }
 
@@ -763,7 +765,9 @@ static void TestGate()
     double gTone = gain(n1 + R / 10, n1 + n2 - R / 10);
     Check(fabs(gTone) < 0.3, "gate: the tone over the threshold passes as it is", "%.2f dB", gTone);
     double gOnset = gain(n1, n1 + R / 200);
-    Check(gOnset > -1.5, "gate: the first 5 ms of the tone are not cut (the detector reads ahead)", "%.2f dB", gOnset);
+    /* (02.12: every device runs in the microphone's order, where the gate reads the sound in hand and opens in 1 ms:
+       the first 5 ms of a word lose about 1.5 dB, as measured 28.11) */
+    Check(gOnset > -2.5, "gate: the first 5 ms of the tone lose little (it opens in 1 ms)", "%.2f dB", gOnset);
     double gHold = gain(n1 + n2 + R / 50, n1 + n2 + R / 10);
     Check(gHold > -6, "gate: right after the tone it is still open (the hold)", "%.1f dB", gHold);
     double gAfter = gain(n1 + n2 + R * 7 / 10, N - R / 20);
@@ -1551,7 +1555,8 @@ static void TestMicChain()
     double open = noiseOut(RTA_MICCHAIN), shut = noiseOut(RTA_MICCHAIN | RTA_GATE), was = noiseOut(RTA_GATE), wasOpen = noiseOut(0);
     /* (-40 dB of the gate, less the 6.7 dB the compressor took off the noise while it was over its threshold) */
     Check(shut - open < -30, "microphone's order: the gate reads the sound before the second compressor", "noise %.1f dB with the gate, %.1f without", shut, open);
-    Check(was - wasOpen > -3, "the order of before: the second compressor lifts the same noise over the gate's threshold", "%.1f dB with the gate, %.1f without", was, wasOpen);
+    /* 02.12: without the flag (output devices) the same order: the order of before is gone */
+    Check(fabs(was - shut) < 0.05 && fabs(wasOpen - open) < 0.05, "no flag: the same order as the microphone's", "%.1f / %.1f dB (with the flag %.1f / %.1f)", was, wasOpen, shut, open);
     /* a 1 kHz tone at -26 dB, a bell of +12 dB there: a compressor at -20 reads -26 before the equalizer (nothing to
        do) and -14 after it */
     auto toneOut = [](uint32_t flags, bool second) {
@@ -1566,10 +1571,10 @@ static void TestMicChain()
     };
     double c2New = toneOut(RTA_MICCHAIN, true), c2Old = toneOut(0, true), cNew = toneOut(RTA_MICCHAIN, false), cOld = toneOut(0, false);
     double want2 = -14 + rtd_want(-14, -20, 1.0 / 3 - 1, 0, 0), want1 = -14 + rtd_want(-14, -20, 1.0 / 4 - 1, 0, 0);
-    Check(fabs(c2New - want2) < 0.6 && fabs(c2Old + 14) < 0.3, "microphone's order: the second compressor reads the equalized sound",
-          "%.1f dB (%.1f expected); the order of before %.1f (-14.0: it read -26)", c2New, want2, c2Old);
-    Check(fabs(cNew - want1) < 0.6 && fabs(cOld + 14) < 0.3, "microphone's order: the main compressor reads the equalized sound",
-          "%.1f dB (%.1f expected); the order of before %.1f", cNew, want1, cOld);
+    Check(fabs(c2New - want2) < 0.6 && fabs(c2Old - c2New) < 0.05, "both orders: the second compressor reads the equalized sound",
+          "%.1f dB (%.1f expected); without the flag %.1f", c2New, want2, c2Old);
+    Check(fabs(cNew - want1) < 0.6 && fabs(cOld - cNew) < 0.05, "both orders: the main compressor reads the equalized sound",
+          "%.1f dB (%.1f expected); without the flag %.1f", cNew, want1, cOld);
     /* a click through it: on with nothing in it, and switched off, it comes out Latency() samples later and nothing else */
     for (int on = 0; on < 2; on++)
     {

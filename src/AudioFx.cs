@@ -458,7 +458,8 @@ namespace RedTune
         public float[] RsCut = new float[SoundParams.ResoBins];
         public static double RsBinHz(double bin) { return bin * 48000.0 / 1024; }
         public float[] OttGr = new float[3];   // 30.11 (version 15): what OTT's squeeze does to each part now, dB (+ up, - down)
-        public float ToneLo, ToneHi; // 28.11: what the tone's answer does now, dB: under 280 Hz, 5..12 kHz (version 11; 0 while off)
+        public float ToneLo; // 28.11: what the tone's answer does now, dB, under 280 Hz (version 11; 0 while off)
+        public float CompIn; // 02.12 (version 16, the word that was the tone's top): the highest sample that came into the compressor lately, linear
         public float Room;   // 21.11: the room's reverb time the reverb remover hears, s (version 4; 0 while off or not heard yet)
         public float DsDb;   // 21.11: what the de-esser takes off the top, dB (<= 0; version 6, layout 3)
         public float[] C2Gr = new float[3], C2Lv = { -140, -140, -140 };   // 21.11: the second compressor's parts: what each takes off and reads, dB (version 8, layout 5)
@@ -686,7 +687,7 @@ namespace RedTune
                 {
                     Beat = *(uint*)m, Rate = *(uint*)(m + 4), Channels = *(uint*)(m + 8), InPeak = *(float*)(m + 16), OutPeak = *(float*)(m + 20),
                     GrDb = *(float*)(m + 24), LimDb = *(float*)(m + 28), Pid = *(uint*)(m + 32), Version = *(uint*)(m + 36), Faults = *(uint*)(m + 40), RingPos = *(uint*)(m + 44),
-                    GateDb = *(float*)(m + 72), Vad = *(float*)(m + 76), ToneLo = *(float*)(m + 108), ToneHi = *(float*)(m + 112),
+                    GateDb = *(float*)(m + 72), Vad = *(float*)(m + 76), ToneLo = *(float*)(m + 108), CompIn = *(float*)(m + 112),
                     Room = (*(uint*)(m + 12) >> 16) / 1000f, // RtaMeters.frames, high 16 bits (an older effect leaves them 0)
                     DsDb = *(float*)(m + 80), C2Gr = new[] { *(float*)(m + 84), *(float*)(m + 88), *(float*)(m + 92) }, C2Lv = new[] { *(float*)(m + 96), *(float*)(m + 100), *(float*)(m + 104) },
                 };
@@ -1469,7 +1470,15 @@ namespace RedTune
             {
                 if (!File.Exists(SettingsPath)) return;
                 bool micOrder = false;   // 29.11: the file was written by a program that runs microphones in their own order
-                foreach (var line in File.ReadAllLines(SettingsPath, Encoding.UTF8))
+                var all = File.ReadAllLines(SettingsPath, Encoding.UTF8);
+                // 02.12 (the user: «убери неудаляемость пресетов»): a built-in preset is deleted like any other; the file
+                // keeps a line for each one deleted («droppreset» / «dropmicpreset» and its name)
+                foreach (var line in all)
+                {
+                    var x = line.Split('\t');
+                    if (x.Length >= 2 && (x[0] == "droppreset" || x[0] == "dropmicpreset")) { bool mic = x[0] == "dropmicpreset"; Presets.RemoveAll(p => p.BuiltIn && p.Mic == mic && p.Name == x[1]); }
+                }
+                foreach (var line in all)
                 {
                     var x = line.Split('\t'); Guid g;
                     if (x.Length >= 2 && x[0] == "micorder") micOrder = true;
@@ -1512,7 +1521,8 @@ namespace RedTune
         {
             try
             {
-                var lines = new[] { "micorder\t2" }.Concat(ByDevice.Select(kv => "device\t" + kv.Key.ToString("B") + "\t" + kv.Value)).Concat(Presets.Where(p => !p.BuiltIn).Select(p => (p.Mic ? "micpreset\t" : "preset\t") + p.Name.Replace('\t', ' ') + "\t" + p.P));
+                var dropped = BuiltIn().Where(b => !Presets.Any(p => p.BuiltIn && p.Mic == b.Mic && p.Name == b.Name)).Select(b => (b.Mic ? "dropmicpreset\t" : "droppreset\t") + b.Name);
+                var lines = new[] { "micorder\t2" }.Concat(ByDevice.Select(kv => "device\t" + kv.Key.ToString("B") + "\t" + kv.Value)).Concat(dropped).Concat(Presets.Where(p => !p.BuiltIn).Select(p => (p.Mic ? "micpreset\t" : "preset\t") + p.Name.Replace('\t', ' ') + "\t" + p.P));
                 Directory.CreateDirectory(Store.DataDir);
                 File.WriteAllLines(SettingsPath, lines, new UTF8Encoding(true)); stamp = FileStamp();
             }

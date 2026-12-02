@@ -535,8 +535,7 @@ namespace RedTune
                 var name = InputDialog.Ask(FindForm(), "Новый пресет", "Название", L.T("Мой пресет"));
                 if (name == null) return;
                 var old = AudioFx.Presets.FirstOrDefault(x => x.Name == name && x.Mic == mic);
-                if (old != null && old.BuiltIn) { Msg.Show(FindForm(), "Такое название уже есть", "Red Tune"); return; }
-                if (old != null) AudioFx.Presets.Remove(old);
+                if (old != null) AudioFx.Presets.Remove(old);   // 02.12: a built-in one of that name is replaced too
                 AudioFx.Presets.Add(new SoundPreset { Name = name, P = p.Clone(), Mic = mic });
                 AudioFx.Save(); ShowPreset();
             };
@@ -550,7 +549,7 @@ namespace RedTune
             };
             dropPreset.Click += (o, e) =>
             {
-                var list = Shown(); int i = presetBtn.Index; if (i < 0 || i >= list.Count || list[i].BuiltIn) return;
+                var list = Shown(); int i = presetBtn.Index; if (i < 0 || i >= list.Count) return;   // 02.12: built-in ones too
                 AudioFx.Presets.Remove(list[i]); AudioFx.Save(); ShowPreset();
             };
             remove.Click += (o, e) => RemoveFromDevice();
@@ -1046,7 +1045,7 @@ namespace RedTune
             presetBtn.Set(list.Select(x => x.Name).ToArray(), at);
             if (at < 0) presetBtn.Text = "Свои настройки" + "  ▾";
             loading = was;
-            dropPreset.Visible = at >= 0 && !list[at].BuiltIn;
+            dropPreset.Visible = at >= 0;   // 02.12 (the user: «убери неудаляемость пресетов»): every preset can be deleted
             var ps = mic ? PresetSubMic : PresetSubOut;
             if (presetRow.Sub != ps) presetRow.SetSub(ps);
             presetRow.PerformLayout();
@@ -1284,7 +1283,8 @@ namespace RedTune
             if (dgraph.Visible) { dgraph.Rate = graph.Rate; dgraph.Feed(spc, dsNow); }
             if (lgraph.Visible) { lgraph.Rate = graph.Rate; lgraph.Feed(spc, 0); }
             cgraph.FeedBands(alive && p.On && p.Comp ? m.PartGr : null, alive && p.On ? m.PartLv : null);
-            cgraph.Feed(alive && p.On, alive ? m.InPeak : 0, alive ? m.OutPeak : 0, alive && p.Comp ? m.PartGr[band] : 0, alive && p.Limit ? m.LimDb : 0, alive ? m.PartLv[band] : -140);
+            // 02.12 (the user: the fill showed the device's input, before the equalizer): the fill is what comes into the compressor
+            cgraph.Feed(alive && p.On, alive ? (m.Version >= 16 ? m.CompIn : m.InPeak) : 0, alive ? m.OutPeak : 0, alive && p.Comp ? m.PartGr[band] : 0, alive && p.Limit ? m.LimDb : 0, alive ? m.PartLv[band] : -140);
             if (mic && cgraph2.Visible)
             {
                 // the second compressor: what it reads and takes off (version 7); its in and out from its own level

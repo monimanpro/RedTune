@@ -9,7 +9,7 @@
 //   cut stands AFTER the network, not before it: measured 28.11 on bench-own and bench-new (300 items each, 80 Hz,
 //   24 dB/oct), the denoiser's answer is the same either way (-0.06 dB), but the tone's held answer moves by 1..2 dB
 //   above 4 kHz when the network is fed the cut sound (it was trained with the rumble in).
-//   Output devices and settings of older programs keep the order of before (no flag).
+//   02.12: output devices run in this order too (see Chunk: the old one read the compressor's level before the equalizer).
 // 21.11, the de-esser (the user's wish): the sound is split at dsHz by a Linkwitz-Riley crossover (the compressor's), and
 //   the top (with a top edge dsHz2, the band up to it: the top's part under a second crossover there, so the very top,
 //   the "air", is left alone) is turned down while its power stands out of the whole sound's (both over ~5 ms, all channels together) by
@@ -579,6 +579,7 @@ struct RtDsp
     RtdXo dsXo, dsXo2; double dsXoHz, dsXoHz2, dsSt[3][RTD_MAXCH][2], dsSt2[3][RTD_MAXCH][2], dsSt3[3][RTD_MAXCH][2], dsPH, dsPF, dsGr, dsMix, dsA, dsAtt, dsRel; float dsMin;
     /* meters */
     float inPeak, outPeak, grMin, limMin; double meterFall, grRise;
+    float compInPeak;   /* 02.12: the highest sample that came into the compressor lately, linear (falls as inPeak) */
     float bandGr[3], bandLv[3];     /* per part of the compressor: its gain (dB, the deepest lately) and the level it reads (dB) */
     uint32_t faults;
 
@@ -1400,7 +1401,16 @@ struct RtDsp
     {
         const bool on = (cur.flags & RTA_ON) != 0;
         float pin = 0, pout = 0; double grLow = 0, limLow = 1;
-        micOrd = (cur.flags & RTA_MICCHAIN) != 0;
+        /* 02.12 (the user: «цепочка должна работать ровно так, как она отображается»): every device runs in this order
+           now. The output's old one read the compressor's level BEFORE the pre-gain and the equalizer (copied 19.11
+           from Nahimic's stabilizer): with the user's equalizer (+16..27 dB under 300 Hz) the compressor took the bass
+           for quiet, squeezed nothing of what the equalizer added and put its make-up on top, and the limiter got up to
+           +24 dB over full scale and had to cut 25 dB (the rasp). On an output device the low cut, the gate, the
+           de-esser and the second compressor are never switched on (the page shows none of them there), so its chain is
+           the one drawn: equalizer -> compressor (reading the sound it squeezes) -> colour -> OTT -> limiter.
+           RTA_MICCHAIN is still sent for microphones and simply no longer changes anything. */
+        micOrd = true;
+        float pcin = 0;   /* the highest sample that came into the compressor in this chunk (the page's monitor) */
         /* into two parts: from clean filters and empty windows; back to one: once the glide between the two is over */
         const bool splitTo = cur.splitHz > 0;
         if (splitTo && !split)
@@ -1447,7 +1457,7 @@ struct RtDsp
             }
             bl[0] = Lvl(pwSum); bl[1] = bl[2] = -140;
             gateMin = 0;
-            Meters(pin, pout, 0, 1, NULL, bl);
+            Meters(pin, pout, 0, 1, NULL, bl, pin);   /* (nothing is processed: the compressor's input is the input) */
             return;
         }
         idle = false;
@@ -1661,6 +1671,7 @@ struct RtDsp
                 Ahead(xf, late, &pinIgnored);
                 peak = 0;
                 for (int c = 0; c < ch; c++) { x[c] = late[c]; double as = fabs(x[c]); if (as > peak) peak = as; }
+                if (peak > pcin) pcin = (float)peak;   /* 02.12: what the compressor gets, for the monitor's fill */
             }
 
             /* compressor: how much gain the level of the incoming sound asks for (the sound in hand is 10 ms older than
@@ -1943,11 +1954,12 @@ struct RtDsp
         dsMin = dsLow < dsMin ? (float)dsLow : (float)(dsMin + (dsLow - dsMin) * grRise);
         for (int i = 0; i < 3; i++) { c2Min[i] = c2Low[i] < c2Min[i] ? (float)c2Low[i] : (float)(c2Min[i] + (c2Low[i] - c2Min[i]) * grRise); c2LvNow[i] = (float)c2Hi[i]; }
         for (int k = 0; k < 3; k++) ottGrNow[k] = ottN > 0 ? (float)(ottSum[k] / ottN) : 0.f;
-        Meters(pin, pout, grLow, limLow, bg, bl);
+        Meters(pin, pout, grLow, limLow, bg, bl, pcin);
     }
 
-    void Meters(float pin, float pout, double grLow, double limLow, const double* bg, const double* bl)
+    void Meters(float pin, float pout, double grLow, double limLow, const double* bg, const double* bl, float pcin)
     {
+        compInPeak = pcin > compInPeak ? pcin : (float)(compInPeak * meterFall);
         for (int b = 0; b < 3; b++)
         {
             double g = bg ? bg[b] : 0, l = bl ? bl[b] : -140;

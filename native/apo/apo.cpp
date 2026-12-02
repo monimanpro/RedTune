@@ -20,11 +20,13 @@
 /* 27.11: 9 = the own network is in this build (RTD_OWN, see rtdsp.h); a build without its weights stays 8;
    10 = its weights have the room's answer too (RTD_ROOMNET: the reverb remover by the network, RTA_ROOMNET) */
 #if defined(RTD_TONE)
-#define RTA_VERSION 15u     /* 28.11: the microphone's tone mended by the own network's third answer (RTA_TONE), meters toneLo / toneHi (11);
+#define RTA_VERSION 16u     /* 28.11: the microphone's tone mended by the own network's third answer (RTA_TONE), meters toneLo / toneHi (11);
                                12: the resonance suppressor (RTA_RESO, layout 6);
                                13 (29.11): the low cut (RTA_LOWCUT) and the microphone's order (RTA_MICCHAIN);
                                14 (29.11): RNNoise, DeepFilterNet and the plain reverb remover gone: the own network does both;
-                               15 (30.11): the limiter after A.O.M.'s, OTT (RTA_OTT) and its meters ottGr */
+                               15 (30.11): the limiter after A.O.M.'s, OTT (RTA_OTT) and its meters ottGr;
+                               16 (02.12): output devices in the microphone's order (the compressor reads the sound after
+                               the equalizer), the meter compIn (the compressor's input) */
 #elif defined(RTD_ROOMNET)
 #define RTA_VERSION 10u
 #elif defined(RTD_OWN)
@@ -365,7 +367,7 @@ private:
 
     void Beat(UINT32 frames, bool silent)
     {
-        if (silent) { Poll(); dsp->Meters(0, 0, 0, 1, NULL, NULL); }
+        if (silent) { Poll(); dsp->Meters(0, 0, 0, 1, NULL, NULL, 0); }
         if (!slot || !canWrite) return;
         RtaMeters* m = &slot->m;
         m->rate = (uint32_t)dsp->rate; m->channels = (uint32_t)dsp->ch; m->frames = (frames & 0xFFFFu) | ((uint32_t)(dsp->drT60Meter * 1000.f + 0.5f) << 16);
@@ -375,7 +377,7 @@ private:
         m->vad = dsp->vadMeter;
         m->dsDb = dsp->dsMin;
         for (int i = 0; i < 3; i++) { m->c2Gr[i] = dsp->c2Min[i]; m->c2Lv[i] = dsp->c2LvNow[i]; }
-        m->toneLo = dsp->toneLoNow; m->toneHi = dsp->toneHiNow;
+        m->toneLo = dsp->toneLoNow; m->compIn = dsp->compInPeak;
         for (int k = 0; k < 3; k++) m->ottGr[k] = dsp->ottGrNow[k];
         for (int c = 0; c < RTA_RSBINS; c++)
         {

@@ -845,20 +845,21 @@ namespace RedTune
                     pall.Add(new PointF(x, hist.Y + hist.Height * (float)(Clamp(-hGr[at] - hLim[at], 0, Hi - Lo) / (Hi - Lo))));
                 }
                 pin.Add(new PointF(hist.Right, hist.Bottom)); pgr.Add(new PointF(hist.Right, hist.Y)); pall.Add(new PointF(hist.Right, hist.Y));
-                cv.FillPoly(Color.FromArgb(Dim ? 20 : 40, Theme.Text), pin.ToArray());
-                cv.Lines(Color.FromArgb(Dim ? 90 : 210, Theme.Text), Theme.S(1.4f), pout);
-                // from the top down: what the compressor takes off, and under it what the limiter adds to that
-                if (lim)
-                {
-                    cv.FillPoly(Color.FromArgb(80, limC), pall.ToArray());
-                    cv.Lines(limC, Theme.S(1.4f), pall.Skip(1).Take(n).ToArray());
-                }
+                // 02.12 (the user: «исчез выход», then «это серая и есть то, что на входе?»): the fills of the reductions
+                // first, the input's fill over them (it shows through), the lines last. Before, the input was filled first
+                // and the compressor's fill (an opaque card under it) covered everything above its line, so under a deep
+                // reduction the input seemed to follow the reduction's line and the output's line was gone.
+                // From the top down: what the compressor takes off, and under it what the limiter adds to that
+                if (lim) cv.FillPoly(Color.FromArgb(80, limC), pall.ToArray());
                 if (!Dim)
                 {
                     if (lim) cv.FillPoly(Theme.Card, pgr.ToArray()); // the compressor's part is not tinted by the limiter's colour
                     cv.FillPoly(Color.FromArgb(70, line), pgr.ToArray());
-                    cv.Lines(line, Theme.S(1.4f), pgr.Skip(1).Take(n).ToArray());
                 }
+                cv.FillPoly(Color.FromArgb(Dim ? 20 : 40, Theme.Text), pin.ToArray());
+                if (lim) cv.Lines(limC, Theme.S(1.4f), pall.Skip(1).Take(n).ToArray());
+                if (!Dim) cv.Lines(line, Theme.S(1.4f), pgr.Skip(1).Take(n).ToArray());
+                cv.Lines(Color.FromArgb(Dim ? 90 : 210, Theme.Text), Theme.S(1.4f), pout);
             }
             bool lh = hot == Part.Line || drag == Part.Line;
             cv.Line(Dim ? Theme.Muted : lh ? lit : line, Theme.S(lh ? 1.8f : 1.2f), hist.X, HY(Q.Thr), hist.Right, HY(Q.Thr), true);
