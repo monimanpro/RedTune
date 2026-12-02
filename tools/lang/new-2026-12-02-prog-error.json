@@ -1,0 +1,29 @@
+{
+ "f200a3e58": {
+  "es": "Error de Red Tune, no de la curva (",
+  "pt": "Erro do Red Tune, não da curva (",
+  "zh": "Red Tune 程序错误，不是曲线的问题（",
+  "ko": "Red Tune 오류, 커브 문제가 아님 (",
+  "th": "ข้อผิดพลาดของ Red Tune ไม่ใช่ของเคิร์ฟ (",
+  "vi": "Lỗi của Red Tune, không phải của đường cong (",
+  "id": "Galat Red Tune, bukan kurva ("
+ },
+ "f58a69feb": {
+  "es": "): la ronda no cuenta, otra vez con los mismos valores",
+  "pt": "): a rodada não conta, mais uma vez com os mesmos valores",
+  "zh": "）：本轮不计，用相同的数值再来一次",
+  "ko": "): 이 라운드는 계산하지 않고, 같은 값으로 한 번 더",
+  "th": "): รอบนี้ไม่นับ ทำอีกครั้งด้วยค่าเดิม",
+  "vi": "): vòng này không tính, chạy lại một lần với cùng giá trị",
+  "id": "): putaran ini tidak dihitung, sekali lagi dengan nilai yang sama"
+ },
+ "f412a100a": {
+  "es": "error de Red Tune, no de la curva: ",
+  "pt": "erro do Red Tune, não da curva: ",
+  "zh": "Red Tune 程序错误，不是曲线的问题：",
+  "ko": "Red Tune 오류, 커브 문제가 아님: ",
+  "th": "ข้อผิดพลาดของ Red Tune ไม่ใช่ของเคิร์ฟ: ",
+  "vi": "lỗi của Red Tune, không phải của đường cong: ",
+  "id": "galat Red Tune, bukan kurva: "
+ }
+}

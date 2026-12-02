@@ -2350,6 +2350,9 @@ f	5fb7975c	Galat Prime95 pada
 f	2817f0b4	Prime95 AVX2 pada 
 f	b314b6e2	Lonjakan setelah diam pada 
 f	7a2888f2	Galat perhitungan pada beban Red Tune di 
+f	200a3e58	Galat Red Tune, bukan kurva (
+f	58a69feb	): putaran ini tidak dihitung, sekali lagi dengan nilai yang sama
+f	412a100a	galat Red Tune, bukan kurva: 
 f	d79fb677	Sentakan pada 
 f	14aaf06f	: beban 20 dtk, diam 10 dtk
 f	4319bd66	 pada 

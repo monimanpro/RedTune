@@ -2350,6 +2350,9 @@ f	5fb7975c	Error de Prime95 en
 f	2817f0b4	Prime95 AVX2 en 
 f	b314b6e2	Ráfagas tras el reposo en 
 f	7a2888f2	Error de cálculo en la carga de Red Tune en 
+f	200a3e58	Error de Red Tune, no de la curva (
+f	58a69feb	): la ronda no cuenta, otra vez con los mismos valores
+f	412a100a	error de Red Tune, no de la curva: 
 f	d79fb677	Sacudidas en 
 f	14aaf06f	: 20 s de carga, 10 s de reposo
 f	4319bd66	 en 

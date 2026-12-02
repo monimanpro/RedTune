@@ -207,6 +207,8 @@ namespace RedTune
         Thread thread;
         CancellationTokenSource cts;
         public Func<bool> Simulate;      // tests only: the round result without loading anything
+        public Func<bool> SimulateProgErr; // tests only: true = this round dies on an error of the program itself
+        string progErrRound;             // the round that just died on an error of the program: the same one again stops the run
         // 29.11: «Свой» + «00 Тюнинг» on for the run and what stood before back after it (MainForm: PowerService.EnterTuning /
         // LeaveTuning); called on this thread, never in a simulation
         public Action Enter, Leave;
@@ -415,21 +417,46 @@ namespace RedTune
                     lastBad = new List<int>(); roundValues = values;
                     Load.TakeFaults(); // a note left from before this round is not this round's
                     Note("Раунд: " + desc + " · " + Hw.Describe(values));
-                    string why;
-                    if (Simulate != null) why = Simulate() ? null : "имитация";
+                    string why; string progErr = null;
+                    if (Simulate != null)
+                    {
+                        if (SimulateProgErr != null && SimulateProgErr()) { why = null; progErr = "имитация ошибки программы"; }
+                        else why = Simulate() ? null : "имитация";
+                    }
                     else
                     {
-                        // 18.11: the parts of the whole-set check follow one another on the same set, as in use: the set is
-                        // not taken off between them and is written again only when it changed
-                        bool same = written != null && written.SequenceEqual(values);
-                        // WHEA from before this write belongs to the set that stood before it (18.11: two events a second apart,
-                        // the second came into the log after the core had been raised for the first, and raised it again)
-                        if (!same) { Smu.Write(values); written = (int[])values.Clone(); wheaFrom = DateTime.Now; Thread.Sleep(3000); }
-                        why = body(stop);
-                        if (why == null && !stop.IsCancellationRequested) why = LoadFault(); // an error after the part's last look
+                        try
+                        {
+                            // 18.11: the parts of the whole-set check follow one another on the same set, as in use: the set is
+                            // not taken off between them and is written again only when it changed
+                            bool same = written != null && written.SequenceEqual(values);
+                            // WHEA from before this write belongs to the set that stood before it (18.11: two events a second apart,
+                            // the second came into the log after the core had been raised for the first, and raised it again)
+                            if (!same) { Smu.Write(values); written = (int[])values.Clone(); wheaFrom = DateTime.Now; Thread.Sleep(3000); }
+                            why = body(stop);
+                            if (why == null && !stop.IsCancellationRequested) why = LoadFault(); // an error after the part's last look
+                        }
+                        catch (Exception ex) { why = null; progErr = ex.Message; Store.Log("автотюн: ошибка программы в раунде: " + ex); }
                         Load.StopAll();
-                        if (!SetPhase) { try { Smu.Write(new int[Hw.CurveCores]); } catch (Exception ex) { Store.Quiet("автотюн: ядра на 0", ex); } written = null; }
+                        if (!SetPhase || progErr != null) { try { Smu.Write(new int[Hw.CurveCores]); } catch (Exception ex) { Store.Quiet("автотюн: ядра на 0", ex); } written = null; }
                     }
+                    // 02.12, dolphinarius's log: an error of the program itself (there a Prime95 file a reset had left corrupt)
+                    // paused the run with the round still marked as running, and «Продолжить» took it for a reset: the whole set
+                    // +3, four times in 20 s, all cores at 0 without a single real reset. Now such a round tells nothing about
+                    // the curve: it doesn't count, nothing is raised, and it runs once more by itself with the same values. The
+                    // same round failing so a second time in a row stops the run; the curve that stood before comes back.
+                    if (progErr != null)
+                    {
+                        State.Round = null; State.Rounds--;
+                        bool again = progErrRound == desc;
+                        progErrRound = desc;
+                        if (again) { State.Failed = "ошибка Red Tune, не кривой: " + progErr; State.Done = true; Save(); continue; }
+                        Save();
+                        Note("Ошибка Red Tune, не кривой (" + progErr + "): раунд не засчитан, ещё раз с теми же значениями");
+                        if (Simulate == null) stop.WaitHandle.WaitOne(5000);
+                        continue;
+                    }
+                    progErrRound = null;
                     if (stop.IsCancellationRequested && why == null) { State.Round = null; Save(); break; } // paused mid-round: the round doesn't count
                     if (why != null && why.StartsWith("WHEA")) State.Wheas++;
                     bool held = SetPhase;
@@ -441,7 +468,8 @@ namespace RedTune
                 }
                 if (State.Done) Finish();
             }
-            catch (Exception ex) { Note("Ошибка: " + ex.Message); State.Paused = true; Save(); }
+            // an error outside a round's own work: paused, and the round (if one was marked) is not taken for a reset later
+            catch (Exception ex) { Note("Ошибка: " + ex.Message); State.Round = null; State.Paused = true; Save(); }
             finally
             {
                 Load.StopAll();
@@ -1726,6 +1754,49 @@ namespace RedTune
                 t.Plan(out values, out desc, out body);
                 sb.AppendLine("next:   " + desc + " :: " + string.Join(" ", values));
                 sb.AppendLine("left:   " + (int)t.Estimate().TotalMinutes + " min");
+            }
+            File.WriteAllText(outFile, sb.ToString(), new UTF8Encoding(true));
+        }
+
+        // --tune-progerr-dry <out>: the round loop itself (Loop) on a simulated tune, nothing loaded, nothing saved: (a) one
+        // error of the program in the first round: the same round again, no reset counted, nothing raised; (b) the error
+        // every time: the run stops after the second one with «ошибка Red Tune, не кривой», no reset, the values untouched;
+        // (c) a tune file left with a round marked and paused (as 0.5.9 left dolphinarius's): read as a reset, once
+        public static void ProgErrDry(string outFile)
+        {
+            var sb = new StringBuilder();
+            Func<Tuner> make = () =>
+            {
+                var t = new Tuner(new Settings());
+                t.Simulate = () => true;
+                t.State = new TuneState { Mode = "quick", Ver = 2, Kind = "daily", Value = -24, Order = Enumerable.Range(0, Hw.CurveCores).ToArray(), Edge = new int[Hw.CurveCores], Gain = new int[Hw.CurveCores] };
+                return t;
+            };
+            Action<string, Tuner> dump = (name, t) =>
+            {
+                sb.AppendLine("== " + name + ": done=" + t.State.Done + " failed=" + (t.State.Failed ?? "-") + " rounds=" + t.State.Rounds + " resets=" + t.State.Resets + " round=«" + t.State.Round + "» paused=" + t.State.Paused);
+                sb.AppendLine("   cur " + string.Join(" ", t.State.Cur));
+                foreach (var l in t.State.Log) sb.AppendLine("   " + l.Substring(Math.Min(13, l.Length)));
+            };
+            {   // (a) one error, then the run goes on (stopped after a few rounds)
+                var t = make(); var cts = new CancellationTokenSource(); int calls = 0;
+                t.SimulateProgErr = () => { calls++; if (calls > 4) cts.Cancel(); return calls == 1; };
+                t.Loop(cts.Token, false);
+                dump("a one error", t);
+            }
+            {   // (b) the error every time
+                var t = make(); var cts = new CancellationTokenSource(); int calls = 0;
+                t.SimulateProgErr = () => { calls++; if (calls > 10) cts.Cancel(); return true; };
+                t.Loop(cts.Token, false);
+                dump("b always", t);
+                sb.AppendLine("   calls " + calls);
+            }
+            {   // (c) a round left marked (a real reset, or a file from 0.5.9): counted once as a reset
+                var t = make(); var cts = new CancellationTokenSource(); int calls = 0;
+                t.State.Round = "фаза 1 · " + Hw.CoreName(0) + " · шаг 1 из 4: -24";
+                t.SimulateProgErr = () => { calls++; if (calls > 1) cts.Cancel(); return false; };
+                t.Loop(cts.Token, false);
+                dump("c marked round", t);
             }
             File.WriteAllText(outFile, sb.ToString(), new UTF8Encoding(true));
         }

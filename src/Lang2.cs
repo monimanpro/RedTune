@@ -1373,6 +1373,8 @@ namespace RedTune
             { "ошибка своего теста на ", "own test error on " }, { ": оба потока, свой тест", ": both threads, own test" }, { "Свой тест", "Own test" }, { "128 бит", "128-bit" },
             { "ошибка Prime95 на ", "Prime95 error on " }, { "Prime95 AVX2 на ", "Prime95 AVX2 on " }, { "Всплески после простоя на ", "Bursts after idle on " },
             { "ошибка счёта в нагрузке Red Tune на ", "computation error in the Red Tune load on " },
+            { "Ошибка Red Tune, не кривой (", "Red Tune error, not the curve (" }, { "): раунд не засчитан, ещё раз с теми же значениями", "): the round doesn't count, once more with the same values" },
+            { "ошибка Red Tune, не кривой: ", "Red Tune error, not the curve: " },
             { "Рывки на ", "Jolts on " }, { ": 20 с нагрузка, 10 с простой", ": 20 s load, 10 s idle" }, { " на ", " on " },
             { "Распределение: запуск сразу на ", "Distribution: starts right on " },
             // the source at the end of a startup line («path · source») and the memory summary line

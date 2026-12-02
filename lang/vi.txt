@@ -2350,6 +2350,9 @@ f	5fb7975c	Lỗi Prime95 trên
 f	2817f0b4	Prime95 AVX2 trên 
 f	b314b6e2	Các đợt tải sau khi nghỉ trên 
 f	7a2888f2	Lỗi tính toán trong tải Red Tune trên 
+f	200a3e58	Lỗi của Red Tune, không phải của đường cong (
+f	58a69feb	): vòng này không tính, chạy lại một lần với cùng giá trị
+f	412a100a	lỗi của Red Tune, không phải của đường cong: 
 f	d79fb677	Các cú giật trên 
 f	14aaf06f	: tải 20 giây, nghỉ 10 giây
 f	4319bd66	 trên 

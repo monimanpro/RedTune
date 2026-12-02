@@ -2350,6 +2350,9 @@ f	5fb7975c	Prime95 오류:
 f	2817f0b4	Prime95 AVX2: 
 f	b314b6e2	유휴 후 버스트: 
 f	7a2888f2	Red Tune 부하 계산 오류: 
+f	200a3e58	Red Tune 오류, 커브 문제가 아님 (
+f	58a69feb	): 이 라운드는 계산하지 않고, 같은 값으로 한 번 더
+f	412a100a	Red Tune 오류, 커브 문제가 아님: 
 f	d79fb677	충격 부하: 
 f	14aaf06f	: 부하 20초, 유휴 10초
 f	4319bd66	 위치 

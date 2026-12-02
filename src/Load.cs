@@ -145,7 +145,63 @@ namespace RedTune
                 var src = P95Dir(s) ?? throw new Exception("Prime95 не найден: укажите его во вкладке «Компоненты»");
                 foreach (var c in cores)
                 {
-                    var dir = Path.Combine(Store.DataDir, "p95", "core" + c);
+                    // 02.12, dolphinarius's log: a hard reset during the tune left a file in p95\core11 corrupt («Файл или папка
+                    // повреждены»), and every round that loaded that core died on it. A folder that can't be used is left
+                    // alone (Windows' disk check deals with it) and the core gets another one: core11-1, core11-2, …
+                    Process p = null; string dir = null; Exception last = null;
+                    for (int k = 0; k < 4 && p == null; k++)
+                    {
+                        var d = Path.Combine(Store.DataDir, "p95", k == 0 ? "core" + c : "core" + c + "-" + k);
+                        lock (BadDirs) if (BadDirs.Contains(d)) continue;
+                        try { p = StartIn(d, src, c, avx, avx512, oneThread, fftMin, fftMax); dir = d; }
+                        catch (Exception ex)
+                        {
+                            last = ex; lock (BadDirs) BadDirs.Add(d);
+                            Store.Log("Prime95: папка " + d + " не годится (" + ex.Message + "), беру другую");
+                        }
+                    }
+                    if (p == null) throw last ?? new Exception("Prime95: нет годной папки для ядра " + c);
+                    procs[c] = p; dirs[c] = dir;
+                }
+            }
+
+            static readonly HashSet<string> BadDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase); // folders found unusable since the start
+
+            // --p95-baddir-dry <empty folder> <out>: the data folder moved to <folder> (the real one is not touched); p95\core0
+            // holds a prime95.exe of another size kept open without sharing, so it can be neither replaced nor deleted (as a
+            // corrupt file can't). Prime95 for core 0 must start from p95\core0-1; it is closed at once.
+            public static void BadDirDry(string folder, string outFile)
+            {
+                var sb = new System.Text.StringBuilder();
+                var s = Store.LoadSettings(); // read only, from the real folder, before it is moved
+                var src = P95Dir(s);
+                Store.DataDir = folder;
+                var bad = Path.Combine(folder, "p95", "core0");
+                Directory.CreateDirectory(bad);
+                var exe = Path.Combine(bad, "prime95.exe");
+                File.WriteAllText(exe, "not prime95");
+                using (var hold = new FileStream(exe, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    sb.AppendLine("src " + (src ?? "NOT FOUND"));
+                    try
+                    {
+                        using (var run = new P95Run(s, new[] { 0 }, true))
+                        {
+                            var d = run.dirs[0];
+                            bool alive = false; try { alive = !run.procs[0].HasExited; } catch { }
+                            sb.AppendLine("dir " + d.Substring(folder.Length) + " · started " + alive);
+                            sb.AppendLine(d.EndsWith("core0-1") && alive ? "OK" : "FAIL");
+                        }
+                    }
+                    catch (Exception ex) { sb.AppendLine("FAIL " + ex.Message); }
+                    StopAll();
+                }
+                File.WriteAllText(outFile, sb.ToString(), new System.Text.UTF8Encoding(true));
+            }
+
+            static Process StartIn(string dir, string src, int c, bool avx, bool avx512, bool oneThread, int fftMin, int fftMax)
+            {
+                {
                     var exe = Path.Combine(dir, "prime95.exe");
                     if (!File.Exists(exe) || new FileInfo(exe).Length != new FileInfo(Path.Combine(src, "prime95.exe")).Length)
                     {
@@ -166,8 +222,10 @@ namespace RedTune
                         "StressTester=1", "UsePrimenet=0", "", "[Internals]", "V30OptionsConverted=1", "", "[Windows]", "ExitOnX=1", "",
                     }));
                     var p = Process.Start(new ProcessStartInfo(exe, "-t") { WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden });
-                    int tpc = Hw.ThreadsPerCore; p.ProcessorAffinity = (IntPtr)(((1L << (oneThread ? 1 : tpc)) - 1) << (tpc * c)); // all threads of core c, or its first one
-                    procs[c] = p; dirs[c] = dir;
+                    int tpc = Hw.ThreadsPerCore;
+                    try { p.ProcessorAffinity = (IntPtr)(((1L << (oneThread ? 1 : tpc)) - 1) << (tpc * c)); } // all threads of core c, or its first one
+                    catch { try { p.Kill(); } catch { } throw; }
+                    return p;
                 }
             }
 

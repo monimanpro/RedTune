@@ -8,8 +8,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Red Tune")]
 [assembly: AssemblyDescription("Питание, кривая и настройки ноутбуков на AMD Ryzen")]
 [assembly: AssemblyProduct("Red Tune")]
-[assembly: AssemblyVersion("0.5.10.0")]
-[assembly: AssemblyFileVersion("0.5.10.0")]
+[assembly: AssemblyVersion("0.5.11.0")]
+[assembly: AssemblyFileVersion("0.5.11.0")]
 
 namespace RedTune
 {
@@ -697,6 +697,10 @@ namespace RedTune
             if (i >= 0 && i + 1 < args.Length) { Hw.Detect(); var ed = Tuner.Edges(new Tuner(Store.LoadSettings()).State); System.IO.File.WriteAllText(args[i + 1], ed == null ? "none" : string.Join(" ", ed)); return 0; }
             i = at("--tune-upgrade-dry");
             if (i >= 0 && i + 2 < args.Length) { Hw.Detect(); Tuner.UpgradeDry(args[i + 1], args[i + 2]); return 0; }
+            i = at("--p95-baddir-dry");
+            if (i >= 0 && i + 2 < args.Length) { Hw.Detect(); Load.P95Run.BadDirDry(args[i + 1], args[i + 2]); return 0; }
+            i = at("--tune-progerr-dry");
+            if (i >= 0 && i + 1 < args.Length) { Hw.Detect(); Tuner.ProgErrDry(args[i + 1]); return 0; }
             i = at("--simulate-tune");
             if (i >= 0 && i + 3 < args.Length) { Hw.Detect(); Tuner.SimulateToFile(args[i + 1], args[i + 2], args[i + 3]); return 0; }
             // --memtest-dry <megabytes> <seconds> <file> [inject]: the memory check on a small size, the result into a file

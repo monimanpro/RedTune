@@ -2558,5 +2558,8 @@
 "w9d536161":"esta compilación no tiene clave de envío",
 "w917f55d6":"sin conexión con GitHub",
 "w12231169":"la clave de envío caducó, hace falta una versión más nueva de Red Tune",
-"w01ec840a":"GitHub respondió "
+"w01ec840a":"GitHub respondió ",
+"f200a3e58":"Error de Red Tune, no de la curva (",
+"f58a69feb":"): la ronda no cuenta, otra vez con los mismos valores",
+"f412a100a":"error de Red Tune, no de la curva: "
 }

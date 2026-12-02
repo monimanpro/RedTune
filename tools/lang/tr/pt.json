@@ -2558,5 +2558,8 @@
 "w9d536161":"esta compilação não tem chave de envio",
 "w917f55d6":"sem conexão com o GitHub",
 "w12231169":"a chave de envio expirou, é preciso uma versão mais nova do Red Tune",
-"w01ec840a":"o GitHub respondeu "
+"w01ec840a":"o GitHub respondeu ",
+"f200a3e58":"Erro do Red Tune, não da curva (",
+"f58a69feb":"): a rodada não conta, mais uma vez com os mesmos valores",
+"f412a100a":"erro do Red Tune, não da curva: "
 }

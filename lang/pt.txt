@@ -2350,6 +2350,9 @@ f	5fb7975c	Erro do Prime95 em
 f	2817f0b4	Prime95 AVX2 em 
 f	b314b6e2	Rajadas após ocioso em 
 f	7a2888f2	Erro de cálculo na carga do Red Tune em 
+f	200a3e58	Erro do Red Tune, não da curva (
+f	58a69feb	): a rodada não conta, mais uma vez com os mesmos valores
+f	412a100a	erro do Red Tune, não da curva: 
 f	d79fb677	Trancos em 
 f	14aaf06f	: 20 s de carga, 10 s ocioso
 f	4319bd66	 em 

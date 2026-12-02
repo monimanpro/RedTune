@@ -2350,6 +2350,9 @@ f	5fb7975c	Prime95 出错：
 f	2817f0b4	Prime95 AVX2： 
 f	b314b6e2	空闲后的突发负载： 
 f	7a2888f2	Red Tune 负载计算出错： 
+f	200a3e58	Red Tune 程序错误，不是曲线的问题（
+f	58a69feb	）：本轮不计，用相同的数值再来一次
+f	412a100a	Red Tune 程序错误，不是曲线的问题： 
 f	d79fb677	冲击负载： 
 f	14aaf06f	：20 秒负载，10 秒空闲
 f	4319bd66	 位于 
