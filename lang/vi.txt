@@ -416,7 +416,7 @@ w	6a6e511d	 · đang nghe giọng nói…
 w	ae193165	 · hiện tại: trầm 
 w	5308e692	 dB, cao 
 w	d72990cd	Cộng hưởng
-w	736ed0ad	Tự ép xuống những gì nhô ra khỏi giọng nói thành đỉnh hẹp: tiếng vang của micro và căn phòng, những nốt chói
+w	30d6ee20	Chỉ giảm những tần số to hơn các tần số lân cận ở cả hai phía, đúng bằng phần nhô lên; cường độ: bớt bao nhiêu phần trong đó
 w	0dd9e62c	Ghi nhớ những gì luôn nhô ra ở cùng một tần số và loại bỏ nó thường xuyên
 w	e7d2a843	Ép sớm và sâu đến đâu những gì nhô ra: nhiều hơn thì đều hơn, nhưng giọng mất độ sáng
 w	03358ca6	Độ sắc
@@ -442,7 +442,7 @@ w	9d3244f6	Nhả
 w	756e0c76	Bộ nén cộng hưởng đang tắt
 w	a2c60d57	Tấn công: mức cắt sâu xuống nhanh đến đâu khi cộng hưởng vang lên
 w	23f37a3e	Nhả: mức cắt buông ra nhanh đến đâu khi cộng hưởng lắng xuống
-w	2585ea9b	Điểm lên trên: những gì nhô ra ở đó bị ép mạnh hơn; xuống dưới: nhẹ hơn; ngoài đường cắt thì không đụng tới. Phía trên là phần đang bị cắt lúc này
+w	9b6b5f43	Điểm lên: nhận ra cả những chỗ nhô nhỏ, xuống: chỉ những chỗ lớn; ngoài điểm cắt không đụng gì. Phía trên: phần đang bị cắt lúc này
 w	34e84ab8	 · chưa tìm thấy gì thường trực
 w	80b1e5c1	 · đã tìm thấy: 
 w	73ea02f5	Podcast
@@ -479,6 +479,10 @@ w	578d3b66	rộng
 w	27244899	Tính chất
 w	36b56552	Màu âm
 w	0c01a6d2	Độ mạnh màu âm
+w	354c2f8f	Hài âm của đặc tính
+w	a0450f17	Hài âm đặc tính của bộ nén trước
+w	dbc53dce	Hài âm riêng của FET-76: bậc 2, tăng theo mức nén. Tách biệt với màu âm
+w	c4de77ca	Hài âm riêng của Vari-Mu: chủ yếu bậc 3, từ đèn điện tử, tăng theo mức nén. Tách biệt với màu âm
 w	2ba532be	Âm càng to thì màu càng mạnh; hoạt động cùng bộ nén
 w	1dda651d	Sạch
 w	31dd0d20	FET
@@ -2506,7 +2510,7 @@ f	3c2ef643	4, 8, 12 hoặc 20 trên 1, như các nút của 1176
 f	b899f04f	Càng cao càng nén mạnh
 f	51509806	Compress — mềm (khoảng 3:1), Limit — cứng
 f	71f9c12e	Tên của các công ty khác
-f	7a0ee489	1176 và LA-2A là nhãn hiệu của Universal Audio, OTT là của Xfer Records. Chúng chỉ được nhắc đến để mô tả âm thanh; Red Tune không liên quan đến các công ty này
+f	e97bd0fb	1176 và LA-2A là nhãn hiệu của Universal Audio. Chúng chỉ được nhắc đến để mô tả âm thanh; Red Tune không liên quan đến công ty này
 f	1536a561	FET-76 (theo kiểu 1176): nhanh và dày, bắt đỉnh ngay lập tức, hơi sạn khi nén mạnh
 f	e99845ef	Opto-2A (theo kiểu LA-2A, quang học và đèn): mềm và mượt, cho giọng nói; nhả theo hai giai đoạn
 f	6ed9c4a5	Vari-Mu (đèn tự nén): mềm nhất, gần như không nén âm nhỏ, mức nén tăng theo mức âm

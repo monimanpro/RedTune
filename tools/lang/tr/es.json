@@ -2561,5 +2561,12 @@
 "w01ec840a":"GitHub respondió ",
 "f200a3e58":"Error de Red Tune, no de la curva (",
 "f58a69feb":"): la ronda no cuenta, otra vez con los mismos valores",
-"f412a100a":"error de Red Tune, no de la curva: "
+"f412a100a":"error de Red Tune, no de la curva: ",
+"w354c2f8f":"Armónicos del carácter",
+"wa0450f17":"Armónicos del carácter del precompresor",
+"wdbc53dce":"Armónicos propios del FET-76: el 2.º, crece con la compresión. Aparte del color",
+"wc4de77ca":"Armónicos propios del Vari-Mu: sobre todo el 3.º, de las válvulas, crece con la compresión. Aparte del color",
+"fe97bd0fb":"1176 y LA-2A son marcas de Universal Audio. Se nombran solo para describir el sonido; Red Tune no está vinculado a esta empresa",
+"w30d6ee20":"Baja solo las frecuencias más fuertes que sus vecinas a ambos lados, exactamente lo que sobresalen; fuerza: qué parte de eso quitar",
+"w9b6b5f43":"Un punto arriba: nota también las subidas pequeñas; abajo: solo las grandes; más allá de un corte no se toca nada. Arriba: lo que se corta ahora"
 }

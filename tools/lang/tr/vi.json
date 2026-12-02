@@ -2561,5 +2561,12 @@
 "w01ec840a":"GitHub trả lời ",
 "f200a3e58":"Lỗi của Red Tune, không phải của đường cong (",
 "f58a69feb":"): vòng này không tính, chạy lại một lần với cùng giá trị",
-"f412a100a":"lỗi của Red Tune, không phải của đường cong: "
+"f412a100a":"lỗi của Red Tune, không phải của đường cong: ",
+"w354c2f8f":"Hài âm của đặc tính",
+"wa0450f17":"Hài âm đặc tính của bộ nén trước",
+"wdbc53dce":"Hài âm riêng của FET-76: bậc 2, tăng theo mức nén. Tách biệt với màu âm",
+"wc4de77ca":"Hài âm riêng của Vari-Mu: chủ yếu bậc 3, từ đèn điện tử, tăng theo mức nén. Tách biệt với màu âm",
+"fe97bd0fb":"1176 và LA-2A là nhãn hiệu của Universal Audio. Chúng chỉ được nhắc đến để mô tả âm thanh; Red Tune không liên quan đến công ty này",
+"w30d6ee20":"Chỉ giảm những tần số to hơn các tần số lân cận ở cả hai phía, đúng bằng phần nhô lên; cường độ: bớt bao nhiêu phần trong đó",
+"w9b6b5f43":"Điểm lên: nhận ra cả những chỗ nhô nhỏ, xuống: chỉ những chỗ lớn; ngoài điểm cắt không đụng gì. Phía trên: phần đang bị cắt lúc này"
 }

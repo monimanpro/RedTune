@@ -416,7 +416,7 @@ w	6a6e511d	 · mendengarkan suara…
 w	ae193165	 · sekarang: rendah 
 w	5308e692	 dB, tinggi 
 w	d72990cd	Resonansi
-w	736ed0ad	Menekan sendiri apa pun yang menonjol dari suara sebagai puncak sempit: dengung mikrofon dan ruangan, nada yang tajam
+w	30d6ee20	Hanya menurunkan frekuensi yang lebih keras dari tetangganya di kedua sisi, tepat sebesar tonjolannya; kekuatan: berapa bagian yang diambil
 w	0dd9e62c	Mengingat apa yang selalu menonjol pada satu frekuensi dan membuangnya terus-menerus
 w	e7d2a843	Seberapa dini dan dalam menekan yang menonjol: lebih besar lebih rata, tetapi suara kehilangan kecerahan
 w	03358ca6	Ketajaman
@@ -442,7 +442,7 @@ w	9d3244f6	Lepas
 w	756e0c76	Peredam resonansi mati
 w	a2c60d57	Serangan: seberapa cepat potongan mendalam ketika resonansi berbunyi
 w	23f37a3e	Lepas: seberapa cepat potongan melepas ketika resonansi mereda
-w	2585ea9b	Titik ke atas: yang menonjol di sana ditekan lebih kuat; ke bawah: lebih lemah; di luar potongan tidak ada yang disentuh. Di atas tampak apa yang sedang dipotong sekarang
+w	9b6b5f43	Titik naik: menangkap tonjolan kecil juga, turun: hanya yang besar; di luar pemotongan tidak ada yang disentuh. Di atas: yang sedang dipotong sekarang
 w	34e84ab8	 · belum menemukan yang tetap
 w	80b1e5c1	 · ditemukan: 
 w	73ea02f5	Podcast
@@ -479,6 +479,10 @@ w	578d3b66	lebar
 w	27244899	Karakter
 w	36b56552	Warna
 w	0c01a6d2	Kekuatan warna
+w	354c2f8f	Harmonik karakter
+w	a0450f17	Harmonik karakter pra-kompresor
+w	dbc53dce	Harmonik FET-76 sendiri: ke-2, bertambah seiring kompresi. Terpisah dari warna
+w	c4de77ca	Harmonik Vari-Mu sendiri: terutama ke-3, dari tabung, bertambah seiring kompresi. Terpisah dari warna
 w	2ba532be	Semakin keras suara, semakin kuat warnanya; bekerja bersama kompresor
 w	1dda651d	Bersih
 w	31dd0d20	FET
@@ -2506,7 +2510,7 @@ f	3c2ef643	4, 8, 12 atau 20 banding 1, seperti tombol 1176
 f	b899f04f	Makin besar, makin kuat menekan
 f	51509806	Compress — lembut (sekitar 3:1), Limit — keras
 f	71f9c12e	Nama perusahaan lain
-f	7a0ee489	1176 dan LA-2A adalah merek dagang Universal Audio, OTT milik Xfer Records. Disebut hanya untuk menggambarkan suara; Red Tune tidak terkait dengan perusahaan-perusahaan ini
+f	e97bd0fb	1176 dan LA-2A adalah merek dagang Universal Audio. Disebut hanya untuk menggambarkan suara; Red Tune tidak terkait dengan perusahaan ini
 f	1536a561	FET-76 (meniru 1176): cepat dan padat, menangkap puncak seketika, sedikit kasar saat menekan kuat
 f	e99845ef	Opto-2A (meniru LA-2A, optik dan tabung): lembut dan halus, untuk suara; melepas dalam dua tahap
 f	6ed9c4a5	Vari-Mu (tabung yang menekan): paling lembut, hampir tidak menekan suara pelan, tekanan naik mengikuti level

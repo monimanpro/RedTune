@@ -175,7 +175,7 @@ namespace RedTune
         // a column too narrow for the two)
         internal Rectangle ListenRect(int part, bool mute)
         {
-            if (Second) return Rectangle.Empty;   // (the second compressor: no listening apart)
+            // (02.12: the pre-compressor listens to its bands as the main one does)
             var hh = History; if (!ByFreq || hh.Width <= 0 || P.PartCount < 2) return Rectangle.Empty;
             foreach (var z in Zones())
             {

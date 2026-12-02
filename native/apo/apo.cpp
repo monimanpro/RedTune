@@ -20,13 +20,23 @@
 /* 27.11: 9 = the own network is in this build (RTD_OWN, see rtdsp.h); a build without its weights stays 8;
    10 = its weights have the room's answer too (RTD_ROOMNET: the reverb remover by the network, RTA_ROOMNET) */
 #if defined(RTD_TONE)
-#define RTA_VERSION 16u     /* 28.11: the microphone's tone mended by the own network's third answer (RTA_TONE), meters toneLo / toneHi (11);
+#define RTA_VERSION 25u     /* 28.11: the microphone's tone mended by the own network's third answer (RTA_TONE), meters toneLo / toneHi (11);
                                12: the resonance suppressor (RTA_RESO, layout 6);
                                13 (29.11): the low cut (RTA_LOWCUT) and the microphone's order (RTA_MICCHAIN);
                                14 (29.11): RNNoise, DeepFilterNet and the plain reverb remover gone: the own network does both;
                                15 (30.11): the limiter after A.O.M.'s, OTT (RTA_OTT) and its meters ottGr;
                                16 (02.12): output devices in the microphone's order (the compressor reads the sound after
-                               the equalizer), the meter compIn (the compressor's input) */
+                               the equalizer), the meter compIn (the compressor's input);
+                               17 (02.12): the pre-compressor is the main compressor's code (RtdComp), its peaks in and out (layout 8);
+                               18 (02.12): the hidden bass cap (copied from Nahimic 19.11) removed;
+                               19 (02.12): the clean compressor reads peaks, attack and release as the dials say, no look-ahead line;
+                               the models' own harmonics gone (only the colour); the pre-gain works without the equalizer;
+                               20 (02.12): the models' own harmonics back, with a strength of their own (chrAmt / c2ChrAmt);
+                               21 (02.12): those harmonics a stage of their own after the compressor;
+                               22 (02.12): 21 taken back (the user had asked about the colour's place on the page, not the harmonics);
+                               23 (02.12): «Плотность» (OTT) removed;
+                               24 (02.12): «Резонансы» cut exactly what stands out over both sides, times «Сила»; the curve only sets from how small a rise;
+                               25 (02.12): ...against the mean of the two sides, the bottom against the next harmonics over it */
 #elif defined(RTD_ROOMNET)
 #define RTA_VERSION 10u
 #elif defined(RTD_OWN)
@@ -310,7 +320,9 @@ public:
     STDMETHODIMP GetLatency(HNSTIME* t)
     {
         if (!t) return E_POINTER;
-        *t = (HNSTIME)((RTD_AHEAD + RTD_LOOK + RTD_TPLATE - 1) * 10000000.0 / 48000.0); // the two look-aheads (compressor, limiter), the same at every rate
+        /* the look-aheads (the compressors' lines, the limiter's), the colour; 02.12: on a microphone the pre-compressor has a line too */
+        if (dsp && dsp->rate > 0) *t = (HNSTIME)(dsp->Latency() * 10000000.0 / dsp->rate);
+        else *t = (HNSTIME)((RTD_LOOK + RTD_TPLATE - 1 + RTD_CDLY) * 10000000.0 / 48000.0);
         return S_OK;
     }
 
@@ -367,7 +379,7 @@ private:
 
     void Beat(UINT32 frames, bool silent)
     {
-        if (silent) { Poll(); dsp->Meters(0, 0, 0, 1, NULL, NULL, 0); }
+        if (silent) { Poll(); dsp->Meters(0, 0, 1, true); }
         if (!slot || !canWrite) return;
         RtaMeters* m = &slot->m;
         m->rate = (uint32_t)dsp->rate; m->channels = (uint32_t)dsp->ch; m->frames = (frames & 0xFFFFu) | ((uint32_t)(dsp->drT60Meter * 1000.f + 0.5f) << 16);
@@ -377,8 +389,8 @@ private:
         m->vad = dsp->vadMeter;
         m->dsDb = dsp->dsMin;
         for (int i = 0; i < 3; i++) { m->c2Gr[i] = dsp->c2Min[i]; m->c2Lv[i] = dsp->c2LvNow[i]; }
-        m->toneLo = dsp->toneLoNow; m->compIn = dsp->compInPeak;
-        for (int k = 0; k < 3; k++) m->ottGr[k] = dsp->ottGrNow[k];
+        m->toneLo = dsp->toneLoNow; m->compIn = dsp->compInPeak; m->c2In = dsp->pc.inPeak; m->c2Out = dsp->pc.outPeak;
+        for (int k = 0; k < 3; k++) m->ottGr[k] = 0;   /* (02.12: «Плотность» is gone) */
         for (int c = 0; c < RTA_RSBINS; c++)
         {
             const float bc = dsp->reso.binCut[2 * c] > dsp->reso.binCut[2 * c + 1] ? dsp->reso.binCut[2 * c] : dsp->reso.binCut[2 * c + 1];   /* 30.11: two of the finer bins per cell of the page */

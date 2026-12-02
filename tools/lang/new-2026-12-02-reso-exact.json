@@ -1,0 +1,20 @@
+{
+ "w30d6ee20": {
+  "es": "Baja solo las frecuencias más fuertes que sus vecinas a ambos lados, exactamente lo que sobresalen; fuerza: qué parte de eso quitar",
+  "pt": "Abaixa só as frequências mais altas que as vizinhas dos dois lados, exatamente o quanto se destacam; força: que parte disso tirar",
+  "zh": "只压低比两侧相邻频率都响的频率，压低的量正好等于突出的量；强度：去掉突出部分的多少",
+  "ko": "양옆 이웃보다 큰 주파수만, 튀어나온 만큼 정확히 줄입니다. 강도: 그중 얼마를 덜어낼지",
+  "th": "ลดเฉพาะความถี่ที่ดังกว่าความถี่ข้างเคียงทั้งสองด้าน ลดเท่ากับส่วนที่โผล่พอดี ความแรง: เอาส่วนที่โผล่ออกเท่าไร",
+  "vi": "Chỉ giảm những tần số to hơn các tần số lân cận ở cả hai phía, đúng bằng phần nhô lên; cường độ: bớt bao nhiêu phần trong đó",
+  "id": "Hanya menurunkan frekuensi yang lebih keras dari tetangganya di kedua sisi, tepat sebesar tonjolannya; kekuatan: berapa bagian yang diambil"
+ },
+ "w9b6b5f43": {
+  "es": "Un punto arriba: nota también las subidas pequeñas; abajo: solo las grandes; más allá de un corte no se toca nada. Arriba: lo que se corta ahora",
+  "pt": "Um ponto para cima: nota também as subidas pequenas; para baixo: só as grandes; além de um corte nada é tocado. Em cima: o que está sendo cortado agora",
+  "zh": "点往上：连小的突起也会注意到；往下：只管大的；切除之外什么都不碰。上方：当前正在削减的部分",
+  "ko": "점을 올리면 작은 돌출도 잡고, 내리면 큰 것만 잡습니다. 컷 너머는 건드리지 않습니다. 위쪽: 지금 깎이는 부분",
+  "th": "จุดขึ้น: จับได้แม้ส่วนที่โผล่เล็กน้อย ลง: เฉพาะส่วนใหญ่ เลยจุดตัดไปจะไม่แตะอะไร ด้านบน: สิ่งที่กำลังถูกตัดตอนนี้",
+  "vi": "Điểm lên: nhận ra cả những chỗ nhô nhỏ, xuống: chỉ những chỗ lớn; ngoài điểm cắt không đụng gì. Phía trên: phần đang bị cắt lúc này",
+  "id": "Titik naik: menangkap tonjolan kecil juga, turun: hanya yang besar; di luar pemotongan tidak ada yang disentuh. Di atas: yang sedang dipotong sekarang"
+ }
+}

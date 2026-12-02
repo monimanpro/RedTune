@@ -52,9 +52,8 @@ namespace RedTune
         //    (the strength, the low cut's frequency, the limiter's ceiling). The rest of its settings and its picture
         //    stand under it, further in from the left, and fold away: a click on the head (the angle left of the title).
         //    Everything is folded when the program starts, so the whole chain is on one screen.
-        // The output's tab is as it was: nothing folds there (30.11: the limiter is the last section on it, after OTT),
-        // but OTT («Плотность»), which folds on both (the user: «раскрывающейся, как эффекты в микрофоне»). Its switch only
-        // switches (the user, later: «кнопку включения отдельной от открытия»): it is unfolded by a click on its head.
+        // The output's tab is as it was: nothing folds there (the limiter is the last section on it). (02.12: «Плотность»,
+        // the OTT-style effect of 30.11, is gone on the user's word: «убери нахуй этот эффект».)
         class Block { public string Key; public Row Head; public Control[] Kids; public Func<bool> On; public bool MicOnly; }
         readonly List<Block> blocks = new List<Block>();
         static readonly HashSet<string> openMic = new HashSet<string>();   // the blocks unfolded, kept while the program runs
@@ -95,7 +94,7 @@ namespace RedTune
         readonly Slider rsDepth = new Slider(0, 100, 50, "%") { WarpToKnob = true, Step = 5 }, rsSharp = new Slider(0, 100, 50, "%") { WarpToKnob = true, Step = 5 };
         readonly ResoGraph rgraph = new ResoGraph();
         Row rsRow, rsSharpRow, rsListenRow;
-        const string RsSub = "Сам прижимает то, что торчит в голосе узким пиком: звон микрофона и комнаты, резкие ноты";
+        const string RsSub = "Убавляет только частоты, которые громче соседних с обеих сторон, ровно на их выступ; сила — какую долю выступа убрать";
         // 21.11 (the user): the de-esser, its own section after the equalizer
         readonly LampButton dsT = new LampButton();
         // 21.11 (the user): the band from both sides, one track with two knobs
@@ -118,6 +117,10 @@ namespace RedTune
         readonly DropButton colBtn = new DropButton();
         readonly Slider colAmt = new Slider(0, 100, 50, "%") { WarpToKnob = true, Step = 5 };
         Row chrRow, colRow, colAmtRow;
+        // 02.12 (the user: the models' own harmonics shown with a strength, beside the colour): FET-76 and Vari-Mu only
+        readonly Slider chrAmt = new Slider(0, 100, 100, "%") { WarpToKnob = true, Step = 5 }, c2ChrAmt = new Slider(0, 100, 100, "%") { WarpToKnob = true, Step = 5 };
+        Row chrAmtRow, c2ChrAmtRow;
+        static readonly string[] ChrAmtSubs = { "", "Свои гармоники FET-76: вторая, растёт вместе со сжатием. Отдельно от окраски", "", "Свои гармоники Vari-Mu: в основном третья, от ламп, растёт вместе со сжатием. Отдельно от окраски" };
         static readonly string[] ChrSubs = {
             "Чистый: жмёт ровно и точно, как настроено",
             "FET-76 (по образцу 1176): быстрый и плотный, мгновенно ловит пики, при сильном сжатии слегка пачкает",
@@ -143,20 +146,7 @@ namespace RedTune
             "Трансформатор: плотный, жирный бас, верх остаётся чистым" };
         // 21.11 (the user's wish): hear the microphone through the default output while setting it (MicListen.Monitor)
         readonly LampButton monT = new LampButton(); Row monRow;
-        // 30.11 (the user: «го», after Xfer OTT): OTT right before the limiter, on both tabs; its knobs are Xfer's
-        readonly LampButton ottT = new LampButton();
-        // (the middle button puts Xfer's default back, as on the equalizer)
-        readonly Slider ottDepth = new Slider(0, 100, 100, "%") { WarpToKnob = true, Step = 5, ResetTo = 100 },
-            ottTime = new Slider(10, 400, 100, "%") { WarpToKnob = true, Step = 5, ResetTo = 100 },
-            ottIn = new Slider(-24, 24, 0, "дБ") { WarpToKnob = true, ResetTo = 0 }, ottOut = new Slider(-24, 24, 0, "дБ") { WarpToKnob = true, ResetTo = 0 },
-            ottUp = new Slider(0, 100, 100, "%") { WarpToKnob = true, Step = 5, ResetTo = 100 }, ottDown = new Slider(0, 100, 100, "%") { WarpToKnob = true, Step = 5, ResetTo = 100 },
-            ottLow = new Slider(-24, 24, 0, "дБ") { WarpToKnob = true, ResetTo = 0 }, ottMid = new Slider(-24, 24, 0, "дБ") { WarpToKnob = true, ResetTo = 0 }, ottHigh = new Slider(-24, 24, 0, "дБ") { WarpToKnob = true, ResetTo = 0 };
-        // (the user: the parts' edges set too) both edges on one track, on a log scale, as the de-esser's band
-        readonly RangeSlider ottBand = new RangeSlider(30, 12000, 88, 2500) { MinRatio = 2, Step = 0, ResetLo = 88, ResetHi = 2500, Caption = (l, h) => HzText(l) + " – " + HzText(h) };
         static string HzText(int hz) { return hz < 1000 ? hz + " " + L.T("Гц") : KHz(hz) + " " + L.T("кГц"); }
-        Row ottRow, ottDepthRow, ottTimeRow, ottInRow, ottOutRow, ottUpRow, ottDownRow, ottBandRow, ottLowRow, ottMidRow, ottHighRow;
-        SectionLabel ottLabel;
-        const string OttSub = "Сжимает в трёх полосах сразу вниз и вверх: громкое прижимает, тихие детали вытягивает. Плотно и ярко";
         bool monAsking; // 21.11: the question is open; the status tick must not take the switch back meanwhile (the user: it went off by itself)
         const string MonSub = "Звук микрофона после обработки сразу идёт в устройство вывода: настройки слышно, пока их меняешь";
         const string PresetSubOut = "Все настройки обработки сразу; свои можно сохранить", PresetSubMic = PresetSubOut;
@@ -360,12 +350,14 @@ namespace RedTune
             // is moved back right under the compressor's, as the user asked 20.11: ShowFlow)
             c2Row = Row("Предкомпрессор", C2Sub, c2T);
             c2ChrRow = Row("Характер предкомпрессора", ChrSubs[2], c2Seg);
+            c2ChrAmtRow = Row("Гармоники характера предкомпрессора", ChrAmtSubs[1], c2ChrAmt);
+            c2ChrAmt.Changed += (o, e) => { if (loading || dev == null) return; p.C2ChrAmt = c2ChrAmt.Value; Push(); };
             c2MixRow = Row("Смешение предкомпрессора", "Сколько сжатого звука в итоге: меньше — рядом остаётся несжатый (параллельное сжатие)", c2Mix);
             Add(cgraph2);
             compRow = Row("Компрессор", "Убавляет громкие места: тихое слышнее, громкое не бьёт по ушам", compT);
             chrRow = Row("Характер", ChrSubs[0], chrSeg);
-            colRow = Row("Окраска", ColSubs[0], colBtn);
-            colAmtRow = Row("Сила окраски", "Чем громче звук, тем сильнее окраска; работает вместе с компрессором", colAmt);
+            chrAmtRow = Row("Гармоники характера", ChrAmtSubs[1], chrAmt);
+            chrAmt.Changed += (o, e) => { if (loading || dev == null) return; p.ChrAmt = chrAmt.Value; Push(); };
             chrSeg.Changed += (o, e) => { if (loading || dev == null || chrSeg.Selected < 0) return; p.CompChar = chrSeg.Selected; Boxes.Snap(p.CompChar, p.Parts); ShowBand(); Push(); ShowColor(); ShowChrRows(); ShowParts(); cgraph.Invalidate(); };
             colBtn.Changed += (o, e) =>
             {
@@ -377,7 +369,7 @@ namespace RedTune
             mixRow = Row("Смешение", "Сколько сжатого звука в итоге: меньше — рядом остаётся несжатый (параллельное сжатие)", mixS);
             mixS.Changed += (o, e) => { if (loading || dev == null) return; p.Mix = mixS.Value; Push(); };
             Add(cgraph); // 19.11: the compressor drawn, with its settings as points and dials (the user's wish)
-            cgraph.ByFreq = s.CompByFreq;
+            cgraph.ByFreq = s.CompByFreq; cgraph2.ByFreq = s.Comp2ByFreq;
             // the bands: how many, where they part, and which one the rows and the picture show. (Two bands is what «Бас
             // отдельно» was: Nahimic's stabilizer measured on the R7000P works so, with the split near 280 Hz.)
             // 19.11 (the user's order): both choices stand in the picture, between the dials and the monitor; these two rows
@@ -411,6 +403,10 @@ namespace RedTune
             // 19.11: the attack, the release and the knee have no rows any more (the user's wish): they are the dials of the picture
             mk.Caption = v => Signed(v, "дБ");
             mkRow = Row("Усиление после", "Возвращает громкость, которую забрало сжатие", mk);
+            // 02.12 (the user: «выноси его вниз компрессора, чтобы было понятно, что он идёт после сжатия»): the colour's rows
+            // under the compressor's picture and rows, still in its block (it works with the compressor, on what it squeezed)
+            colRow = Row("Окраска", ColSubs[0], colBtn);
+            colAmtRow = Row("Сила окраски", "Чем громче звук, тем сильнее окраска; работает вместе с компрессором", colAmt);
             // 20.11 (the user's wish): the limiter's ceiling is a fader in the compressor's picture, right of the monitor
             // (CompGraph, Part.CeilFader); 29.11: on the microphone's tab, where that picture folds away, also a slider
             // in the limiter's own row
@@ -418,46 +414,13 @@ namespace RedTune
             limRow = Row("Лимитер", "Не выпускает звук выше потолка, сколько бы ни поднял эквалайзер: без хрипа и перегруза", ceilS, limT);
             ceilS.Changed += (o, e) => { if (loading || dev == null) return; p.Ceil = ceilS.Value / 2f; cgraph.Invalidate(); Push(); ShowPreset(); };
 
-            // 30.11: OTT (its own section on the output's tab; on the microphone's its row is the block's head)
-            ottLabel = Section("Плотность");   // (30.11: not «OTT», Xfer's name; the user: «переименуй»)
             limLabel = Section("Лимитер");
-            ottRow = Row("Плотность", OttSub, ottT);
-            foreach (var sl in new[] { ottIn, ottOut, ottLow, ottMid, ottHigh }) sl.Caption = v => Signed(v, "дБ");
-            ottDepthRow = Row("Глубина", "Сколько обработанного звука: 100 % — только он, меньше — рядом остаётся исходный", ottDepth);
-            ottTimeRow = Row("Время", "Скорость атаки и восстановления всех трёх полос: меньше — быстрее и агрессивнее, больше — плавнее", ottTime);
-            ottInRow = Row("Вход", "Сколько звука подаётся на сжатие: больше — сильнее жмёт и сильнее вытягивает тихое", ottIn);
-            ottOutRow = Row("Выход", "Громкость после «Плотности»", ottOut);
-            ottUpRow = Row("Вверх", "Насколько вытягивается тихое: детали, хвосты, дыхание", ottUp);
-            ottDownRow = Row("Вниз", "Насколько прижимается громкое", ottDown);
-            ottBandRow = Row("Полосы", "Где кончается низ и начинается верх: между ними середина", ottBand);
-            ottLowRow = Row("Низ", null, ottLow);
-            ottMidRow = Row("Середина", null, ottMid);
-            ottHighRow = Row("Верх", null, ottHigh);
-            ShowOttEdges(88, 2500);
-            ottBand.Changed += (o, e) =>
-            {
-                if (loading || dev == null) return;
-                p.OttXo1 = ottBand.Lo; p.OttXo2 = ottBand.Hi; p.Fit();   // (the effect's limits: the low edge up to 1 kHz, the high from 200 Hz)
-                if ((int)Math.Round(p.OttXo1) != ottBand.Lo || (int)Math.Round(p.OttXo2) != ottBand.Hi) { loading = true; ottBand.Set((int)Math.Round(p.OttXo1), (int)Math.Round(p.OttXo2)); loading = false; }
-                ShowOttEdges(ottBand.Lo, ottBand.Hi); Push(); ShowPreset();
-            };
-            ottT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.Ott = ottT.Checked; Push(); ShowFlow(); ShowPreset(); };
-            ottDepth.Changed += (o, e) => { if (loading || dev == null) return; p.OttDepth = ottDepth.Value; Push(); ShowPreset(); };
-            ottTime.Changed += (o, e) => { if (loading || dev == null) return; p.OttTime = ottTime.Value; Push(); ShowPreset(); };
-            ottIn.Changed += (o, e) => { if (loading || dev == null) return; p.OttIn = ottIn.Value; Push(); ShowPreset(); };
-            ottOut.Changed += (o, e) => { if (loading || dev == null) return; p.OttOut = ottOut.Value; Push(); ShowPreset(); };
-            ottUp.Changed += (o, e) => { if (loading || dev == null) return; p.OttUp = ottUp.Value; Push(); ShowPreset(); };
-            ottDown.Changed += (o, e) => { if (loading || dev == null) return; p.OttDown = ottDown.Value; Push(); ShowPreset(); };
-            ottLow.Changed += (o, e) => { if (loading || dev == null) return; p.OttLow = ottLow.Value; Push(); ShowPreset(); };
-            ottMid.Changed += (o, e) => { if (loading || dev == null) return; p.OttMid = ottMid.Value; Push(); ShowPreset(); };
-            ottHigh.Changed += (o, e) => { if (loading || dev == null) return; p.OttHigh = ottHigh.Value; Push(); ShowPreset(); };
-
             // the blocks, in the chain's order: the head, what folds away under it, whether it is on
             Action<string, Row, bool, Func<bool>, Control[]> block = (key, head, micOnly, on, kids) =>
             {
                 var b = new Block { Key = key, Head = head, MicOnly = micOnly, On = on, Kids = kids };
                 blocks.Add(b);
-                head.FoldClick += (o, e) => { if (!mic && key != "ott") return; if (!openMic.Remove(key)) openMic.Add(key); ShowFlow(); };
+                head.FoldClick += (o, e) => { if (!mic) return; if (!openMic.Remove(key)) openMic.Add(key); ShowFlow(); };
             };
             block("dn", dnRow, true, () => p != null && p.Denoise, new Control[0]);
             block("dr", drRow, true, () => p != null && p.Dereverb, new Control[0]);
@@ -466,9 +429,8 @@ namespace RedTune
             block("gate", gateRow, true, () => p != null && p.Gate, new Control[] { gThrRow, gRangeRow, gRelRow });
             block("eq", eqRow, false, () => p != null && p.Eq, new Control[] { graph });
             block("ds", dsRow, true, () => p != null && p.DeEss, new Control[] { dgraph, dsHzRow, dsThrRow, dsRangeRow, dsListenRow });
-            block("c2", c2Row, true, () => p != null && p.Comp2, new Control[] { c2ChrRow, c2MixRow, cgraph2 });
-            block("comp", compRow, false, () => p != null && p.Comp, new Control[] { chrRow, colRow, colAmtRow, mixRow, cgraph, partsRow, bandRow, split1Row, split2Row, thrRow, ratioRow, mkRow });
-            block("ott", ottRow, false, () => p != null && p.Ott, new Control[] { ottDepthRow, ottTimeRow, ottInRow, ottOutRow, ottUpRow, ottDownRow, ottBandRow, ottLowRow, ottMidRow, ottHighRow });
+            block("c2", c2Row, true, () => p != null && p.Comp2, new Control[] { c2ChrRow, c2ChrAmtRow, c2MixRow, cgraph2 });
+            block("comp", compRow, false, () => p != null && p.Comp, new Control[] { chrRow, chrAmtRow, mixRow, cgraph, partsRow, bandRow, split1Row, split2Row, thrRow, ratioRow, mkRow, colRow, colAmtRow });
             block("lim", limRow, false, () => p != null && p.Limit, new Control[0]);
             ShowFlow();
 
@@ -521,6 +483,9 @@ namespace RedTune
             // a column of the picture clicked: that band is the one being set
             cgraph.BandPicked += (o, e) => { if (loading) return; band = cgraph.Band; ShowParts(); };
             cgraph.ViewPicked += (o, e) => View(cgraph.ByFreq);
+            // 02.12 (the user: the two compressors are alike): the pre-compressor's picture listens to its bands and keeps its view too
+            cgraph2.ListenChanged += (o, e) => { if (!loading) Push(); };
+            cgraph2.ViewPicked += (o, e) => { cgraph2.SetView(cgraph2.ByFreq); if (settings.Comp2ByFreq != cgraph2.ByFreq) { settings.Comp2ByFreq = cgraph2.ByFreq; Store.SaveSettings(settings); } };
             presetBtn.Changed += (o, e) =>
             {
                 var list = Shown();
@@ -586,10 +551,20 @@ namespace RedTune
         {
             if (c2ChrRow == null || p == null) return;
             string cs = ChrSubs[Math.Max(0, Math.Min(3, p.C2Char))]; if (c2ChrRow.Sub != cs) c2ChrRow.SetSub(cs);
+            ShowChrAmt(c2ChrAmtRow, p.C2Char);
             /* the picture's settings: one part, the second compressor's six (the same object: the picture edits them) */
             c2View.Parts = p.C2Parts; c2View.Split = p.C2Split; c2View.Split2 = p.C2Split2;
             c2View.Comp = p.Comp2; c2View.Limit = false; c2View.CompChar = p.C2Char; c2View.Mix = p.C2Mix;
             cgraph2.P = c2View; if (!c2View.ActiveParts.Contains(cgraph2.Band)) cgraph2.Band = c2View.ActiveParts[0]; cgraph2.Dim = !p.Comp2; cgraph2.Invalidate();
+        }
+
+        // 02.12: the row of the model's own harmonics shows with FET-76 and Vari-Mu, its words by the character
+        void ShowChrAmt(Row r, int chr)
+        {
+            if (r == null) return;
+            bool show = chr == 1 || chr == 3;
+            if (show) { string s = ChrAmtSubs[chr]; if (r.Sub != s) r.SetSub(s); }
+            if (Needed(r) != show) { need[r] = show; ShowFlow(); }
         }
 
         // 21.11: the character's and the colour's words follow the choice; «Авто» names the colour the character brings;
@@ -598,6 +573,7 @@ namespace RedTune
         {
             if (chrRow == null || p == null) return;
             string cs = ChrSubs[Math.Max(0, Math.Min(3, p.CompChar))]; if (chrRow.Sub != cs) chrRow.SetSub(cs);
+            ShowChrAmt(chrAmtRow, p.CompChar);
             int now = p.ColorNow;
             var items = new[] { L.T("Авто") + " · " + L.T(ColNames[SoundParams.ColorOfChar[Math.Max(0, Math.Min(3, p.CompChar))]]) }.Concat(ColNames.Select(n => L.T(n))).ToArray();
             colBtn.Set(items, p.ColorAuto ? 0 : p.ColorType + 1);
@@ -650,7 +626,7 @@ namespace RedTune
                 if (b.Head.Fold != f || b.Head.Lead != lead) { b.Head.Fold = f; b.Head.Lead = lead; b.Head.PerformLayout(); b.Head.Invalidate(); }
                 foreach (var k in b.Kids) vis(k, open && Needed(k));
             }
-            vis(cleanLabel, mic); vis(studioLabel, mic); vis(eqLabel, !mic); vis(compLabel, !mic); vis(ottLabel, !mic); vis(limLabel, !mic); vis(monRow, mic); vis(fitRow, mic);
+            vis(cleanLabel, mic); vis(studioLabel, mic); vis(eqLabel, !mic); vis(compLabel, !mic); vis(limLabel, !mic); vis(monRow, mic); vis(fitRow, mic);
             // (30.11: the limiter's row stands apart from the compressor's picture on both tabs now, so its ceiling slider shows on both)
             if (!ceilS.Visible) { ceilS.Visible = true; limRow.PerformLayout(); }
             if (styledMic != mic)
@@ -658,10 +634,10 @@ namespace RedTune
                 // the tab's own look: the settings of a block stand further in on the microphone's; the limiter's switch
                 // is the chain's last row on both
                 styledMic = mic;
-                var comp = blocks.First(x => x.Key == "comp"); var ott = blocks.First(x => x.Key == "ott");
-                // 30.11: both tabs in the chain's order — compressor, OTT, limiter (the limiter used to stand right under the
+                var comp = blocks.First(x => x.Key == "comp");
+                // 30.11: both tabs in the chain's order — compressor, limiter (the limiter used to stand right under the
                 // compressor's row on the output's tab)
-                var set = new List<Control> { compRow }; set.AddRange(comp.Kids); set.Add(ottLabel); set.Add(ottRow); set.AddRange(ott.Kids); set.Add(limLabel); set.Add(limRow);
+                var set = new List<Control> { compRow }; set.AddRange(comp.Kids); set.Add(limLabel); set.Add(limRow);
                 var order = set;
                 Batch(() =>
                 {
@@ -690,17 +666,8 @@ namespace RedTune
             thr.Invalidate(); ratio.Invalidate(); mk.Invalidate();
         }
 
-        // 30.11: the rows of OTT's parts say where each part is now
-        void ShowOttEdges(int lo, int hi)
-        {
-            string a = L.T("Громкость полосы ниже") + " " + HzText(lo), b = L.T("Громкость полосы от") + " " + HzText(lo) + " " + L.T("до") + " " + HzText(hi), c = L.T("Громкость полосы выше") + " " + HzText(hi);
-            if (ottLowRow.Sub != a) ottLowRow.SetSub(a);
-            if (ottMidRow.Sub != b) ottMidRow.SetSub(b);
-            if (ottHighRow.Sub != c) ottHighRow.SetSub(c);
-        }
-
-        // 30.11: which blocks fold: every one with settings on the microphone's tab, OTT on both
-        bool Folds(Block b) { return b.Kids.Length > 0 && (mic || b.Key == "ott"); }
+        // 30.11: which blocks fold: every one with settings on the microphone's tab
+        bool Folds(Block b) { return b.Kids.Length > 0 && mic; }
 
         // a block shown unfolded (the off-screen renders, and whoever wants a block in sight)
         void OpenBlock(string key) { openMic.Add(key); ShowFlow(); }
@@ -776,13 +743,10 @@ namespace RedTune
             sp.ResoListen = false;   // not a setting: never comes with settings shown anew
             rsT.Set(sp.Reso); rsDepth.Value = (int)Math.Round(sp.ResoDepth); rsSharp.Value = (int)Math.Round(sp.ResoSharp); rsListenT.Set(false);
             rgraph.P = sp; rgraph.Dim = !sp.Reso; rgraph.Invalidate();
-            chrSeg.Selected = sp.CompChar; colAmt.Value = (int)Math.Round(sp.ColorAmt); ShowColor(); ShowChrRows();
+            chrSeg.Selected = sp.CompChar; colAmt.Value = (int)Math.Round(sp.ColorAmt); chrAmt.Value = (int)Math.Round(sp.ChrAmt); ShowColor(); ShowChrRows();
             mixS.Value = (int)Math.Round(sp.Mix);
-            c2T.Set(sp.Comp2); c2Seg.Selected = sp.C2Char; c2Mix.Value = (int)Math.Round(sp.C2Mix); ShowComp2();
+            c2T.Set(sp.Comp2); c2Seg.Selected = sp.C2Char; c2Mix.Value = (int)Math.Round(sp.C2Mix); c2ChrAmt.Value = (int)Math.Round(sp.C2ChrAmt); ShowComp2();
             dsT.Set(sp.DeEss); dsBand.Set((int)Math.Round(sp.DeEssHz), (int)Math.Round(sp.DeEssHz2)); dsThr.Value = (int)Math.Round(sp.DeEssThr); dsRange.Value = (int)Math.Round(sp.DeEssRange);
-            ottT.Set(sp.Ott); ottDepth.Value = (int)Math.Round(sp.OttDepth); ottTime.Value = (int)Math.Round(sp.OttTime); ottIn.Value = (int)Math.Round(sp.OttIn); ottOut.Value = (int)Math.Round(sp.OttOut);
-            ottUp.Value = (int)Math.Round(sp.OttUp); ottDown.Value = (int)Math.Round(sp.OttDown); ottLow.Value = (int)Math.Round(sp.OttLow); ottMid.Value = (int)Math.Round(sp.OttMid); ottHigh.Value = (int)Math.Round(sp.OttHigh);
-            ottBand.Set((int)Math.Round(sp.OttXo1), (int)Math.Round(sp.OttXo2)); ShowOttEdges(ottBand.Lo, ottBand.Hi);
             if (sp.Split > 0) split.Value = (int)Math.Round(sp.Split);
             if (sp.Split2 > 0) split2.Value = (int)Math.Round(sp.Split2);
             graph.P = sp; graph.Invalidate();
@@ -837,12 +801,12 @@ namespace RedTune
         // program goes: a band left silent by mistake would otherwise stay so with nothing on the screen to say why.
         void EndListen()
         {
-            cgraph.ClearListen();
+            cgraph.ClearListen(); cgraph2.ClearListen();
             // 28.11: the same for «Слушать срезанное» of the resonance suppressor (only what it cuts goes out)
             bool rsWas = p != null && (p.ResoListen || p.DeEssListen);
             if (rsWas) { p.ResoListen = p.DeEssListen = false; bool was = loading; loading = true; rsListenT.Set(false); dsListenT.Set(false); loading = was; }
-            if (dev == null || (p.Mute == 0 && !rsWas)) return;
-            p.Mute = 0;
+            if (dev == null || (p.Mute == 0 && p.C2Mute == 0 && !rsWas)) return;
+            p.Mute = 0; p.C2Mute = 0;
             if (!Dry && state.Attached) AudioFx.Write(dev.Id, p);
         }
 
@@ -1079,6 +1043,7 @@ namespace RedTune
             if (fitOn) FitEnd("Замер прерван", false);
             Record();
             p.Mute = cgraph.Silent; // listening to the bands: what is silent now (not a setting, see EndListen)
+            p.C2Mute = cgraph2.Silent; // 02.12: the pre-compressor's bands too
             if (Dry) return;
             if (state.Attached) AudioFx.Write(dev.Id, p);
             saver.Stop(); saver.Start();
@@ -1170,11 +1135,6 @@ namespace RedTune
                 : m.Version < 8 ? "Обработчик старой сборки: предкомпрессор заработает после перезапуска звука Windows"
                 : m.C2Db < -0.5f ? L.T(C2Sub) + L.T(" · сейчас: ") + Math.Round(m.C2Db).ToString(CultureInfo.InvariantCulture) + L.T(" дБ") : L.T(C2Sub) + L.T(" · сейчас не работает");
             if (c2Row.Sub != c2sub) c2Row.SetSub(c2sub);
-            // 30.11, OTT: an older effect has none; otherwise what its squeeze does to each part now (+ pulled up, - pushed down)
-            string ottsub = !alive || !p.Ott || !p.On || !state.Attached ? OttSub
-                : m.Version < 15 ? "Обработчик старой сборки: «Плотность» заработает после перезапуска звука Windows"
-                : L.T(OttSub) + L.T(" · сейчас: ") + L.T("низ") + " " + Signed((int)Math.Round(m.OttGr[0]), L.T("дБ")) + ", " + L.T("середина") + " " + Signed((int)Math.Round(m.OttGr[1]), L.T("дБ")) + ", " + L.T("верх") + " " + Signed((int)Math.Round(m.OttGr[2]), L.T("дБ"));
-            if (ottRow.Sub != ottsub) ottRow.SetSub(ottsub);
 
             // 19.11: Nahimic's effects on this device, on (as installed) or taken out of its chain by the switch (AudioFx.SetNahimic)
             string nh = state.Nahimic ? "Идут до Red Tune и складываются с ним. Выключите, чтобы слышать только Red Tune: вернуть можно здесь же"
@@ -1287,13 +1247,12 @@ namespace RedTune
             cgraph.Feed(alive && p.On, alive ? (m.Version >= 16 ? m.CompIn : m.InPeak) : 0, alive ? m.OutPeak : 0, alive && p.Comp ? m.PartGr[band] : 0, alive && p.Limit ? m.LimDb : 0, alive ? m.PartLv[band] : -140);
             if (mic && cgraph2.Visible)
             {
-                // the second compressor: what it reads and takes off (version 7); its in and out from its own level
+                // 02.12 (the user: «они одинаковые»): the pre-compressor is fed as the main one is — its own peaks in and out
+                // (version 17), what each part reads and takes off; before, its in and out were made up from its level
                 int b2 = Math.Max(0, Math.Min(2, cgraph2.Band));
-                bool on2 = alive && p.On && p.Comp2 && m.Version >= 8;
-                float lv2 = on2 ? m.C2Lv[b2] : -140, gr2 = on2 ? m.C2Gr[b2] : 0;
-                float in2 = on2 && lv2 > -139 ? (float)Math.Pow(10, lv2 / 20) : 0, out2 = on2 && lv2 > -139 ? (float)Math.Pow(10, (lv2 + gr2 + p.C2Parts[b2].Makeup) / 20) : 0;
-                cgraph2.FeedBands(on2 ? m.C2Gr : null, on2 ? m.C2Lv : null);
-                cgraph2.Feed(on2 && lv2 > -139, in2, out2, gr2, 0, lv2);
+                bool new2 = m.Version >= 17;
+                cgraph2.FeedBands(alive && p.On && p.Comp2 ? m.C2Gr : null, alive && p.On && new2 ? m.C2Lv : null);
+                cgraph2.Feed(alive && p.On && new2, alive && new2 ? m.C2In : 0, alive && new2 ? m.C2Out : 0, alive && p.Comp2 ? m.C2Gr[b2] : 0, 0, alive && new2 ? m.C2Lv[b2] : -140);
             }
             if (fitOn) FitTick(m, alive);
             else if (mic && alive && p.On) After(m);

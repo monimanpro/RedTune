@@ -352,7 +352,7 @@ namespace RedTune
             back.Visible = Updater.Installed && !string.IsNullOrEmpty(prev) && prev != Updater.Current.ToString();
             if (back.Visible) Row("Прошлая версия", "Если новая версия работает хуже — вернёт ту, что стояла до обновления. Настройки, пресеты и кривые останутся", back);
             // 30.11 (the user: «за эти названия нас никто не вьебет?»): the trademarks the sound page's hints name
-            Row("Чужие названия", "1176 и LA-2A — товарные знаки Universal Audio, OTT — Xfer Records. Они упомянуты только для описания звучания; Red Tune с этими компаниями не связан");
+            Row("Чужие названия", "1176 и LA-2A — товарные знаки Universal Audio. Они упомянуты только для описания звучания; Red Tune с этой компанией не связан");
             // download (the newest release, or the one of the version to go back to), check, run the setup, close
             Action<Func<Updater.Info>> go = pick =>
             {

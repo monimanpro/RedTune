@@ -6,12 +6,13 @@
 #include <stdint.h>
 
 #define RTA_MAGIC   0x55415452u /* "RTAU" */
-#define RTA_LAYOUT  7u          /* 2 (19.11): the compressor in up to three parts with settings of their own; meters per part;
+#define RTA_LAYOUT  8u          /* 2 (19.11): the compressor in up to three parts with settings of their own; meters per part;
                                    3 (21.11): the de-esser's settings and meter, and spare words in both for what comes next;
                                    4 (21.11): the second compressor (microphones), and eight more spare words;
                                    5 (21.11): the second compressor in up to three parts, first in the chain, meters per part;
                                    6 (28.11): the resonance suppressor's settings and its picture in the meters;
-                                   7 (29.11): that picture is the cut itself, bin by bin (the meters are 640 bytes) */
+                                   7 (29.11): that picture is the cut itself, bin by bin (the meters are 640 bytes);
+                                   8 (02.12): the pre-compressor's peaks in and out, and six spare words (672 bytes) */
 #define RTA_SLOTS   16
 #define RTA_BANDS   12
 #define RTA_RING    4096        /* mono samples of the output, for the spectrum */
@@ -114,7 +115,8 @@ typedef struct RtaParams                                                        
        with the plain, part by part), time 10..400 % (the preset's attack and release scaled), in and out gain (dB),
        how much of the upward and of the downward squeeze 0..100 %; the parts' own gains in spare3's words below */
     float ottDepth, ottTime, ottInDb, ottOutDb, ottUp, ottDown;
-    float spare2[1];
+    float chrAmt;               /* 02.12 (in the word that was spare): how much of the FET / vari-mu model's own harmonics, 0..100 %
+                                   (the main compressor; shown on the page as a row of its own, besides the colour) */
     /* 28.11 (layout 6), the resonance suppressor (RTA_RESO): its sensitivity curve, six points written as bands (a
        kind of 1..5, the slope less one in bits 8..15; up = caught sooner and deeper there, a cut = left alone beyond
        it); the depth, the sharpness and the learned part 0..100; attack and release in ms */
@@ -122,10 +124,12 @@ typedef struct RtaParams                                                        
     float rsDepth, rsSharp, rsAttackMs, rsReleaseMs, rsLearn;
     float ottLowDb, ottMidDb, ottHighDb;    /* 30.11: OTT's parts' gains (L, M, H), dB, over the preset's own */
     float ottXo1, ottXo2;       /* 30.11 (the user: the parts' edges set too): OTT's crossovers, Hz; 0 = Xfer's 88.3 / 2500 */
-    float spare3[2];
+    uint32_t c2Mute;            /* 02.12 (in a word that was spare): listening to the pre-compressor's parts, as bits 0..2 of mute
+                                   for the main one (bit b = part b silent; never saved) */
+    float c2ChrAmt;             /* 02.12 (in the word that was spare): the same for the pre-compressor */
 } RtaParams;
 
-typedef struct RtaMeters                                                             /* 640 bytes, written by the effect */
+typedef struct RtaMeters                                                             /* 672 bytes, written by the effect */
 {
     uint32_t beat;              /* +1 on every block: the program sees the effect is alive */
     uint32_t rate, channels, frames;   /* frames: low 16 bits the last block's frames; 21.11 (version 4): high 16 bits the
@@ -150,6 +154,9 @@ typedef struct RtaMeters                                                        
     uint8_t rsCut[RTA_RSBINS];
     float ottGr[3];             /* 30.11 (version 15, in the words that were spare): what OTT's squeeze does to each part now,
                                    dB (+ pulled up, - pushed down; without the preset's gains), the mean of the last block */
+    float c2In, c2Out;          /* 02.12 (layout 8): the highest sample into and out of the pre-compressor lately, linear (as
+                                   inPeak / compIn: the page draws the pre-compressor with the same picture as the main one) */
+    float spareM[6];
 } RtaMeters;
 
 typedef struct RtaSlot

@@ -77,6 +77,7 @@ namespace RedTune
         // 19.11, listening to the bands on the page «Звук» (solo and mute): bit b = part b of the compressor is silent.
         // Not a setting: never saved, not part of a preset or of a step back; the page sets it before every write.
         public int Mute;
+        public int C2Mute;   // 02.12: the same for the pre-compressor's parts (RtaParams.c2Mute)
 
         // 21.11, the noise gate (microphones; native\apo: RTA_GATE, the three words after mute): under GateThr (dB) the
         // sound is turned down by GateRange (dB, <= 0) and comes back down over GateRelease (ms) after a 150 ms hold
@@ -146,6 +147,9 @@ namespace RedTune
         public bool ColorAuto = true;
         public int ColorType;
         public float ColorAmt = 50;
+        // 02.12 (the user: the models' own harmonics shown, not hidden — a second one beside the colour): how much of the
+        // FET-76 / Vari-Mu model's own harmonics, 0..100 % (100 = as they always were), for the compressor and the pre-compressor
+        public float ChrAmt = 100, C2ChrAmt = 100;
         // 30.11 (the characters named by their boxes): clean none; 1176 transistor; LA-2A tube (its 12AX7 / 12BH7 / 6AQ5);
         // vari-mu transformer (the Fairchild's and the Manley's big iron)
         public static readonly int[] ColorOfChar = { 0, 2, 1, 4 };
@@ -172,13 +176,7 @@ namespace RedTune
         public bool LowCut;
         public float LowCutHz = 80;
         public int LowCutSlope = 2;   // 29.11 (the user: «какой уровень среза… давай добавим несколько настроек»): 1..4 = 12..48 dB/oct
-        // 30.11 (the user: «го», after Xfer OTT): OTT right before the limiter (RTA_OTT), output devices and microphones:
-        // three parts (88.3 Hz, 2.5 kHz), each pushed down above and pulled up below thresholds of Ableton's preset «OTT»
-        // (native\apo\rtdsp.h). The knobs are Xfer's: depth (%), time (% of the preset's attack and release), in and out
-        // (dB), how much upward and downward squeeze (%), the parts' own gains L / M / H (dB)
-        public bool Ott;
-        public float OttDepth = 100, OttTime = 100, OttIn, OttOut, OttUp = 100, OttDown = 100, OttLow, OttMid, OttHigh;
-        public float OttXo1 = 88.3f, OttXo2 = 2500;   // 30.11 (the user: the parts' edges set too): Xfer's unless moved
+        // (02.12: «Плотность», the OTT-style effect of 30.11, is gone on the user's word; its words in older lines are skipped)
 
         // 29.11 (the user: «давай определимся с цепочкой»): microphones run in the order low cut -> gate -> equalizer ->
         // de-esser -> second compressor -> compressor -> limiter (RTA_MICCHAIN). Settings written for the order of
@@ -310,16 +308,13 @@ namespace RedTune
             sb.Append(" rs=").Append(Reso ? 1 : 0).Append(" rsd=").Append(F(ResoDepth)).Append(" rss=").Append(F(ResoSharp)).Append(" rsa=").Append(F(ResoAttack)).Append(" rsr=").Append(F(ResoRelease)).Append(" rsl=").Append(ResoLearn ? 100 : 0);
             foreach (var b in ResoPts) sb.Append(" rsp=").Append(b.Type).Append(',').Append(F(b.Freq)).Append(',').Append(F(b.Gain)).Append(',').Append(F(b.Q)).Append(',').Append(b.Slope);
             sb.Append(" ds=").Append(DeEss ? 1 : 0).Append(" dshz=").Append(F(DeEssHz)).Append(" dsthr=").Append(F(DeEssThr)).Append(" dsrange=").Append(F(DeEssRange)).Append(" dshz2=").Append(F(DeEssHz2));
-            sb.Append(" cch=").Append(CompChar).Append(" cauto=").Append(ColorAuto ? 1 : 0).Append(" ctype=").Append(ColorType).Append(" camt=").Append(F(ColorAmt));
+            sb.Append(" cch=").Append(CompChar).Append(" cauto=").Append(ColorAuto ? 1 : 0).Append(" ctype=").Append(ColorType).Append(" camt=").Append(F(ColorAmt)).Append(" chra=").Append(F(ChrAmt));
             sb.Append(" c2=").Append(Comp2 ? 1 : 0).Append(" c2thr=").Append(F(C2Thr)).Append(" c2ratio=").Append(F(C2Ratio)).Append(" c2att=").Append(F(C2Att)).Append(" c2rel=").Append(F(C2Rel))
-              .Append(" c2knee=").Append(F(C2Knee)).Append(" c2mk=").Append(F(C2Mk)).Append(" c2mix=").Append(F(C2Mix)).Append(" c2ch=").Append(C2Char);
+              .Append(" c2knee=").Append(F(C2Knee)).Append(" c2mk=").Append(F(C2Mk)).Append(" c2mix=").Append(F(C2Mix)).Append(" c2ch=").Append(C2Char).Append(" c2chra=").Append(F(C2ChrAmt));
             sb.Append(" c2p2=").Append(C2Parts[1]).Append(" c2p3=").Append(C2Parts[2]);
             if (C2Split > 0) sb.Append(" c2xo=").Append(F(C2Split));
             if (C2Split > 0 && C2Split2 > 0) sb.Append(" c2xo2=").Append(F(C2Split2));
             sb.Append(" lc=").Append(LowCut ? 1 : 0).Append(" lchz=").Append(F(LowCutHz)).Append(" lcs=").Append(LowCutSlope);
-            sb.Append(" ott=").Append(Ott ? 1 : 0).Append(" ottd=").Append(F(OttDepth)).Append(" ottt=").Append(F(OttTime)).Append(" otti=").Append(F(OttIn)).Append(" otto=").Append(F(OttOut))
-              .Append(" ottu=").Append(F(OttUp)).Append(" ottdn=").Append(F(OttDown)).Append(" ottl=").Append(F(OttLow)).Append(" ottm=").Append(F(OttMid)).Append(" otth=").Append(F(OttHigh))
-              .Append(" ottx1=").Append(F(OttXo1)).Append(" ottx2=").Append(F(OttXo2));
             // the settings of the upper parts: kept also while they are not at work, so a choice of three parts is not lost by trying one
             sb.Append(" p2=").Append(Parts[1]).Append(" p3=").Append(Parts[2]);
             foreach (var b in Bands)
@@ -378,13 +373,10 @@ namespace RedTune
                     case "tn": p.Tone = false; break; /* 30.11: «Тембр» removed (the user): an older line keeps it off */ case "tns": p.ToneAmount = f; break;
                     case "rs": p.Reso = f != 0; break; case "rsd": p.ResoDepth = f; break; case "rss": p.ResoSharp = f; break; case "rsa": p.ResoAttack = f; break; case "rsr": p.ResoRelease = f; break; case "rsl": p.ResoLearn = f > 0; break;
                     case "ds": p.DeEss = f != 0; break; case "dshz": p.DeEssHz = f; break; case "dsthr": p.DeEssThr = f; break; case "dsrange": p.DeEssRange = f; break; case "dshz2": p.DeEssHz2 = f; break;
-                    case "cch": p.CompChar = (int)f; break; case "cauto": p.ColorAuto = f != 0; break; case "ctype": p.ColorType = (int)f; break; case "camt": p.ColorAmt = f; break;
+                    case "cch": p.CompChar = (int)f; break; case "cauto": p.ColorAuto = f != 0; break; case "ctype": p.ColorType = (int)f; break; case "camt": p.ColorAmt = f; break; case "chra": p.ChrAmt = f; break; case "c2chra": p.C2ChrAmt = f; break;
                     case "c2": p.Comp2 = f != 0; break; case "c2thr": p.C2Thr = f; break; case "c2ratio": p.C2Ratio = f; break; case "c2att": p.C2Att = f; break;
                     case "c2rel": p.C2Rel = f; break; case "c2knee": p.C2Knee = f; break; case "c2mk": p.C2Mk = f; break; case "c2mix": p.C2Mix = f; break; case "c2xo": p.C2Split = f; break; case "c2xo2": p.C2Split2 = f; break; case "c2ch": p.C2Char = (int)f; break;
                     case "lc": p.LowCut = f != 0; break; case "lchz": p.LowCutHz = f; break; case "lcs": p.LowCutSlope = (int)f; break;
-                    case "ott": p.Ott = f != 0; break; case "ottd": p.OttDepth = f; break; case "ottt": p.OttTime = f; break; case "otti": p.OttIn = f; break; case "otto": p.OttOut = f; break;
-                    case "ottu": p.OttUp = f; break; case "ottdn": p.OttDown = f; break; case "ottl": p.OttLow = f; break; case "ottm": p.OttMid = f; break; case "otth": p.OttHigh = f; break;
-                    case "ottx1": p.OttXo1 = f; break; case "ottx2": p.OttXo2 = f; break;
                 }
             }
             // settings written before the parts had their own (19.11): every part as the first, which is what they did then
@@ -417,7 +409,7 @@ namespace RedTune
             Tone = false; // 30.11: «Тембр» removed: it pulled a bright microphone towards dark studio voices
             DeEssHz = Clamp(DeEssHz, 2000, 16000); DeEssThr = Clamp(DeEssThr, -40, 0); DeEssRange = Clamp(DeEssRange, -24, 0);
             DeEssHz2 = Clamp(DeEssHz2, DeEssHz * 1.25f, 20000);
-            CompChar = Math.Max(0, Math.Min(3, CompChar)); ColorType = Math.Max(0, Math.Min(4, ColorType)); ColorAmt = Clamp(ColorAmt, 0, 100);
+            CompChar = Math.Max(0, Math.Min(3, CompChar)); ColorType = Math.Max(0, Math.Min(4, ColorType)); ColorAmt = Clamp(ColorAmt, 0, 100); ChrAmt = Clamp(ChrAmt, 0, 100); C2ChrAmt = Clamp(C2ChrAmt, 0, 100);
             foreach (var q in C2Parts)
             {
                 q.Thr = Clamp(q.Thr, -60, 0); q.Ratio = Clamp(q.Ratio, 1, 30); q.Attack = Clamp(q.Attack, 0.1f, 300); q.Release = Clamp(q.Release, 5, 3000);
@@ -429,11 +421,6 @@ namespace RedTune
             Boxes.Snap(CompChar, Parts); Boxes.Snap(C2Char, C2Parts);   // 30.11: the 1176's ratios 4 / 8 / 12 / 20, the LA-2A's Compress / Limit
             LowCutHz = LowCutHz > 0 ? Clamp(LowCutHz, 20, 400) : 80;
             if (LowCutSlope < 1 || LowCutSlope > 4) LowCutSlope = 2;
-            OttDepth = Clamp(OttDepth, 0, 100); OttTime = Clamp(OttTime, 10, 400); OttIn = Clamp(OttIn, -24, 24); OttOut = Clamp(OttOut, -24, 24);
-            OttUp = Clamp(OttUp, 0, 100); OttDown = Clamp(OttDown, 0, 100); OttLow = Clamp(OttLow, -24, 24); OttMid = Clamp(OttMid, -24, 24); OttHigh = Clamp(OttHigh, -24, 24);
-            OttXo1 = OttXo1 > 0 ? Clamp(OttXo1, 30, 1000) : 88.3f; OttXo2 = OttXo2 > 0 ? Clamp(OttXo2, 200, 12000) : 2500;   // as the effect's rtd_sanitize
-            if (OttXo2 < OttXo1 * 2) OttXo2 = Math.Min(12000, OttXo1 * 2);
-            if (OttXo1 > OttXo2 / 2) OttXo1 = OttXo2 / 2;
             ResoDepth = Clamp(ResoDepth, 0, 100); ResoSharp = Clamp(ResoSharp, 0, 100); ResoAttack = Clamp(ResoAttack, 0, 200); ResoRelease = Clamp(ResoRelease, 10, 1000);
             foreach (var b in ResoPts) { b.Freq = Clamp(b.Freq, 100, 20000); b.Gain = b.HasGain ? Clamp(b.Gain, -24, 24) : 0; b.Q = Clamp(b.Q, 0.2f, 12); }
         }
@@ -457,8 +444,8 @@ namespace RedTune
         // scale), dB >= 0: all of it (the deepest lately) and the learned part of it
         public float[] RsCut = new float[SoundParams.ResoBins];
         public static double RsBinHz(double bin) { return bin * 48000.0 / 1024; }
-        public float[] OttGr = new float[3];   // 30.11 (version 15): what OTT's squeeze does to each part now, dB (+ up, - down)
         public float ToneLo; // 28.11: what the tone's answer does now, dB, under 280 Hz (version 11; 0 while off)
+        public float C2In, C2Out; // 02.12 (version 17, layout 8): the highest sample into and out of the pre-compressor lately, linear
         public float CompIn; // 02.12 (version 16, the word that was the tone's top): the highest sample that came into the compressor lately, linear
         public float Room;   // 21.11: the room's reverb time the reverb remover hears, s (version 4; 0 while off or not heard yet)
         public float DsDb;   // 21.11: what the de-esser takes off the top, dB (<= 0; version 6, layout 3)
@@ -491,11 +478,11 @@ namespace RedTune
         const string OwnKey = @"SOFTWARE\RedTune\Audio"; // what Attach created, to take exactly that away again
 
         // ---- the shared file (native\apo\shared.h) ----
-        const uint Magic = 0x55415452, Layout = 7;   // 3 (21.11): the de-esser, spare words; 4, 5: the second compressor; 6 (28.11): the resonance suppressor; 7 (29.11): its cut bin by bin in the meters (native\apo\shared.h)
+        const uint Magic = 0x55415452, Layout = 8;   /* 02.12: 8 = the pre-compressor's peaks in and out, the meters 672 bytes */   // 3 (21.11): the de-esser, spare words; 4, 5: the second compressor; 6 (28.11): the resonance suppressor; 7 (29.11): its cut bin by bin in the meters (native\apo\shared.h)
         const int Slots = 16, MaxBands = 12, Ring = 4096;
         // layout 2 (19.11): the settings 304 bytes (the compressor's parts), the meters 80 (per part)
         // layout 6 (28.11): the settings 600 bytes, the meters 256
-        const int Header = 64, SlotSize = 17648, OffSeq = 16, OffParams = 24, OffMeters = 624, OffRing = 1264, Total = Header + Slots * SlotSize;
+        const int Header = 64, SlotSize = 17680, OffSeq = 16, OffParams = 24, OffMeters = 624, OffRing = 1296, Total = Header + Slots * SlotSize;
 
         public static string SharedPath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "RedTune", "audio.bin"); } }
         public static string SettingsPath { get { return Path.Combine(Store.DataDir, "sound.txt"); } }
@@ -624,9 +611,11 @@ namespace RedTune
                 byte* s = Slot(id, create); if (s == null) return false;
                 Interlocked.Increment(ref *(int*)(s + OffSeq)); // odd: being written
                 byte* p = s + OffParams;
-                *(uint*)p = (sp.On ? 1u : 0) | (sp.Eq ? 2u : 0) | (sp.Comp ? 4u : 0) | (sp.Limit ? 8u : 0) | (sp.Gate ? 16u : 0) | (sp.Denoise ? 32u : 0) | (sp.Dereverb ? 64u : 0) | (sp.Denoise && sp.DenoiseModel == 1 ? 128u : 0) | (sp.Denoise && sp.DenoiseModel == 2 ? 1024u : 0) | (sp.Dereverb && sp.DereverbModel == 1 ? 2048u : 0) | (sp.Tone && IsCapture(id) ? 4096u : 0) | (sp.DeEss && IsCapture(id) ? 256u : 0) | (sp.Comp2 && IsCapture(id) ? 512u : 0)
+                // 02.12 (the user: «они только для микрофона»): the gate, the denoiser and the room go to microphones only, as the
+                // de-esser, the pre-compressor and the low cut did; an output device's line could hold them switched on unseen
+                *(uint*)p = (sp.On ? 1u : 0) | (sp.Eq ? 2u : 0) | (sp.Comp ? 4u : 0) | (sp.Limit ? 8u : 0) | (sp.Gate && IsCapture(id) ? 16u : 0) | (sp.Denoise && IsCapture(id) ? 32u : 0) | (sp.Dereverb && IsCapture(id) ? 64u : 0) | (sp.Denoise && sp.DenoiseModel == 1 && IsCapture(id) ? 128u : 0) | (sp.Denoise && sp.DenoiseModel == 2 && IsCapture(id) ? 1024u : 0) | (sp.Dereverb && sp.DereverbModel == 1 && IsCapture(id) ? 2048u : 0) | (sp.Tone && IsCapture(id) ? 4096u : 0) | (sp.DeEss && IsCapture(id) ? 256u : 0) | (sp.Comp2 && IsCapture(id) ? 512u : 0)
                     | (sp.Reso && IsCapture(id) ? 8192u : 0) | (sp.Reso && sp.ResoListen && IsCapture(id) ? 16384u : 0)
-                    | (sp.LowCut && IsCapture(id) ? 32768u : 0) | (IsCapture(id) ? 65536u : 0) | (sp.DeEss && sp.DeEssListen && IsCapture(id) ? 131072u : 0) | (sp.Ott ? 262144u : 0);   // 29.11: the low cut; every microphone runs in the microphone's order (RTA_MICCHAIN)
+                    | (sp.LowCut && IsCapture(id) ? 32768u : 0) | (IsCapture(id) ? 65536u : 0) | (sp.DeEss && sp.DeEssListen && IsCapture(id) ? 131072u : 0);   // 29.11: the low cut; every microphone runs in the microphone's order (RTA_MICCHAIN)
                   // 21.11 (the user): the de-esser is the microphone's only; 28.11: the resonance suppressor too
                 *(float*)(p + 4) = sp.Preamp;
                 for (int i = 0; i < MaxBands; i++)
@@ -654,7 +643,7 @@ namespace RedTune
                 }
                 c[52] = sp.C2Split; c[53] = sp.C2Split2; c[54] = sp.C2Mix; c[55] = sp.C2Char;
                 c[56] = sp.LowCutSlope;   // RtaParams.lowCutSlope
-                c[57] = sp.OttDepth; c[58] = sp.OttTime; c[59] = sp.OttIn; c[60] = sp.OttOut; c[61] = sp.OttUp; c[62] = sp.OttDown; c[63] = 0;   // 30.11: OTT (RtaParams.ottDepth .. ottDown)
+                for (int k = 57; k < 63; k++) c[k] = 0; c[63] = sp.ChrAmt;   // (57..62: the words of the gone «Плотность»); 02.12: RtaParams.chrAmt (the word that was spare2)
                 for (int i = 0; i < SoundParams.ResoCount; i++)   // 28.11 (layout 6): the resonance suppressor's curve (RtaParams.rsPts) and its five numbers
                 {
                     byte* b = (byte*)(c + 64) + i * 16; var pt = i < sp.ResoPts.Count ? sp.ResoPts[i] : null;
@@ -662,9 +651,8 @@ namespace RedTune
                     *(float*)(b + 4) = pt == null ? 1000f : pt.Freq; *(float*)(b + 8) = pt == null || !pt.HasGain ? 0f : pt.Gain; *(float*)(b + 12) = pt == null ? 1f : pt.Q;
                 }
                 c[88] = sp.ResoDepth; c[89] = sp.ResoSharp; c[90] = sp.ResoAttack; c[91] = sp.ResoRelease; c[92] = sp.ResoLearn ? 100 : 0;
-                c[93] = sp.OttLow; c[94] = sp.OttMid; c[95] = sp.OttHigh;   // 30.11: OTT's parts' gains (RtaParams.ottLowDb .. ottHighDb)
-                c[96] = sp.OttXo1; c[97] = sp.OttXo2;   // ...and its crossovers (RtaParams.ottXo1 / ottXo2)
-                for (int k = 98; k < 100; k++) c[k] = 0;
+                for (int k = 93; k < 98; k++) c[k] = 0;   // (the words of the gone «Плотность»)
+                *(uint*)(c + 98) = (uint)(sp.C2Mute & 7); c[99] = sp.C2ChrAmt;   // 02.12: RtaParams.c2ChrAmt (the word that was spare3)   // 02.12: listening to the pre-compressor's parts (RtaParams.c2Mute)
                 Interlocked.Increment(ref *(int*)(s + OffSeq));
                 return true;
             }
@@ -693,7 +681,7 @@ namespace RedTune
                 };
                 for (int k = 0; k < 3; k++) { sm.PartGr[k] = *(float*)(m + 48 + k * 4); sm.PartLv[k] = *(float*)(m + 60 + k * 4); }
                 for (int k = 0; k < SoundParams.ResoBins; k++) sm.RsCut[k] = m[116 + k] * 0.1f;
-                for (int k = 0; k < 3; k++) sm.OttGr[k] = *(float*)(m + 116 + SoundParams.ResoBins + k * 4);   // 30.11 (version 15): RtaMeters.ottGr
+                sm.C2In = *(float*)(m + 128 + SoundParams.ResoBins); sm.C2Out = *(float*)(m + 132 + SoundParams.ResoBins);   // 02.12 (layout 8): RtaMeters.c2In / c2Out
                 return sm;
             }
         }

@@ -416,7 +416,7 @@ w	6a6e511d	 · escuchando la voz…
 w	ae193165	 · ahora: graves 
 w	5308e692	 dB, agudos 
 w	d72990cd	Resonancias
-w	736ed0ad	Baja por sí solo lo que sobresale de la voz como un pico estrecho: el timbre metálico del micrófono y de la sala, las notas ásperas
+w	30d6ee20	Baja solo las frecuencias más fuertes que sus vecinas a ambos lados, exactamente lo que sobresalen; fuerza: qué parte de eso quitar
 w	0dd9e62c	Recuerda lo que sobresale siempre en la misma frecuencia y lo quita de forma permanente
 w	e7d2a843	Con cuánta antelación y profundidad se aprieta lo que sobresale: más es más uniforme, pero la voz pierde brillo
 w	03358ca6	Nitidez
@@ -442,7 +442,7 @@ w	9d3244f6	Retorno
 w	756e0c76	El supresor de resonancias está apagado
 w	a2c60d57	Ataque: en cuánto tiempo el corte gana profundidad cuando suena una resonancia
 w	23f37a3e	Retorno: en cuánto tiempo el corte se suelta cuando la resonancia se apaga
-w	2585ea9b	Punto arriba: lo que sobresale ahí se baja con más fuerza; abajo: con menos; más allá de un corte no se toca nada. Arriba se ve lo que se recorta ahora
+w	9b6b5f43	Un punto arriba: nota también las subidas pequeñas; abajo: solo las grandes; más allá de un corte no se toca nada. Arriba: lo que se corta ahora
 w	34e84ab8	 · aún no ha encontrado nada permanente
 w	80b1e5c1	 · encontró: 
 w	73ea02f5	Pódcast
@@ -479,6 +479,10 @@ w	578d3b66	ancha
 w	27244899	Carácter
 w	36b56552	Color
 w	0c01a6d2	Intensidad del color
+w	354c2f8f	Armónicos del carácter
+w	a0450f17	Armónicos del carácter del precompresor
+w	dbc53dce	Armónicos propios del FET-76: el 2.º, crece con la compresión. Aparte del color
+w	c4de77ca	Armónicos propios del Vari-Mu: sobre todo el 3.º, de las válvulas, crece con la compresión. Aparte del color
 w	2ba532be	Cuanto más fuerte el sonido, más color; funciona junto con el compresor
 w	1dda651d	Limpio
 w	31dd0d20	FET
@@ -2506,7 +2510,7 @@ f	3c2ef643	4, 8, 12 o 20 a 1, como los botones del 1176
 f	b899f04f	Cuanto más, más comprime
 f	51509806	Compress — suave (unos 3:1), Limit — duro
 f	71f9c12e	Nombres de otras empresas
-f	7a0ee489	1176 y LA-2A son marcas de Universal Audio, OTT es de Xfer Records. Se nombran solo para describir el sonido; Red Tune no está vinculado a estas empresas
+f	e97bd0fb	1176 y LA-2A son marcas de Universal Audio. Se nombran solo para describir el sonido; Red Tune no está vinculado a esta empresa
 f	1536a561	FET-76 (al estilo del 1176): rápido y denso, atrapa los picos al instante, ensucia un poco cuando comprime fuerte
 f	e99845ef	Opto-2A (al estilo del LA-2A, óptica y válvulas): suave y fluido, para la voz; libera en dos etapas
 f	6ed9c4a5	Vari-Mu (comprimen las válvulas): el más suave, apenas comprime el sonido bajo, la compresión crece con el nivel

@@ -88,14 +88,8 @@
 //   left an image of a high tone that the saturation mixed back into the hearing; a 97-tap filter down) so new harmonics
 //   above the top do not fold back; off, the sound goes through a plain delay of the same 28 samples, and the untouched
 //   sound for the on/off glide is delayed alike (also on the idle path), so the effect is always 28 samples later.
-// 30.11, OTT (the user: «го», after Xfer OTT, itself Ableton's Multiband Dynamics preset «OTT»): right before the
-//   limiter, the sound in three parts (Linkwitz-Riley at 88.3 Hz and 2.5 kHz), each part's peak over all channels
-//   followed with the preset's attack and release (bass 47.8 / 282 ms, middle 22.4 / 282, top 13.5 / 132; «Time»
-//   scales them), the preset's 5.2 dB in; above "Above" (-33.8 / -30.2 / -35.5 dB) it is pushed down at 66.7:1 /
-//   66.7:1 / no limit, below "Below" (-40.8 / -41.8 / -40.8 dB) pulled up at 4.17:1 (at most 30 dB), then the preset's
-//   gains (+10.3 / +5.7 / +10.3 dB) and the user's L/M/H; «Вверх» / «Вниз» scale the two squeezes, «Глубина» mixes each
-//   part's processed sound with its plain sound, «Вход» drives the squeeze, «Выход» the whole. The preset's numbers as
-//   published for it (not by Ableton); detection by peak.
+// (02.12: «Плотность», the OTT-style stage of 30.11 right before the limiter, is gone on the user's word: «убери нахуй
+//   этот эффект». Its words in RtaParams and its meters stay unused, the flag RTA_OTT is ignored.)
 #pragma once
 #include <math.h>
 #include <string.h>
@@ -131,20 +125,10 @@
 #define RTD_LMERGE  0.0015      /* ...crossings closer than this (s) are one crest */
 #define RTD_LLONG   0.003       /* ...a crest that lasts longer (s) is a loud tone: held too */
 #define RTD_LRUN    3           /* ...crests at even gaps before it holds */
-#define RTD_OTTXO1  88.3        /* 30.11, OTT: its crossovers, Hz (Xfer's, where they stand unless moved: ottXo1 / ottXo2) */
-#define RTD_OTTXO2  2500.0
-#define RTD_OTTIN   5.2         /* ...the preset's gain into each part, dB */
-#define RTD_OTTUPMAX 30.0       /* ...the most the upward squeeze may lift a part, dB (silence stays silence either way) */
-/* ...the preset's numbers per part (the bass, the middle, the top): the downward threshold and ratio ("Above"), the
-   upward threshold ("Below", ratio 4.17 everywhere), attack and release in ms, the gain after, dB */
-static const double rtd_ottTA[3] = { -33.8, -30.2, -35.5 }, rtd_ottRA[3] = { 66.7, 66.7, 1e9 };
-static const double rtd_ottTB[3] = { -40.8, -41.8, -40.8 }, rtd_ottRB = 4.17;
-static const double rtd_ottAt[3] = { 47.8, 22.4, 13.5 }, rtd_ottRe[3] = { 282, 282, 132 }, rtd_ottMk[3] = { 10.3, 5.7, 10.3 };
 #define RTD_WIN     960         /* the compressor's level: mean power of the last 20 ms (samples at 48 kHz) */
 #define RTD_MAXWIN  4096
 #define RTD_AHEAD   480         /* the compressor's look-ahead: the sound is 10 ms late against the level */
 #define RTD_MAXAHEAD 2048
-#define RTD_BASSROOM 2.0        /* dB the bass part stays under the limiter's ceiling */
 #define RTD_GHOLD   0.150       /* 21.11, the gate: seconds it stays open after the sound went under the threshold */
 #define RTD_GHYST   3.0         /* ...dB under the threshold the sound must fall before it starts closing */
 #define RTD_GATT    0.001       /* ...seconds to open (the detector reads the sound 10 ms ahead, so it is open in time) */
@@ -259,7 +243,7 @@ static inline void rtd_sanitize(RtaParams* p, double rate)
     p->c2Mix = rtd_clamp(p->c2Mix, 0.f, 100.f, 100.f);
     p->c2Char = (float)(int)rtd_clamp(p->c2Char, 0.f, 3.f, 2.f);
     { int n = p->lowCutSlope == p->lowCutSlope ? (int)p->lowCutSlope : 0; p->lowCutSlope = (float)(n < 1 || n > RTD_SLOPES ? 2 : n); }
-    for (int i = 0; i < (int)(sizeof(p->spare2) / sizeof(p->spare2[0])); i++) p->spare2[i] = 0;   /* 30.11: by its size (OTT took words of it) */
+    p->chrAmt = rtd_clamp(p->chrAmt, 0.f, 100.f, 100.f);   /* 02.12: in the word that was spare2 */
     /* 28.11, the resonance suppressor: settings written before it (all zero) get its defaults */
     if (!(p->rsPts[0].freq > 0))
     {
@@ -276,16 +260,10 @@ static inline void rtd_sanitize(RtaParams* p, double rate)
     p->rsDepth = rtd_clamp(p->rsDepth, 0.f, 100.f, 50.f); p->rsSharp = rtd_clamp(p->rsSharp, 0.f, 100.f, 50.f);
     p->rsAttackMs = rtd_clamp(p->rsAttackMs, 0.f, 200.f, 10.f); p->rsReleaseMs = rtd_clamp(p->rsReleaseMs, 10.f, 1000.f, 120.f);
     p->rsLearn = rtd_clamp(p->rsLearn, 0.f, 100.f, 100.f);
-    /* 30.11, OTT: a program that does not know it leaves the words 0 (and the flag off) */
-    p->ottDepth = rtd_clamp(p->ottDepth, 0.f, 100.f, 0.f); p->ottTime = p->ottTime > 0 ? rtd_clamp(p->ottTime, 10.f, 400.f, 100.f) : 100.f;
-    p->ottInDb = rtd_clamp(p->ottInDb, -24.f, 24.f, 0.f); p->ottOutDb = rtd_clamp(p->ottOutDb, -24.f, 24.f, 0.f);
-    p->ottUp = rtd_clamp(p->ottUp, 0.f, 100.f, 0.f); p->ottDown = rtd_clamp(p->ottDown, 0.f, 100.f, 0.f);
-    p->ottXo1 = p->ottXo1 > 0 ? rtd_clamp(p->ottXo1, 30.f, 1000.f, (float)RTD_OTTXO1) : (float)RTD_OTTXO1;
-    p->ottXo2 = p->ottXo2 > 0 ? rtd_clamp(p->ottXo2, 200.f, 12000.f, (float)RTD_OTTXO2) : (float)RTD_OTTXO2;
-    if (p->ottXo2 < p->ottXo1 * 2) p->ottXo2 = p->ottXo1 * 2 > 12000.f ? 12000.f : p->ottXo1 * 2;
-    if (p->ottXo1 > p->ottXo2 / 2) p->ottXo1 = p->ottXo2 / 2;
-    p->ottLowDb = rtd_clamp(p->ottLowDb, -24.f, 24.f, 0.f); p->ottMidDb = rtd_clamp(p->ottMidDb, -24.f, 24.f, 0.f); p->ottHighDb = rtd_clamp(p->ottHighDb, -24.f, 24.f, 0.f);
-    for (int i = 0; i < (int)(sizeof(p->spare3) / sizeof(p->spare3[0])); i++) p->spare3[i] = 0;   /* 30.11: by its size (OTT took words of it) */
+    /* (02.12: the words of the gone «Плотность», unused) */
+    p->ottDepth = p->ottTime = p->ottInDb = p->ottOutDb = p->ottUp = p->ottDown = 0; p->ottLowDb = p->ottMidDb = p->ottHighDb = 0; p->ottXo1 = p->ottXo2 = 0;
+    p->flags &= ~RTA_OTT;
+    p->c2ChrAmt = rtd_clamp(p->c2ChrAmt, 0.f, 100.f, 100.f);   /* 02.12: in the word that was spare3 */
 }
 
 /* 21.11: the gain (dB, <= 0) a level asks of a compressor of a character: threshold, slope (1/ratio - 1), knee (dB);
@@ -428,6 +406,366 @@ static inline void rtd_xo(RtdXo* x, double hz, double rate)
     x->k = 1.4142135623730951; x->a1 = 1.0 / (1.0 + g * (g + x->k)); x->a2 = g * x->a1; x->a3 = g * x->a2;
 }
 
+/* one channel's sample through a crossover: the half under the split and the half above it */
+static inline void rtd_cross(const RtdXo& q, double st[3][RTD_MAXCH][2], int c, double x, double* lo, double* hi)
+{
+    const double xa1 = q.a1, xa2 = q.a2, xa3 = q.a3, xk = q.k;
+    double v3 = x - st[0][c][1], v1 = xa1 * st[0][c][0] + xa2 * v3, v2 = st[0][c][1] + xa2 * st[0][c][0] + xa3 * v3;
+    st[0][c][0] = 2 * v1 - st[0][c][0]; st[0][c][1] = 2 * v2 - st[0][c][1];
+    double l = v2, h = x - xk * v1 - v2;
+    v3 = l - st[1][c][1]; v1 = xa1 * st[1][c][0] + xa2 * v3; v2 = st[1][c][1] + xa2 * st[1][c][0] + xa3 * v3;
+    st[1][c][0] = 2 * v1 - st[1][c][0]; st[1][c][1] = 2 * v2 - st[1][c][1];
+    *lo = v2;
+    v3 = h - st[2][c][1]; v1 = xa1 * st[2][c][0] + xa2 * v3; v2 = st[2][c][1] + xa2 * st[2][c][0] + xa3 * v3;
+    st[2][c][0] = 2 * v1 - st[2][c][0]; st[2][c][1] = 2 * v2 - st[2][c][1];
+    *hi = h - xk * v1 - v2;
+}
+
+/* 02.12 (the user: «тут с виду два одинаковых компрессора, просто первый идёт первым и второй вторым … они
+   одинаковые»): ONE compressor, used twice — the pre-compressor (RTA_COMP2: c2b, c2Split, c2Split2, c2Mix, c2Char,
+   listening bits in c2Mute) and the main one (RTA_COMP: thrDb .. makeupDb and cb, splitHz, split2Hz, mixPct,
+   compChar, listening bits 0..2 of mute). Until 02.12 the pre-compressor was a lighter copy written apart on 21.11
+   (no look-ahead, its level smoothed another way, no listening to its parts, no bass cap, its settings gliding
+   another way); now both are this, and the page draws both with the same picture.
+   What it does: each part's peak (the highest sample of all channels) asks for a gain by the curve, and the gain goes
+   there at the attack and comes back at the release as the dials say (the clean character), or the FET / optical /
+   vari-mu model follows that peak its own way. 02.12 (the user: «разве запрос не был просто сделать компрессор?»):
+   until then the clean character read the mean power of the last 20 ms on a sound held back 10 ms for it (copied 19.11
+   from Nahimic's stabilizer), so an attack under ~10 ms on the dial did next to nothing; and the FET and vari-mu
+   models put harmonics of their own on the sound besides the colour. Both gone: a plain compressor, the harmonics
+   only from the colour (its kind and strength on the page). */
+struct RtdCompIn                    /* what one compressor works by, taken from the settings each chunk */
+{
+    RtaCompBand part[3];            /* [0] the bass (or the whole sound in one part), [1] the middle, [2] the top */
+    float splitHz, split2Hz, mixPct;
+    int chr; bool on; uint32_t mute;   /* mute: listening, bit b = part b silent */
+    float chrAmt;                   /* 02.12: how much of the FET / vari-mu model's own harmonics, 0..100 % (a row of its own on the page) */
+};
+
+struct RtdComp
+{
+    double rate; int ch;
+    RtdCompIn s;                    /* this chunk's settings */
+    double lvW, lvL, lvH, lvM, lvT;  /* this chunk: the highest peak of the whole sound and of each part (linear), for the meters */
+    /* the parts: one crossover set on the sound; with three parts the bass half passes the second crossover too (its two
+       outputs added back), so the three still add up to the whole sound, see the head of the file */
+    bool split, three, splitTo, threeTo; float xoHz, xo2Hz; RtdXo xo1, xo2;
+    double xw[3][RTD_MAXCH][2], xw2[3][RTD_MAXCH][2], xwa[3][RTD_MAXCH][2];
+    double env, envL, envH, envM, envT, xoMix, m3, compMix;
+    double aud[3];                  /* how much of each part goes out (listening), gliding */
+    /* (02.12: the bass part's own ceiling, copied 19.11 from Nahimic — the bass held 2 dB under the limiter's ceiling
+       whatever its curve said, shown nowhere on the page — is gone on the user's word: the compressor does what its
+       curve shows, and what is still over the ceiling is the limiter's) */
+    int chr, chrWas; double cAtt[3], cRel[3], aRel[3], opF[5], opS[5], opM[5];
+    RtdChr chS[5]; double fAt[3], fRe[3], oAt[3];
+    double mk[3], mkTo[3], mkD[3], mixv, mixTo, mixD;
+    double thr[3], slope[3], knee[3];
+    double opRelF, opMemA, panUp, panDn, fMemUp, fMemDn, fdA;
+    double fdX[RTD_MAXCH], fdY[RTD_MAXCH];   /* the models' harmonics: their DC blocker per channel */
+    /* this chunk: the deepest gain of each part and of all, the highest sample in and out */
+    double bg[3], grLow; float pin, pout; bool bad;
+    /* the meters (as RtDsp's: peaks fall back in ~0.3 s, the gains come back as fast) */
+    float inPeak, outPeak, grMin, bandGr[3], bandLv[3];
+
+    void Init(double r, int c)
+    {
+        memset(this, 0, sizeof(*this));
+        rate = r; ch = c;
+        opRelF = 1.0 - exp(-1.0 / (0.060 * rate)); opMemA = 1.0 - exp(-1.0 / (3.0 * rate));
+        panUp = 1.0 - exp(-1.0 / (0.0005 * rate)); panDn = 1.0 - exp(-1.0 / (0.005 * rate));   /* 30.11: the T4's panel */
+        fMemUp = 1.0 - exp(-1.0 / (0.3 * rate)); fMemDn = 1.0 - exp(-1.0 / (1.0 * rate));      /* the 1176's release memory */
+        fdA = exp(-2 * 3.14159265358979323846 * 5.0 / rate);                                    /* the models' harmonics: DC blocker, 5 Hz */
+        chrWas = -1; s.chrAmt = 100; mixv = 1; aud[0] = aud[1] = aud[2] = 1;
+        for (int i = 0; i < 3; i++) { bandLv[i] = -140; RtaCompBand q = { 0, 1, 10, 150, 0, 0 }; s.part[i] = q; }
+        s.mixPct = 100;
+    }
+
+    void Quiet() { env = envL = envH = envM = envT = 0; }
+
+    /* where the gains after and the mix must be after the next "frames" samples; the times by the character */
+    void Config(const RtdCompIn& in, int frames)
+    {
+        s = in;
+        mixTo = in.mixPct * 0.01; mixD = (mixTo - mixv) / frames;
+        if (in.splitHz > 0 && in.splitHz != xoHz) { xoHz = in.splitHz; rtd_xo(&xo1, xoHz, rate); }
+        if (in.split2Hz > 0 && in.split2Hz != xo2Hz) { xo2Hz = in.split2Hz; rtd_xo(&xo2, xo2Hz, rate); }
+        for (int b = 0; b < 3; b++)
+        {
+            const RtaCompBand& q = in.part[b];
+            mkTo[b] = q.makeupDb; mkD[b] = (mkTo[b] - mk[b]) / frames;
+            aRel[b] = 1.0 - exp(-1.0 / (q.releaseMs * 0.001 * rate));
+            /* 21.11: as the character has them */
+            const int c = in.chr;
+            double fa = c == 1 ? 1.0 / 3 : c == 2 ? 2.5 : c == 3 ? 1.5 : 1, fr = c == 3 ? 1.5 : 1;
+            double at = q.attackMs * fa; if (c == 2 && at < 10) at = 10;
+            cAtt[b] = 1.0 - exp(-1.0 / (at * 0.001 * rate));
+            cRel[b] = 1.0 - exp(-1.0 / (q.releaseMs * fr * 0.001 * rate));
+            /* 30.11: the models' own: FET attack a tenth of the one set (10 ms set = 1 ms, about the box's slowest), release as set */
+            fAt[b] = 1.0 - exp(-1.0 / (q.attackMs / 10 * 0.001 * rate)); fRe[b] = 1.0 - exp(-1.0 / (q.releaseMs * 0.001 * rate));
+            oAt[b] = 1.0 - exp(-1.0 / (0.010 * rate));   /* the LA-2A's own 10 ms (no attack to set, as on the box) */
+            if (c == 3) VmTimes(q.kneeDb, &fAt[b], &fRe[b], &oAt[b]);   /* the vari-mu's Time Constant */
+        }
+    }
+    void Arrive() { for (int b = 0; b < 3; b++) mk[b] = mkTo[b]; mixv = mixTo; }
+    void Step() { mk[0] += mkD[0]; mk[1] += mkD[1]; mk[2] += mkD[2]; mixv += mixD; }
+
+    /* the start of a chunk: into parts and back (from clean filters and empty windows), a new character, the curves */
+    void Begin()
+    {
+        splitTo = s.splitHz > 0;
+        if (splitTo && !split)
+        {
+            memset(xw, 0, sizeof(xw)); envL = envH = env; split = true;
+        }
+        if (!splitTo && split && xoMix <= 0) split = false;
+        threeTo = splitTo && s.split2Hz > 0;
+        if (threeTo && !three && split)
+        {
+            memset(xw2, 0, sizeof(xw2)); memset(xwa, 0, sizeof(xwa)); envM = envT = envH; three = true;
+        }
+        if (three && (!split || (!threeTo && m3 <= 0))) { three = false; m3 = 0; }
+        chr = s.chr;
+        if (chr != chrWas)
+        {
+            /* entering a character: its stages start where the envelopes are */
+            const double e[5] = { env, envL, envH, envM, envT };
+            for (int i = 0; i < 5; i++) { opF[i] = opS[i] = e[i]; opM[i] = 0; rtd_chrfrom(&chS[i], e[i]); }
+            chrWas = chr;
+        }
+        for (int b = 0; b < 3; b++) { thr[b] = s.part[b].thrDb; slope[b] = 1.0 / s.part[b].ratio - 1.0; knee[b] = s.part[b].kneeDb; }
+        bg[0] = bg[1] = bg[2] = 0; grLow = 0; pin = pout = 0; bad = false; lvW = lvL = lvH = lvM = lvT = 0;
+    }
+
+    /* the gain (dB, <= 0) a peak asks for by the curve: threshold, slope (1/ratio - 1), knee; a sine reads as its peak */
+    static inline double Db(double pk) { return pk > 1e-7 ? 8.685889638065037 * log(pk) : -140; }
+    inline double WantL(double pk, double th, double sl, double kn) const
+    {
+        double over = Db(pk) - th;
+        if (2 * over < -kn) return 0;
+        if (kn > 0 && 2 * over <= kn) { double t = over + kn * 0.5; return sl * t * t / (2 * kn); }
+        return sl * over;
+    }
+    /* 21.11, the envelope's attack and release by the character; the optical: half fast, half slow with a memory */
+    inline void Ball(double* e, double want, int b, int i)
+    {
+        if (chr == 2)
+        {
+            double& f = opF[i]; double& sl = opS[i];
+            f += (want - f) * (want < f ? cAtt[b] : opRelF);
+            const double relS = 1.0 / ((0.4 + 2.6 * opM[i]) * rate);
+            sl += (want - sl) * (want < sl ? cAtt[b] : relS);
+            *e = 0.5 * (f + sl);
+            double depth = -*e / 12; if (depth < 0) depth = 0; if (depth > 1) depth = 1;
+            opM[i] += (depth - opM[i]) * opMemA;
+        }
+        else *e += (want - *e) * (want < *e ? cAtt[b] : cRel[b]);
+    }
+    /* 30.11, one sample of a part in the FET (1176), optical (LA-2A) or vari-mu character: pk the peak of the part's
+       sound in hand (all channels), its threshold, slope (1/ratio - 1) and knee, attack / release (FET) or the cell's
+       attack (optical), the most gain it may have (room; 0 = no limit). Returns the reduction, dB */
+    inline double ChrStep(RtdChr& st, int c, double pk, double th, double sl, double kn, double aA, double aR, double cA, double room)
+    {
+        (void)kn;
+        const double R = 1.0 / (1.0 + sl);
+        double e;
+        if (c == 3)
+        {
+            const double Lin = pk > 1e-7 ? 8.685889638065037 * log(pk) : -140;
+            double d0, w0 = rtd_vmout(Lin + st.e, th, &d0); if (room < 0 && w0 > room) w0 = room;
+            const double a = w0 < st.e ? aA : aR + (cA - aR) * st.m;
+            double x = st.e;
+            for (int it = 0; it < 3; it++)
+            {
+                double d, w = rtd_vmout(Lin + x, th, &d); if (room < 0 && w > room) { w = room; d = 0; }
+                x -= (x - st.e - a * (w - x)) / (1 + a - a * d);
+            }
+            e = x > 0 ? 0 : x; st.e = e;
+            double depth = -e / 12; if (depth < 0) depth = 0; if (depth > 1) depth = 1;
+            st.m += (depth - st.m) * (depth > st.m ? fMemUp : fMemDn);
+        }
+        else if (c == 1)
+        {
+            double kn2 = 24.0 / R; if (kn2 < 1.5) kn2 = 1.5;   /* the 1176's own knee */
+            const double so = 1.0 - R, Lin = pk > 1e-7 ? 8.685889638065037 * log(pk) : -140;
+            auto W = [&](double Lo, double* d) -> double {
+                double over = Lo - th;
+                if (2 * over < -kn2) { *d = 0; return 0; }
+                if (kn2 > 0 && 2 * over <= kn2) { double t = over + kn2 * 0.5; *d = so * t / kn2; return so * t * t / (2 * kn2); }
+                *d = so; return so * over; };
+            double d0, w0 = W(Lin + st.e, &d0); if (room < 0 && w0 > room) w0 = room;
+            const double a = w0 < st.e ? aA : aR / (1 + 1.5 * st.m);
+            double x = st.e;
+            for (int it = 0; it < 3; it++)   /* x = e + a (W(Lin + x) - x), by Newton */
+            {
+                double d, w = W(Lin + x, &d); if (room < 0 && w > room) { w = room; d = 0; }
+                x -= (x - st.e - a * (w - x)) / (1 + a - a * d);
+            }
+            e = x > 0 ? 0 : x; st.e = e;
+            double depth = -e / 12; if (depth < 0) depth = 0; if (depth > 1) depth = 1;
+            st.m += (depth - st.m) * (depth > st.m ? fMemUp : fMemDn);
+        }
+        else
+        {
+            /* the panel lit by what goes out, the cell following the light; gain 1 / (1 + conductance) */
+            const double y = pk * st.g; st.lt += (y - st.lt) * (y > st.lt ? panUp : panDn);
+            const double gam = R - 1, L0 = rtd_db2lin(th + 6);
+            double cT = gam > 0 && st.lt > 1e-9 ? exp(gam * log(st.lt / L0)) : 0; if (cT > 1e4) cT = 1e4;
+            const double eT = -8.685889638065037 * log(1.0 + cT);
+            st.cF += (eT - st.cF) * (eT < st.cF ? cA : opRelF);
+            st.cS += (eT - st.cS) * (eT < st.cS ? cA : 1.0 / ((0.5 + 4.5 * st.m) * rate));
+            e = 0.5 * (st.cF + st.cS); st.g = rtd_db2lin(e); if (room < 0 && e > room) e = room;
+            st.e = e;
+            double depth = -e / 12; if (depth < 0) depth = 0; if (depth > 1) depth = 1;
+            st.m += (depth - st.m) * opMemA;
+        }
+        return e;
+    }
+    /* 30.11, the vari-mu's Time Constant (1..6, kept as 4 x TC in the part's knee word): attack, fast and slow release */
+    inline void VmTimes(double kn, double* at, double* rf, double* rs) const
+    {
+        static const double A[6] = { 0.0002, 0.0002, 0.0004, 0.0004, 0.0002, 0.0004 }, F[6] = { 0.3, 0.8, 2, 5, 2, 0.3 }, S[6] = { 0.3, 0.8, 2, 5, 10, 25 };
+        int tc = (int)floor(kn / 4 + 0.5); if (tc < 1) tc = 1; if (tc > 6) tc = 6;
+        *at = 1.0 - exp(-1.0 / (A[tc - 1] * rate)); *rf = 1.0 - exp(-1.0 / (F[tc - 1] * rate)); *rs = 1.0 - exp(-1.0 / (S[tc - 1] * rate));
+    }
+
+    static inline void Toward(double* v, double to, double step) { if (*v < to) { *v += step; if (*v > to) *v = to; } else if (*v > to) { *v -= step; if (*v < to) *v = to; } }
+
+    /* the sound (x, in place): how much gain each part's peak asks for, attack and release on that gain, the parts, the
+       gain after; fade: the glides' step */
+    inline void Apply(double* x, double fade)
+    {
+        double pk = 0; for (int c = 0; c < ch; c++) { double a = fabs(x[c]); if (a > pk) pk = a; }
+        if ((float)pk > pin) pin = (float)pk;
+        if (pk > lvW) lvW = pk;
+        Toward(&compMix, s.on ? 1 : 0, fade);
+        if (compMix > 0)
+        {
+            Toward(&xoMix, splitTo ? 1 : 0, fade); Toward(&m3, threeTo ? 1 : 0, fade);
+            for (int b = 0; b < 3; b++) Toward(&aud[b], ((s.mute >> b) & 1u) ? 0 : 1, fade);
+            const bool model = chr == 1 || chr == 2 || chr == 3;   /* 30.11: the 1176 / LA-2A / vari-mu read the sound in hand, its peak */
+            double want = 0;
+            if (model) env = ChrStep(chS[0], chr, pk, thr[0], slope[0], knee[0], fAt[0], fRe[0], oAt[0], 0);
+            else { want = WantL(pk, thr[0], slope[0], knee[0]); Ball(&env, want, 0, 0); }
+            double g = rtd_db2lin(env + mk[0]), gm = 1 + (g - 1) * mixv; /* mix: the squeezed sound beside the plain one */
+            gm = 1 + (gm - 1) * compMix;
+            double gl = 1, gh = 1, gmid = 1, gt = 1, lo[RTD_MAXCH], hi[RTD_MAXCH], lap[RTD_MAXCH], mid[RTD_MAXCH], top[RTD_MAXCH];
+            if (split)
+            {
+                /* the sound in its two halves */
+                bool wrongL = false;
+                for (int c = 0; c < ch; c++) { rtd_cross(xo1, xw, c, x[c], &lo[c], &hi[c]); if (!(fabs(lo[c]) < 1e6) || !(fabs(hi[c]) < 1e6)) wrongL = true; }
+                if (wrongL) { memset(xw, 0, sizeof(xw)); for (int c = 0; c < ch; c++) lo[c] = hi[c] = 0; bad = true; }
+                double pl = 0, ph = 0; for (int c = 0; c < ch; c++) { double a = fabs(lo[c]), b = fabs(hi[c]); if (a > pl) pl = a; if (b > ph) ph = b; }
+                if (pl > lvL) lvL = pl;
+                if (ph > lvH) lvH = ph;
+                if (model)
+                {
+                    envL = ChrStep(chS[1], chr, pl, thr[0], slope[0], knee[0], fAt[0], fRe[0], oAt[0], 0);
+                    envH = ChrStep(chS[2], chr, ph, thr[2], slope[2], knee[2], fAt[2], fRe[2], oAt[2], 0);
+                }
+                else
+                {
+                    want = WantL(pl, thr[0], slope[0], knee[0]); Ball(&envL, want, 0, 1);
+                    want = WantL(ph, thr[2], slope[2], knee[2]); Ball(&envH, want, 2, 2);
+                }
+                g = rtd_db2lin(envL + mk[0]); gl = 1 + (g - 1) * mixv; gl = 1 + (gl - 1) * compMix;
+                g = rtd_db2lin(envH + mk[2]); gh = 1 + (g - 1) * mixv; gh = 1 + (gh - 1) * compMix;
+                if (three)
+                {
+                    bool wrong = false;
+                    for (int c = 0; c < ch; c++)
+                    {
+                        rtd_cross(xo2, xw2, c, hi[c], &mid[c], &top[c]);
+                        double a, b; rtd_cross(xo2, xwa, c, lo[c], &a, &b); lap[c] = a + b;
+                        if (!(fabs(mid[c]) < 1e6) || !(fabs(top[c]) < 1e6) || !(fabs(lap[c]) < 1e6)) wrong = true;
+                    }
+                    if (wrong) { memset(xw2, 0, sizeof(xw2)); memset(xwa, 0, sizeof(xwa)); for (int c = 0; c < ch; c++) { mid[c] = top[c] = 0; lap[c] = 0; } bad = true; }
+                    double pm = 0, pt = 0; for (int c = 0; c < ch; c++) { double a = fabs(mid[c]), b = fabs(top[c]); if (a > pm) pm = a; if (b > pt) pt = b; }
+                    if (pm > lvM) lvM = pm;
+                    if (pt > lvT) lvT = pt;
+                    if (model)
+                    {
+                        envM = ChrStep(chS[3], chr, pm, thr[1], slope[1], knee[1], fAt[1], fRe[1], oAt[1], 0);
+                        envT = ChrStep(chS[4], chr, pt, thr[2], slope[2], knee[2], fAt[2], fRe[2], oAt[2], 0);
+                    }
+                    else
+                    {
+                        want = WantL(pm, thr[1], slope[1], knee[1]); Ball(&envM, want, 1, 3);
+                        want = WantL(pt, thr[2], slope[2], knee[2]); Ball(&envT, want, 2, 4);
+                    }
+                    g = rtd_db2lin(envM + mk[1]); gmid = 1 + (g - 1) * mixv; gmid = 1 + (gmid - 1) * compMix;
+                    g = rtd_db2lin(envT + mk[2]); gt = 1 + (g - 1) * mixv; gt = 1 + (gt - 1) * compMix;
+                }
+            }
+            /* how much of the sound in parts: it comes in with the compressor itself, so switching never jumps */
+            const double two = split ? xoMix * compMix : 0, three3 = three ? m3 : 0;
+            double deep = env;
+            if (two >= 1)
+            {
+                if (three3 >= 1) { deep = envL < envM ? envL : envM; if (envT < deep) deep = envT; if (envL < bg[0]) bg[0] = envL; if (envM < bg[1]) bg[1] = envM; if (envT < bg[2]) bg[2] = envT; }
+                else { deep = envL < envH ? envL : envH; if (envL < bg[0]) bg[0] = envL; if (envH < bg[2]) bg[2] = envH; }
+            }
+            else if (env < bg[0]) bg[0] = env;
+            if (deep < grLow) grLow = deep;
+            for (int c = 0; c < ch; c++)
+            {
+                const double xi = x[c]; double one = xi * gm;
+                if (two > 0)
+                {
+                    double parts = lo[c] * gl * aud[0] + hi[c] * gh * aud[2];
+                    if (three3 > 0) parts += (lap[c] * gl * aud[0] + mid[c] * gmid * aud[1] + top[c] * gt * aud[2] - parts) * three3;
+                    one += (parts - one) * two;
+                }
+                /* 30.11, the models' own harmonics; 02.12 (the user: not removed, shown — a second one beside the colour, with
+                   its strength): «Гармоники характера» on the page, 0..100 % (100 = as they were) */
+                const double ka = s.chrAmt * 0.01;
+                if (chr == 1 && ka > 0)
+                {
+                    /* the FET's bend: a 2nd harmonic growing with the reduction, its DC taken off */
+                    const double dv = 0.06 * ka * (1 - rtd_db2lin(deep)) * one * one * compMix;
+                    const double hp = dv - fdX[c] + fdA * fdY[c]; fdX[c] = dv; fdY[c] = hp; one += hp;
+                }
+                else if (chr == 3 && ka > 0)
+                {
+                    /* the push-pull tube's bend: mostly a 3rd harmonic of the INPUT sample, a little 2nd, growing with the
+                       reduction, turned down with the sound */
+                    const double gr = ka * (1 - rtd_db2lin(deep)) * compMix, gq = rtd_db2lin(deep + mk[0]);
+                    const double dv = 0.02 * gr * xi * xi * gq; const double hp = dv - fdX[c] + fdA * fdY[c]; fdX[c] = dv; fdY[c] = hp;
+                    one += hp + 0.25 * gr * xi * xi * xi * gq;
+                }
+                x[c] = one;
+            }
+        }
+        else
+        {
+            env += (0 - env) * aRel[0]; envL += (0 - envL) * aRel[0]; envH += (0 - envH) * aRel[2];
+            envM += (0 - envM) * aRel[1]; envT += (0 - envT) * aRel[2];
+        }
+        for (int c = 0; c < ch; c++) { float a = (float)fabs(x[c]); if (a > pout) pout = a; }
+    }
+
+    /* the end of a chunk: the meters (fall: the peaks' fall per chunk, rise = 1 - fall); idle: nothing was squeezed */
+    void End(double fall, double rise, bool idle)
+    {
+        if (idle && pin > lvW) lvW = pin;
+        const bool parts = !idle && split && xoMix >= 0.5 && compMix > 0;
+        double bl[3];
+        bl[0] = Db(parts ? lvL : lvW);
+        bl[1] = parts && three && m3 >= 0.5 ? Db(lvM) : -140;
+        bl[2] = parts ? Db(three && m3 >= 0.5 ? lvT : lvH) : -140;
+        for (int b = 0; b < 3; b++)
+        {
+            double g = idle ? 0 : bg[b];
+            bandGr[b] = g < bandGr[b] ? (float)g : (float)(bandGr[b] + (g - bandGr[b]) * rise);
+            bandLv[b] = bl[b] > bandLv[b] ? (float)bl[b] : (float)(bandLv[b] + (bl[b] - bandLv[b]) * rise);
+        }
+        const double gl = idle ? 0 : grLow;
+        grMin = gl < grMin ? (float)gl : (float)(grMin + (gl - grMin) * rise);
+        inPeak = pin > inPeak ? pin : (float)(inPeak * fall);
+        outPeak = pout > outPeak ? pout : (float)(outPeak * fall);
+    }
+};
+
 struct RtDsp
 {
     double rate; int ch;
@@ -440,44 +778,14 @@ struct RtDsp
     bool live[RTA_BANDS];           /* the band does something (not off, and a bell or shelf with some gain) */
     bool fresh[RTA_BANDS];          /* the band has just become another kind of filter: it starts at its new place */
     bool ramp;
-    double mk[3], mkTo[3], mkD[3], mixv, mixTo, mixD, preTo, preD;   /* mk: the gain after, per part of the compressor */
+    double preTo, preD;             /* 02.12: the compressors' gains after and mixes live in RtdComp (pc, mc) */
     double s1[RTA_BANDS][RTD_STAGES][RTD_MAXCH], s2[RTA_BANDS][RTD_STAGES][RTD_MAXCH];
     double pre;                     /* pre-gain, linear */
     double wet;                     /* 0 = the effect is off (sound untouched), 1 = on; glides, so switching does not click */
-    double eqMix, compMix, limMix;  /* the same for the equalizer, the compressor and the limiter alone */
-    /* compressor */
-    double env;                     /* gain in dB, <= 0 */
-    double aAtt[3], aRel[3];        /* per part: [0] the bass or the whole sound, [1] the middle, [2] the top */
-    int cwin, alen;                 /* the level's window; the length of the look-ahead line (look-ahead + 1) */
-    float pw[RTD_MAXWIN]; int pwi; double pwSum;        /* power of the input, sample by sample, and its sum over the window */
-    float ahead[RTD_MAXCH][RTD_MAXAHEAD]; int apos;     /* the input on its way to the equalizer, late by the look-ahead */
-    /* 19.11, the compressor in two parts (splitHz > 0), as Nahimic's stabilizer turned out to work: the bass under the
-       split and the rest above it each have their own level and their own gain, so a bass drum does not turn the
-       voice down. The split is a 4th-order Linkwitz-Riley crossover (two Butterworth sections in a row on each side;
-       the two halves add back to the whole sound at an even level). One crossover works on the incoming sound, for
-       the two levels; one on the equalized sound, for the two gains. */
-    bool split, three; float xoHz, xo2Hz;
-    RtdXo xo1, xo2;
-    double xd[3][RTD_MAXCH][2], xw[3][RTD_MAXCH][2];   /* crossover states [section][channel]: d on the incoming sound, w on the equalized one */
-    float pwL[RTD_MAXWIN], pwH[RTD_MAXWIN]; double pwLSum, pwHSum;
-    double envL, envH, xoMix;
-    /* 19.11, three parts with settings of their own (split2Hz > 0): the half above the first split goes through a second
-       crossover and becomes the middle and the top. The bass half then passes the same second crossover with its two
-       outputs added back together: that changes nothing but its timing, the same way the middle and the top were
-       changed, so the three parts still add up to the whole sound at an even level. Each part has its own level, its
-       own gain and its own settings (PartOf). m3 glides between two parts and three, as xoMix does between one and two. */
-    double xd2[3][RTD_MAXCH][2], xw2[3][RTD_MAXCH][2], xwa[3][RTD_MAXCH][2];
-    float pwM[RTD_MAXWIN], pwT[RTD_MAXWIN]; double pwMSum, pwTSum;
-    double envM, envT, m3;
-    /* 19.11, listening to the parts: how much of each goes out — 1, or 0 for a part whose bit is set in the mute of the settings; it
-       glides between the two in 15 ms, so switching a part on and off does not click. The levels and the gains of a
-       silent part are worked out as ever (its meters live on, and it comes back where it would have been). */
-    double aud[3];
-    /* The bass part has a ceiling of its own (Nahimic's does too: its bass stops growing from a certain level up, the
-       rest goes on at 2:1). Bass raised by the equalizer would otherwise run into the limiter, and the limiter turns
-       the whole sound down with every bass note. So the level of the bass part AFTER the equalizer is measured as well
-       (pwB), and its gain never lets that level above the limiter's ceiling less RTD_BASSROOM dB. */
-    float pwB[RTD_MAXWIN]; int pbi; double pwBSum;
+    double eqMix, limMix;           /* the same for the equalizer and the limiter alone (the compressors': RtdComp::compMix) */
+    /* 02.12: the two compressors, one code (RtdComp, above): pc the pre-compressor, mc the main one; no look-ahead
+       line (they read the sound they squeeze, at once) */
+    RtdComp pc, mc;
     /* limiter */
     int look;                       /* window, samples */
     int dlen;                       /* the delay line: window + RTD_TPLATE (the sound is dlen-1 samples late) */
@@ -499,21 +807,8 @@ struct RtDsp
     double aLimFast;
     float tk[3][RTD_TPTAPS];        /* the interpolation: three points between two samples (stored reversed) */
     float th[RTD_MAXCH][128]; int thi;  /* the last 64 samples of each channel, written twice (a filter's window is one run of memory) */
-    /* 21.11, the character: the attack and release of each part as the character has them; the optical's two stages
-       and memory per envelope ([0] env, [1] envL, [2] envH, [3] envM, [4] envT) */
-    int chr, chrWas; double cAtt[3], cRel[3], opRelF, opMemA, opF[5], opS[5], opM[5];
-    /* 30.11: the FET and optical models (see the head of the file): the five envelopes' states ([0] env, [1] envL,
-       [2] envH, [3] envM, [4] envT) and the second compressor's three; per part the FET's attack and release and the
-       cell's attack; the panel's two speeds, the FET memory's two; the FET bend's DC blocker per channel */
-    RtdChr chS[5], c2S5[3]; double fAt[3], fRe[3], oAt[3], f2At[3], f2Re[3], o2At[3], panUp, panDn, fMemUp, fMemDn, fdX[RTD_MAXCH], fdY[RTD_MAXCH], fdA;
-    /* 21.11, the second compressor: its level (power over ~10 ms), gain (dB), coefficients, the optical's stages, the
-       switch's glide, the gain after (linear, gliding), the deepest of the chunk for the meter */
-    /* the second compressor's crossovers (made for c2Hz1/c2Hz2) and their states, the parts it works in now (n2), each
-       part's power over ~10 ms, gain (dB), optical stages and memory, attack and release, the gain after (linear,
-       gliding), the switch's glide, and its meters: the deepest gain and the highest level of each part in a chunk */
-    RtdXo c2xo1, c2xo2; double c2Hz1, c2Hz2, c2w1[3][RTD_MAXCH][2], c2w2[3][RTD_MAXCH][2], c2wa[3][RTD_MAXCH][2]; int c2n;
-    double c2P[3], c2E[3], c2F[3], c2S[3], c2M[3], c2At[3], c2Re[3], c2G[3], c2PowA, c2On; int c2ChrWas;
-    float c2Min[3], c2LvNow[3]; double c2Low[3], c2Hi[3];
+    double opRelF, opMemA;          /* the optical's fast half and memory (the gate and others; the compressors keep their own copies) */
+    float c2Min[3], c2LvNow[3];     /* the pre-compressor's meters, copied from pc at the end of a chunk (apo.cpp writes them) */
     /* 21.11, the colour: each channel's last 32 samples, the four-times-rate samples (128 a channel), the filter down,
        the untouched sound's 18-sample delay, the DC blocker, the tape's two filters, the transformer's bass split */
     /* (chist and uq are written twice, at i and at i + their size, so a filter's window is always one run of memory;
@@ -533,7 +828,7 @@ struct RtDsp
        a line of its own, aheadD, as long as ahead.
        The low cut (RTA_LOWCUT): a Butterworth high-pass of lcN sections (lowCutSlope: 1..4 = 12..48 dB/oct, the
        sections' widths as the equalizer's cuts have them: rtd_cutq), lcMix its switch's glide. */
-    bool micOrd; float aheadD[RTD_MAXCH][RTD_MAXAHEAD];
+    bool micOrd;
     RtdCoef lcC[RTD_SLOPES]; double lcS[RTD_SLOPES][RTD_MAXCH][2], lcHz, lcMix; int lcN;
     /* 21.11, the 48 kHz path (see the top of the file) */
     bool nsLive; double nsMix;
@@ -557,11 +852,6 @@ struct RtDsp
     RtNet own, ownR; double ownDn, ownRm, ownTn; bool nsRoom2;
 #endif
     float toneLoNow, toneHiNow;     /* what the tone's answer does now, dB: under 280 Hz, 5..12 kHz (the meters) */
-    /* 30.11, OTT: its two crossovers and their states (the bass through the second one's all-pass), each part's envelope
-       (linear peak), attack and release (for the time they were made for), the switch's glide, and the meters: the mean
-       squeeze of each part over the block, dB */
-    RtdXo ottX1, ottX2; double ottW1[3][RTD_MAXCH][2], ottW2[3][RTD_MAXCH][2], ottWa[3][RTD_MAXCH][2];
-    double ottEnv[3], ottPk[3], ottAt[3], ottRe[3], ottTimeWas, ottMix, ottHz1, ottHz2; float ottGrNow[3];
     double rmTo, tnTo; bool drNet;      /* the room by the network: its strength, and that the network hears the room's time */
     float nsNet[RTD_NSBLOCK]; double dnMix, dnTo; bool drEst, nsNoNet; /* nsNoNet: the bench, the path without the network */
     /* the frame (the plain reverb remover's until 29.11): the resonance suppressor's, and the room's time without the network */
@@ -604,23 +894,19 @@ struct RtDsp
             }
             for (int j = 0; j < RTD_TPTAPS; j++) tk[p][RTD_TPTAPS - 1 - j] = (float)(k[j] / sum);
         }
-        cwin = (int)(RTD_WIN * rate / 48000.0 + 0.5); if (cwin < 16) cwin = 16; if (cwin > RTD_MAXWIN) cwin = RTD_MAXWIN;
-        ottTimeWas = -1;   /* (the crossovers are made for the settings in Chunk: ottHz1 / ottHz2 start at 0) */
-        alen = (int)(RTD_AHEAD * rate / 48000.0 + 0.5) + 1; if (alen < 2) alen = 2; if (alen > RTD_MAXAHEAD) alen = RTD_MAXAHEAD;
+        mc.Init(rate, ch); pc.Init(rate, ch);   /* 02.12: the two compressors, one code */
         RtaParams z; memset(&z, 0, sizeof(z)); z.ratio = 1; z.mixPct = 100; z.attackMs = 10; z.releaseMs = 150; z.ceilDb = -0.1f;
         for (int i = 0; i < 2; i++) { z.cb[i].ratio = 1; z.cb[i].attackMs = 10; z.cb[i].releaseMs = 150; }
+        for (int i = 0; i < 3; i++) { z.c2b[i].ratio = 1; z.c2b[i].attackMs = 10; z.c2b[i].releaseMs = 150; }   /* 02.12: as the main one's */
+        z.c2Mix = 100;
         for (int i = 0; i < 3; i++) bandLv[i] = -140;
         for (int i = 0; i < RTA_BANDS; i++) { z.bands[i].freq = 1000; z.bands[i].q = 0.707f; }
         rtd_sanitize(&z, rate);
         target = cur = z; settled = false;
-        pre = 1; mixv = 1;
+        pre = 1;
         aLimFast = 1.0 - exp(-1.0 / (0.00005 * rate)); /* the limiter lets go of a single crest at once (the means shape it) */
-        panUp = 1.0 - exp(-1.0 / (0.0005 * rate)); panDn = 1.0 - exp(-1.0 / (0.005 * rate));   /* 30.11: the T4's panel */
-        fMemUp = 1.0 - exp(-1.0 / (0.3 * rate)); fMemDn = 1.0 - exp(-1.0 / (1.0 * rate));      /* the 1176's release memory */
-        fdA = exp(-2 * 3.14159265358979323846 * 5.0 / rate);                                    /* the FET bend's DC blocker, 5 Hz */
         meterFall = exp(-RTD_CHUNK / (0.3 * rate));    /* the meters fall back in ~0.3 s */
         grRise = 1.0 - meterFall;
-        aud[0] = aud[1] = aud[2] = 1;
         gGain = 1; gDetFall = exp(-1.0 / (0.010 * rate)); gAtt = 1.0 - exp(-1.0 / (RTD_GATT * rate));
         dsA = 1.0 - exp(-1.0 / (0.005 * rate)); dsAtt = 1.0 - exp(-1.0 / (0.0005 * rate)); dsRel = 1.0 - exp(-1.0 / (0.060 * rate));
         /* the reverb remover's window and transform (Init is called off the sound thread) */
@@ -659,8 +945,8 @@ struct RtDsp
             for (int j = 0; j < RTD_CITAPS; j++) ti[p - 1][RTD_CITAPS - 1 - j] = (float)(kk[j] / sum);   /* reversed */
         }
         lpA = 1.0 - exp(-2 * 3.14159265358979323846 * 150.0 / (4 * rate));   /* the transformer's bass: under 150 Hz */
-        opRelF = 1.0 - exp(-1.0 / (0.060 * rate)); opMemA = 1.0 - exp(-1.0 / (3.0 * rate)); chrWas = -1; tapeFor = -1;
-        c2PowA = 1.0 - exp(-1.0 / (0.010 * rate)); c2ChrWas = -1; for (int i = 0; i < 3; i++) { c2G[i] = 1; c2LvNow[i] = -140; }
+        opRelF = 1.0 - exp(-1.0 / (0.060 * rate)); opMemA = 1.0 - exp(-1.0 / (3.0 * rate)); tapeFor = -1;
+        for (int i = 0; i < 3; i++) c2LvNow[i] = -140;
         Quiet();
         Recalc(1); Arrive();
     }
@@ -669,7 +955,7 @@ struct RtDsp
     void Quiet()
     {
         memset(s1, 0, sizeof(s1)); memset(s2, 0, sizeof(s2));
-        env = envL = envH = envM = envT = 0;
+        pc.Quiet(); mc.Quiet();
         memset(lim, 0, sizeof(lim));
         for (int c = 0; c < RTD_MAXCH; c++)
         {
@@ -681,7 +967,7 @@ struct RtDsp
     }
 
     /* delay of the sound through the effect, samples */
-    int Latency() const { return alen - 1 + dlen - 1 + RTD_CDLY; }
+    int Latency() const { return dlen - 1 + RTD_CDLY; }   /* the limiter's look-ahead and the colour (02.12: the compressors have no line) */
 
     /* the compressor's settings of a part: 0 the bass (and the whole sound while it is in one part), 1 the middle, 2 the top */
     static inline RtaCompBand PartOf(const RtaParams& p, int b)
@@ -690,190 +976,27 @@ struct RtDsp
         RtaCompBand r = { p.thrDb, p.ratio, p.attackMs, p.releaseMs, p.kneeDb, p.makeupDb }; return r;
     }
 
-    /* one channel's sample through a crossover: the half under the split and the half above it */
-    inline void Cross(const RtdXo& q, double st[3][RTD_MAXCH][2], int c, double x, double* lo, double* hi)
+    /* 02.12: what each of the two compressors works by (the same kind of settings, from their own words) */
+    static inline RtdCompIn MainIn(const RtaParams& p)
     {
-        const double xa1 = q.a1, xa2 = q.a2, xa3 = q.a3, xk = q.k;
-        double v3 = x - st[0][c][1], v1 = xa1 * st[0][c][0] + xa2 * v3, v2 = st[0][c][1] + xa2 * st[0][c][0] + xa3 * v3;
-        st[0][c][0] = 2 * v1 - st[0][c][0]; st[0][c][1] = 2 * v2 - st[0][c][1];
-        double l = v2, h = x - xk * v1 - v2;
-        v3 = l - st[1][c][1]; v1 = xa1 * st[1][c][0] + xa2 * v3; v2 = st[1][c][1] + xa2 * st[1][c][0] + xa3 * v3;
-        st[1][c][0] = 2 * v1 - st[1][c][0]; st[1][c][1] = 2 * v2 - st[1][c][1];
-        *lo = v2;
-        v3 = h - st[2][c][1]; v1 = xa1 * st[2][c][0] + xa2 * v3; v2 = st[2][c][1] + xa2 * st[2][c][0] + xa3 * v3;
-        st[2][c][0] = 2 * v1 - st[2][c][0]; st[2][c][1] = 2 * v2 - st[2][c][1];
-        *hi = h - xk * v1 - v2;
+        RtdCompIn r; for (int b = 0; b < 3; b++) r.part[b] = PartOf(p, b);
+        r.splitHz = p.splitHz; r.split2Hz = p.splitHz > 0 ? p.split2Hz : 0; r.mixPct = p.mixPct;
+        r.chr = (int)p.compChar; r.on = (p.flags & RTA_COMP) != 0; r.mute = p.mute & 7u; r.chrAmt = p.chrAmt; return r;
+    }
+    static inline RtdCompIn PreIn(const RtaParams& p)
+    {
+        RtdCompIn r; for (int b = 0; b < 3; b++) r.part[b] = p.c2b[b];
+        r.splitHz = p.c2Split; r.split2Hz = p.c2Split > 0 ? p.c2Split2 : 0; r.mixPct = p.c2Mix;
+        r.chr = (int)p.c2Char; r.on = (p.flags & RTA_COMP2) != 0; r.mute = p.c2Mute & 7u; r.chrAmt = p.c2ChrAmt; return r;
     }
 
+    /* one channel's sample through a crossover (rtd_cross) */
+    inline void Cross(const RtdXo& q, double st[3][RTD_MAXCH][2], int c, double x, double* lo, double* hi) { rtd_cross(q, st, c, x, lo, hi); }
     inline void GateDet(const float* frame)
     {
         double pk = 0; for (int c = 0; c < ch; c++) { double a = fabs((double)frame[c]); if (a > pk) pk = a; }
         if (!(pk < 1e6)) pk = 0;
         gDet = pk > gDet ? pk : gDet * gDetFall;
-    }
-
-    /* one frame of input: its power into the level's window (and the powers of its two halves when the compressor works
-       in two parts), the samples into the look-ahead line; what comes out of the line (the frame of alen-1 samples ago)
-       is left in v[] */
-    inline void Ahead(const float* frame, float* v, float* pin)
-    {
-        double p = 0, pl = 0, ph = 0, pm = 0, pt = 0;
-        int rd = apos + 1; if (rd >= alen) rd = 0;
-        for (int c = 0; c < ch; c++)
-        {
-            float s = frame[c]; float av = fabsf(s); if (av > *pin) *pin = av;
-            p += (double)s * s;
-            if (split)
-            {
-                double lo, hi; Cross(xo1, xd, c, s, &lo, &hi); pl += lo * lo; ph += hi * hi;
-                if (three) { double m, t; Cross(xo2, xd2, c, hi, &m, &t); pm += m * m; pt += t * t; }
-            }
-            ahead[c][apos] = s; v[c] = ahead[c][rd];
-        }
-        apos = rd;
-        /* the gate's detector: the highest sample of this frame, falling back in ~10 ms (in the microphone's order the
-           gate has read the sound long before it comes here: GateDet) */
-        if (!micOrd) GateDet(frame);
-        float pf = (float)(p / ch); if (!(pf < 1e6f)) pf = 0;   /* also a number that is not a number */
-        pwSum += (double)pf - (double)pw[pwi]; pw[pwi] = pf;
-        if (split)
-        {
-            float lf = (float)(pl / ch), hf = (float)(ph / ch);
-            if (!(lf < 1e6f) || !(hf < 1e6f)) { lf = hf = 0; memset(xd, 0, sizeof(xd)); }
-            pwLSum += (double)lf - (double)pwL[pwi]; pwL[pwi] = lf;
-            pwHSum += (double)hf - (double)pwH[pwi]; pwH[pwi] = hf;
-            if (three)
-            {
-                float mf = (float)(pm / ch), tf = (float)(pt / ch);
-                if (!(mf < 1e6f) || !(tf < 1e6f)) { mf = tf = 0; memset(xd2, 0, sizeof(xd2)); }
-                pwMSum += (double)mf - (double)pwM[pwi]; pwM[pwi] = mf;
-                pwTSum += (double)tf - (double)pwT[pwi]; pwT[pwi] = tf;
-            }
-        }
-        if (++pwi >= cwin)
-        {
-            pwi = 0; double sum = 0, sl = 0, sh = 0, sm = 0, st = 0; /* no drift */
-            for (int i = 0; i < cwin; i++) { sum += pw[i]; sl += pwL[i]; sh += pwH[i]; sm += pwM[i]; st += pwT[i]; }
-            pwSum = sum; pwLSum = sl; pwHSum = sh; pwMSum = sm; pwTSum = st;
-        }
-    }
-
-    /* the gain (dB, <= 0) a level asks for: sum = the power summed over the window; a sine reads as its peak */
-    inline double Lvl(double sum) const { double ms2 = 2.0 * sum / cwin; return 4.342944819032518 * log(ms2 > 1e-14 ? ms2 : 1e-14); }
-    inline double Want(double sum, double thr, double slope, double knee) const
-    {
-        double lvl = Lvl(sum), over = lvl - thr;
-        if (2 * over < -knee) return 0;
-        if (knee > 0 && 2 * over <= knee) { double t = over + knee * 0.5; return slope * t * t / (2 * knee); }
-        return slope * over;
-    }
-
-    /* 21.11, the gain a level asks for, by the character (see the top of the file) */
-    inline double WantC(double sum, double thr, double slope, double knee) const
-    {
-        switch (chr)
-        {
-        case 1: return Want(sum, thr, slope, knee < 1.5 ? knee : 1.5);
-        case 2: return Want(sum, thr, slope, knee > 10 ? knee : 10);
-        case 3:
-        {
-            /* the slope (the share of each dB over that is taken off) eases in: (1 - 1/ratio) * smoothstep(over / 24),
-               integrated: 24 * (t^3 - t^4 / 2) up to t = 1, then a straight line on */
-            double over = Lvl(sum) - thr + 6; if (over <= 0) return 0;
-            double t = over / 24, S = t < 1 ? t * t * t - t * t * t * t / 2 : 0.5 + (t - 1);
-            return slope * 24 * S;   /* slope = 1/ratio - 1, negative */
-        }
-        default: return Want(sum, thr, slope, knee);
-        }
-    }
-
-    /* 21.11, the envelope's attack and release by the character; the optical: half fast, half slow with a memory */
-    inline void Ball(double* e, double want, int b, int i)
-    {
-        if (chr == 2)
-        {
-            double& f = opF[i]; double& sl = opS[i];
-            f += (want - f) * (want < f ? cAtt[b] : opRelF);
-            const double relS = 1.0 / ((0.4 + 2.6 * opM[i]) * rate);
-            sl += (want - sl) * (want < sl ? cAtt[b] : relS);
-            *e = 0.5 * (f + sl);
-            double depth = -*e / 12; if (depth < 0) depth = 0; if (depth > 1) depth = 1;
-            opM[i] += (depth - opM[i]) * opMemA;
-        }
-        else *e += (want - *e) * (want < *e ? cAtt[b] : cRel[b]);
-    }
-
-    /* 30.11, one sample of a part in the FET (1176) or optical (LA-2A) character: pk the peak of the part's sound in hand
-       (all channels), the part's threshold, slope (1/ratio - 1) and knee, its attack / release (FET) or the cell's attack
-       (optical), the most gain it may have (room; 0 = no limit). Returns the reduction, dB (see the head of the file) */
-    inline double ChrStep(RtdChr& s, int c, double pk, double thr, double slope, double knee, double aA, double aR, double cA, double room)
-    {
-        const double R = 1.0 / (1.0 + slope);
-        double e;
-        if (c == 3)
-        {
-            /* the vari-mu: the level going out asks its reduction (rtd_vmout), solved as the 1176's; the release slides
-               from the fast time to the slow one with the memory (the same two with TC 1..4) */
-            const double Lin = pk > 1e-7 ? 8.685889638065037 * log(pk) : -140;
-            double d0, w0 = rtd_vmout(Lin + s.e, thr, &d0); if (room < 0 && w0 > room) w0 = room;
-            const double a = w0 < s.e ? aA : aR + (cA - aR) * s.m;
-            double x = s.e;
-            for (int it = 0; it < 3; it++)
-            {
-                double d, w = rtd_vmout(Lin + x, thr, &d); if (room < 0 && w > room) { w = room; d = 0; }
-                x -= (x - s.e - a * (w - x)) / (1 + a - a * d);
-            }
-            e = x > 0 ? 0 : x; s.e = e;
-            double depth = -e / 12; if (depth < 0) depth = 0; if (depth > 1) depth = 1;
-            s.m += (depth - s.m) * (depth > s.m ? fMemUp : fMemDn);
-        }
-        else if (c == 1)
-        {
-            /* the gain asked by the level going out (Lin + x), output-referenced slope 1 - R: the same static curve */
-            double kn = 24.0 / R; if (kn < 1.5) kn = 1.5;   /* the 1176's own knee (30.11: none to set, as on the box) */
-            const double so = 1.0 - R, Lin = pk > 1e-7 ? 8.685889638065037 * log(pk) : -140;
-            auto W = [&](double Lo, double* d) -> double {
-                double over = Lo - thr;
-                if (2 * over < -kn) { *d = 0; return 0; }
-                if (kn > 0 && 2 * over <= kn) { double t = over + kn * 0.5; *d = so * t / kn; return so * t * t / (2 * kn); }
-                *d = so; return so * over; };
-            double d0, w0 = W(Lin + s.e, &d0); if (room < 0 && w0 > room) w0 = room;
-            const double a = w0 < s.e ? aA : aR / (1 + 1.5 * s.m);
-            double x = s.e;
-            for (int it = 0; it < 3; it++)   /* x = e + a (W(Lin + x) - x), by Newton (W' <= 0: well behaved) */
-            {
-                double d, w = W(Lin + x, &d); if (room < 0 && w > room) { w = room; d = 0; }
-                x -= (x - s.e - a * (w - x)) / (1 + a - a * d);
-            }
-            e = x > 0 ? 0 : x; s.e = e;
-            double depth = -e / 12; if (depth < 0) depth = 0; if (depth > 1) depth = 1;
-            s.m += (depth - s.m) * (depth > s.m ? fMemUp : fMemDn);
-        }
-        else
-        {
-            /* the panel lit by what goes out, the cell following the light; gain 1 / (1 + conductance) */
-            const double y = pk * s.g; s.lt += (y - s.lt) * (y > s.lt ? panUp : panDn);
-            const double gam = R - 1, L0 = rtd_db2lin(thr + 6);
-            double cT = gam > 0 && s.lt > 1e-9 ? exp(gam * log(s.lt / L0)) : 0; if (cT > 1e4) cT = 1e4;
-            /* the reduction the conductance asks, dB; the two halves follow it (down at the attack, back in 60 ms and in
-               0.5..5 s); each carries half of it: half of the reduction is back in 60 ms, as the box's sheet says */
-            const double eT = -8.685889638065037 * log(1.0 + cT);
-            s.cF += (eT - s.cF) * (eT < s.cF ? cA : opRelF);
-            s.cS += (eT - s.cS) * (eT < s.cS ? cA : 1.0 / ((0.5 + 4.5 * s.m) * rate));
-            e = 0.5 * (s.cF + s.cS); s.g = rtd_db2lin(e); if (room < 0 && e > room) e = room;
-            s.e = e;
-            double depth = -e / 12; if (depth < 0) depth = 0; if (depth > 1) depth = 1;
-            s.m += (depth - s.m) * opMemA;
-        }
-        return e;
-    }
-
-    /* 30.11, the vari-mu's Time Constant (1..6, kept as 4 x TC in the part's knee word): attack, fast and slow release */
-    inline void VmTimes(double knee, double* at, double* rf, double* rs) const
-    {
-        static const double A[6] = { 0.0002, 0.0002, 0.0004, 0.0004, 0.0002, 0.0004 }, F[6] = { 0.3, 0.8, 2, 5, 2, 0.3 }, S[6] = { 0.3, 0.8, 2, 5, 10, 25 };
-        int tc = (int)floor(knee / 4 + 0.5); if (tc < 1) tc = 1; if (tc > 6) tc = 6;
-        *at = 1.0 - exp(-1.0 / (A[tc - 1] * rate)); *rf = 1.0 - exp(-1.0 / (F[tc - 1] * rate)); *rs = 1.0 - exp(-1.0 / (S[tc - 1] * rate));
     }
 
     /* 21.11, the colour's saturations (unity slope at zero: quiet sound passes as it is) */
@@ -889,7 +1012,10 @@ struct RtDsp
         }
     }
 
-    void Set(const RtaParams* p) { target = *p; rtd_sanitize(&target, rate); settled = false; }
+    void Set(const RtaParams* p)
+    {
+        target = *p; rtd_sanitize(&target, rate); settled = false;
+    }
 
     /* where the multipliers must be after the next "frames" samples */
     void Recalc(int frames)
@@ -918,37 +1044,7 @@ struct RtDsp
             nst[i] = n; live[i] = now; fresh[i] = false;
         }
         preTo = rtd_db2lin(cur.preampDb); preD = (preTo - pre) / frames;
-        mixTo = cur.mixPct * 0.01; mixD = (mixTo - mixv) / frames;
-        if (cur.splitHz > 0 && cur.splitHz != xoHz) { xoHz = cur.splitHz; rtd_xo(&xo1, xoHz, rate); }
-        if (cur.split2Hz > 0 && cur.split2Hz != xo2Hz) { xo2Hz = cur.split2Hz; rtd_xo(&xo2, xo2Hz, rate); }
-        for (int b = 0; b < 3; b++)
-        {
-            const RtaCompBand q = PartOf(cur, b);
-            mkTo[b] = q.makeupDb; mkD[b] = (mkTo[b] - mk[b]) / frames;
-            aAtt[b] = 1.0 - exp(-1.0 / (q.attackMs * 0.001 * rate));
-            aRel[b] = 1.0 - exp(-1.0 / (q.releaseMs * 0.001 * rate));
-            /* 21.11: as the character has them */
-            const int c = (int)cur.compChar;
-            double fa = c == 1 ? 1.0 / 3 : c == 2 ? 2.5 : c == 3 ? 1.5 : 1, fr = c == 3 ? 1.5 : 1;
-            double at = q.attackMs * fa; if (c == 2 && at < 10) at = 10;
-            cAtt[b] = 1.0 - exp(-1.0 / (at * 0.001 * rate));
-            cRel[b] = 1.0 - exp(-1.0 / (q.releaseMs * fr * 0.001 * rate));
-            /* 30.11: the models' own: FET attack a tenth of the one set (10 ms set = 1 ms, about the box's slowest), release as set; the cell's attack 10 ms or the one set if slower */
-            fAt[b] = 1.0 - exp(-1.0 / (q.attackMs / 10 * 0.001 * rate)); fRe[b] = 1.0 - exp(-1.0 / (q.releaseMs * 0.001 * rate));
-            oAt[b] = 1.0 - exp(-1.0 / (0.010 * rate));   /* the LA-2A's own 10 ms (no attack to set, as on the box) */
-            if (c == 3) VmTimes(q.kneeDb, &fAt[b], &fRe[b], &oAt[b]);   /* the vari-mu's Time Constant: attack, fast and slow release */
-            {
-                /* the second compressor's part b by its own character */
-                const int c2 = (int)cur.c2Char; const RtaCompBand& q2 = cur.c2b[b];
-                double fa2 = c2 == 1 ? 1.0 / 3 : c2 == 2 ? 2.5 : c2 == 3 ? 1.5 : 1, fr2 = c2 == 3 ? 1.5 : 1;
-                double at2 = q2.attackMs * fa2; if (c2 == 2 && at2 < 10) at2 = 10;
-                c2At[b] = 1.0 - exp(-1.0 / (at2 * 0.001 * rate));
-                c2Re[b] = 1.0 - exp(-1.0 / (q2.releaseMs * fr2 * 0.001 * rate));
-                f2At[b] = 1.0 - exp(-1.0 / (q2.attackMs / 10 * 0.001 * rate)); f2Re[b] = 1.0 - exp(-1.0 / (q2.releaseMs * 0.001 * rate));
-                o2At[b] = 1.0 - exp(-1.0 / (0.010 * rate));
-                if (c2 == 3) VmTimes(q2.kneeDb, &f2At[b], &f2Re[b], &o2At[b]);
-            }
-        }
+        mc.Config(MainIn(cur), frames); pc.Config(PreIn(cur), frames);   /* 02.12: both compressors, one code */
         ramp = true;
     }
 
@@ -956,7 +1052,7 @@ struct RtDsp
     void Arrive()
     {
         for (int i = 0; i < RTA_BANDS; i++) for (int j = 0; j < nst[i]; j++) coef[i][j] = coefTo[i][j];
-        pre = preTo; for (int b = 0; b < 3; b++) mk[b] = mkTo[b]; mixv = mixTo; ramp = false;
+        pre = preTo; mc.Arrive(); pc.Arrive(); ramp = false;
     }
 
     /* one step of cur towards target; a: how far (0..1) */
@@ -1011,11 +1107,17 @@ struct RtDsp
         for (int i = 0; i < 3; i++)
         {
             RtaCompBand* b = &cur.c2b[i]; const RtaCompBand* t = &target.c2b[i];
+            /* 02.12: the same glide as the main compressor's parts (the attack and the release at once) */
             moved |= Step(&b->thrDb, t->thrDb, a, 0.01f); moved |= StepLog(&b->ratio, t->ratio, a);
-            moved |= StepLog(&b->attackMs, t->attackMs, a); moved |= StepLog(&b->releaseMs, t->releaseMs, a);
             moved |= Step(&b->kneeDb, t->kneeDb, a, 0.01f); moved |= Step(&b->makeupDb, t->makeupDb, a, 0.01f);
+            if (b->attackMs != t->attackMs || b->releaseMs != t->releaseMs) { b->attackMs = t->attackMs; b->releaseMs = t->releaseMs; moved = true; }
         }
-        if (cur.c2Split != target.c2Split || cur.c2Split2 != target.c2Split2) { cur.c2Split = target.c2Split; cur.c2Split2 = target.c2Split2; moved = true; }
+        if (target.c2Split <= 0 || cur.c2Split <= 0) { if (cur.c2Split != target.c2Split) { cur.c2Split = target.c2Split; moved = true; } }
+        else moved |= StepLog(&cur.c2Split, target.c2Split, a);
+        if (target.c2Split2 <= 0 || cur.c2Split2 <= 0) { if (cur.c2Split2 != target.c2Split2) { cur.c2Split2 = target.c2Split2; moved = true; } }
+        else moved |= StepLog(&cur.c2Split2, target.c2Split2, a);
+        cur.c2Mute = target.c2Mute;
+        moved |= Step(&cur.chrAmt, target.chrAmt, a, 0.05f); moved |= Step(&cur.c2ChrAmt, target.c2ChrAmt, a, 0.05f);
         moved |= Step(&cur.c2Mix, target.c2Mix, a, 0.05f);
         if (cur.c2Char != target.c2Char) { cur.c2Char = target.c2Char; moved = true; }
         moved |= StepLog(&cur.dsHz2, target.dsHz2, a);
@@ -1029,11 +1131,6 @@ struct RtDsp
         /* the resonance suppressor's settings at once: its own attack and release are the glide */
         memcpy(cur.rsPts, target.rsPts, sizeof(cur.rsPts)); cur.rsDepth = target.rsDepth; cur.rsSharp = target.rsSharp;
         cur.rsAttackMs = target.rsAttackMs; cur.rsReleaseMs = target.rsReleaseMs; cur.rsLearn = target.rsLearn;
-        /* 30.11, OTT's settings at once (its own envelopes are the glide) */
-        if (memcmp(&cur.ottDepth, &target.ottDepth, 6 * sizeof(float)) || memcmp(&cur.ottLowDb, &target.ottLowDb, 5 * sizeof(float)))
-        {
-            memcpy(&cur.ottDepth, &target.ottDepth, 6 * sizeof(float)); memcpy(&cur.ottLowDb, &target.ottLowDb, 5 * sizeof(float)); moved = true;
-        }
         cur.flags = target.flags;
         return moved;
     }
@@ -1267,68 +1364,6 @@ struct RtDsp
         if (++nsDPos >= RTD_NSDRY) nsDPos = 0;
     }
 
-    /* 21.11, the second compressor on one frame, in place (see the top of the file) */
-    inline void Comp2Frame(float* fr, double to, int chr, double fade)
-    {
-        Toward(&c2On, to, fade);
-        if (c2On <= 0) { for (int i = 0; i < 3; i++) { c2E[i] += (0 - c2E[i]) * c2Re[i]; c2F[i] = c2S[i] = c2E[i]; c2P[i] = 0; } return; }
-        const int n = c2n;
-        double part[3][RTD_MAXCH], pw[3] = { 0, 0, 0 };
-        for (int c = 0; c < ch; c++)
-        {
-            const double x = fr[c];
-            if (n == 1) { part[0][c] = x; part[1][c] = part[2][c] = 0; }
-            else
-            {
-                double lo, hi; Cross(c2xo1, c2w1, c, x, &lo, &hi);
-                if (n == 3)
-                {
-                    double m, t, a, b; Cross(c2xo2, c2w2, c, hi, &m, &t); Cross(c2xo2, c2wa, c, lo, &a, &b);
-                    part[0][c] = a + b; part[1][c] = m; part[2][c] = t;
-                }
-                else { part[0][c] = lo; part[1][c] = 0; part[2][c] = hi; }
-            }
-            for (int k = 0; k < 3; k++) pw[k] += part[k][c] * part[k][c];
-        }
-        const double mix = cur.c2Mix * 0.01;
-        double g[3];
-        for (int k = 0; k < 3; k++)
-        {
-            if ((n == 1 && k > 0) || (n == 2 && k == 1)) { g[k] = 1; continue; }
-            c2P[k] += (pw[k] / ch - c2P[k]) * c2PowA;
-            const RtaCompBand& q = cur.c2b[k];
-            const double lvl = 4.342944819032518 * log(2 * c2P[k] > 1e-14 ? 2 * c2P[k] : 1e-14);   /* a sine's level reads as its peak */
-            if (lvl > c2Hi[k]) c2Hi[k] = lvl;
-            if (chr == 1 || chr == 2 || chr == 3)
-            {
-                /* 30.11: the 1176 / LA-2A / vari-mu models on the part's sound in hand, its peak (see ChrStep) */
-                double pk = 0; for (int c = 0; c < ch; c++) { double a = fabs(part[k][c]); if (a > pk) pk = a; }
-                c2E[k] = ChrStep(c2S5[k], chr, pk, q.thrDb, 1.0 / q.ratio - 1.0, q.kneeDb, f2At[k], f2Re[k], o2At[k], 0);
-            }
-            else
-            {
-            const double want = rtd_want(lvl, q.thrDb, 1.0 / q.ratio - 1.0, q.kneeDb, chr);
-            if (chr == 2)
-            {
-                c2F[k] += (want - c2F[k]) * (want < c2F[k] ? c2At[k] : opRelF);
-                c2S[k] += (want - c2S[k]) * (want < c2S[k] ? c2At[k] : 1.0 / ((0.4 + 2.6 * c2M[k]) * rate));
-                c2E[k] = 0.5 * (c2F[k] + c2S[k]);
-                double depth = -c2E[k] / 12; if (depth < 0) depth = 0; if (depth > 1) depth = 1; c2M[k] += (depth - c2M[k]) * opMemA;
-            }
-            else c2E[k] += (want - c2E[k]) * (want < c2E[k] ? c2At[k] : c2Re[k]);
-            }
-            c2G[k] += (rtd_db2lin(q.makeupDb) - c2G[k]) * 0.001;   /* the gain after glides (~20 ms) */
-            double gg = rtd_db2lin(c2E[k]) * c2G[k];
-            g[k] = 1 + (gg - 1) * mix;
-            if (c2E[k] * c2On < c2Low[k]) c2Low[k] = c2E[k] * c2On;
-        }
-        for (int c = 0; c < ch; c++)
-        {
-            double y = part[0][c] * g[0] + part[1][c] * g[1] + part[2][c] * g[2];
-            fr[c] = (float)(fr[c] + (y - fr[c]) * c2On);
-        }
-    }
-
     /* interleaved float samples, in and out may be the same buffer */
     void Process(const float* in, float* out, int frames)
     {
@@ -1400,49 +1435,29 @@ struct RtDsp
     void Chunk(const float* in, float* out, int frames)
     {
         const bool on = (cur.flags & RTA_ON) != 0;
-        float pin = 0, pout = 0; double grLow = 0, limLow = 1;
+        float pin = 0, pout = 0; double limLow = 1;
         /* 02.12 (the user: «цепочка должна работать ровно так, как она отображается»): every device runs in this order
            now. The output's old one read the compressor's level BEFORE the pre-gain and the equalizer (copied 19.11
            from Nahimic's stabilizer): with the user's equalizer (+16..27 dB under 300 Hz) the compressor took the bass
            for quiet, squeezed nothing of what the equalizer added and put its make-up on top, and the limiter got up to
            +24 dB over full scale and had to cut 25 dB (the rasp). On an output device the low cut, the gate, the
            de-esser and the second compressor are never switched on (the page shows none of them there), so its chain is
-           the one drawn: equalizer -> compressor (reading the sound it squeezes) -> colour -> OTT -> limiter.
+           the one drawn: equalizer -> compressor (reading the sound it squeezes) -> colour -> limiter.
            RTA_MICCHAIN is still sent for microphones and simply no longer changes anything. */
         micOrd = true;
-        float pcin = 0;   /* the highest sample that came into the compressor in this chunk (the page's monitor) */
-        /* into two parts: from clean filters and empty windows; back to one: once the glide between the two is over */
-        const bool splitTo = cur.splitHz > 0;
-        if (splitTo && !split)
-        {
-            memset(xd, 0, sizeof(xd)); memset(xw, 0, sizeof(xw)); memset(pwL, 0, sizeof(pwL)); memset(pwH, 0, sizeof(pwH));
-            memset(pwB, 0, sizeof(pwB)); pwBSum = 0; pbi = 0;
-            pwLSum = pwHSum = 0; envL = envH = env; split = true;
-        }
-        if (!splitTo && split && xoMix <= 0) split = false;
-        /* the third part comes and goes the same way, inside the two-part sound */
-        const bool threeTo = splitTo && cur.split2Hz > 0;
-        if (threeTo && !three && split)
-        {
-            memset(xd2, 0, sizeof(xd2)); memset(xw2, 0, sizeof(xw2)); memset(xwa, 0, sizeof(xwa)); memset(pwM, 0, sizeof(pwM)); memset(pwT, 0, sizeof(pwT));
-            pwMSum = pwTSum = 0; envM = envT = envH; three = true;
-        }
-        if (three && (!split || (!threeTo && m3 <= 0))) { three = false; m3 = 0; }
-        double bg[3] = { 0, 0, 0 }, bl[3];
+        pc.Begin(); mc.Begin();
 
         /* switched off and nothing in flight: the sound goes through as it is, only late by the look-ahead */
         if (!on && wet <= 0)
         {
-            if (!idle) { idle = true; Quiet(); eqMix = compMix = limMix = gateMix = ottMix = 0; gGain = 1; gOpen = false; gHold = 0; lcMix = 0; memset(lcS, 0, sizeof(lcS)); }
+            if (!idle) { idle = true; Quiet(); eqMix = limMix = gateMix = 0; pc.compMix = mc.compMix = 0; gGain = 1; gOpen = false; gHold = 0; lcMix = 0; memset(lcS, 0, sizeof(lcS)); }
             for (int f = 0; f < frames; f++)
             {
                 int rd = dpos + 1; if (rd >= dlen) rd = 0;
                 /* (the untouched sound's own line is kept full here too, and in the microphone's order it is the one
                    that is heard: the other may still hold processed sound from before the switch) */
-                float late[RTD_MAXCH], lateD[RTD_MAXCH];
-                { int ra = apos + 1; if (ra >= alen) ra = 0; for (int c = 0; c < ch; c++) { aheadD[c][apos] = in[f * ch + c]; lateD[c] = aheadD[c][ra]; } }
-                Ahead(in + f * ch, late, &pin);
-                if (micOrd) for (int c = 0; c < ch; c++) late[c] = lateD[c];
+                float late[RTD_MAXCH];
+                for (int c = 0; c < ch; c++) { const float v = in[f * ch + c]; late[c] = v; float av = fabsf(v); if (av > pin) pin = av; if (av > pc.pin) pc.pin = av; if (av > mc.pin) mc.pin = av; }
                 for (int c = 0; c < ch; c++)
                 {
                     float v = late[c];
@@ -1455,61 +1470,29 @@ struct RtDsp
                 chi = (chi + 1) & 63; uqi = (uqi + 4) & 127;
                 dpos = rd; n++;
             }
-            bl[0] = Lvl(pwSum); bl[1] = bl[2] = -140;
+            pc.pout = pc.pin; mc.pout = mc.pin;   /* (nothing is squeezed: what goes out of each is what comes in) */
             gateMin = 0;
-            Meters(pin, pout, 0, 1, NULL, bl, pin);   /* (nothing is processed: the compressor's input is the input) */
+            Meters(pin, pout, 1, true);
             return;
         }
         idle = false;
 
-        const double wetTo = on ? 1 : 0, eqTo = (cur.flags & RTA_EQ) ? 1 : 0, compTo = (cur.flags & RTA_COMP) ? 1 : 0, limTo = (cur.flags & RTA_LIMIT) ? 1 : 0;
+        const double wetTo = on ? 1 : 0, eqTo = (cur.flags & RTA_EQ) ? 1 : 0, limTo = (cur.flags & RTA_LIMIT) ? 1 : 0;
         const double gateTo = (cur.flags & RTA_GATE) ? 1 : 0;
         const double gOpenLin = rtd_db2lin(cur.gateThrDb), gCloseLin = rtd_db2lin(cur.gateThrDb - RTD_GHYST), gRange = rtd_db2lin(cur.gateRangeDb);
         const double gRel = 1.0 - exp(-1.0 / (cur.gateReleaseMs * 0.001 * rate));
-        /* 30.11, OTT: on/off glides like the others; its numbers for this block */
-        const double ottTo = (cur.flags & RTA_OTT) ? 1 : 0;
-        if (ottTo > 0 && ottMix <= 0) { memset(ottW1, 0, sizeof(ottW1)); memset(ottW2, 0, sizeof(ottW2)); memset(ottWa, 0, sizeof(ottWa)); ottEnv[0] = ottEnv[1] = ottEnv[2] = ottPk[0] = ottPk[1] = ottPk[2] = 0; }
-        /* the crossovers where they are set (the filters keep their state: the SVFs take a new frequency smoothly) */
-        if (cur.ottXo1 != ottHz1 || cur.ottXo2 != ottHz2) { ottHz1 = cur.ottXo1; ottHz2 = cur.ottXo2; rtd_xo(&ottX1, ottHz1, rate); rtd_xo(&ottX2, ottHz2, rate); }
-        if (cur.ottTime != ottTimeWas)
-        {
-            ottTimeWas = cur.ottTime; const double tf = cur.ottTime * 0.01 * 0.001 * rate;
-            for (int k = 0; k < 3; k++) { ottAt[k] = 1.0 - exp(-1.0 / (rtd_ottAt[k] * tf)); ottRe[k] = 1.0 - exp(-1.0 / (rtd_ottRe[k] * tf)); }
-        }
-        const double ottIn = rtd_db2lin(cur.ottInDb + RTD_OTTIN), ottOut = rtd_db2lin(cur.ottOutDb), ottD = cur.ottDepth * 0.01, ottUpK = cur.ottUp * 0.01, ottDnK = cur.ottDown * 0.01;
-        const double ottBand[3] = { ottIn * rtd_db2lin(rtd_ottMk[0] + cur.ottLowDb), ottIn * rtd_db2lin(rtd_ottMk[1] + cur.ottMidDb), ottIn * rtd_db2lin(rtd_ottMk[2] + cur.ottHighDb) };
-        double ottSum[3] = { 0, 0, 0 }; int ottN = 0;
         const int gHoldN = (int)(RTD_GHOLD * rate);
         double gLow = 1;
         const double fade = 1.0 / (0.015 * rate);     /* 15 ms from one to the other */
-        double thr[3], slope[3], knee[3];
-        for (int b = 0; b < 3; b++) { const RtaCompBand q = PartOf(cur, b); thr[b] = q.thrDb; slope[b] = 1.0 / q.ratio - 1.0; knee[b] = q.kneeDb; }
         const double ceil = rtd_db2lin(cur.ceilDb);
         double x[RTD_MAXCH];
         bool bad = false;
         const double dsTo = (cur.flags & RTA_DEESS) ? 1 : 0, dsThr = cur.dsThrDb, dsRange = cur.dsRangeDb;
-        /* the character: entering the optical one, its two stages start where the envelopes are */
-        chr = (int)cur.compChar;
-        if (chr != chrWas)
-        {
-            const double e[5] = { env, envL, envH, envM, envT };
-            for (int i = 0; i < 5; i++) { opF[i] = opS[i] = e[i]; opM[i] = 0; rtd_chrfrom(&chS[i], e[i]); }
-            chrWas = chr;
-        }
         /* the colour: with the compressor, a kind and a strength; the tape's filters follow its strength */
         const int colNow = (int)cur.colorType;
         const double colTo = (cur.flags & RTA_COMP) && colNow > 0 && cur.colorAmt > 0.05f ? 1 : 0;
         if (colTo > 0 || colMix > 0) { if (colNow > 0) colType = colNow; }
         const double colDrive = rtd_db2lin(cur.colorAmt * 0.12);
-        /* the second compressor: its switch and character (entering the optical one, its stages start at its gains), its
-           parts (another number: the crossovers start clean), the meters of this chunk */
-        const double c2To = (cur.flags & RTA_COMP2) ? 1 : 0; const int c2Chr = (int)cur.c2Char;
-        if (c2Chr != c2ChrWas) { for (int i = 0; i < 3; i++) { c2F[i] = c2S[i] = c2E[i]; c2M[i] = 0; rtd_chrfrom(&c2S5[i], c2E[i]); } c2ChrWas = c2Chr; }
-        { const int n2 = cur.c2Split > 0 ? (cur.c2Split2 > 0 ? 3 : 2) : 1;
-          if (n2 != c2n) { memset(c2w1, 0, sizeof(c2w1)); memset(c2w2, 0, sizeof(c2w2)); memset(c2wa, 0, sizeof(c2wa)); for (int i = 0; i < 3; i++) c2P[i] = 0; c2n = n2; }
-          if (n2 >= 2 && cur.c2Split != c2Hz1) { c2Hz1 = cur.c2Split; rtd_xo(&c2xo1, c2Hz1, rate); }
-          if (n2 >= 3 && cur.c2Split2 != c2Hz2) { c2Hz2 = cur.c2Split2; rtd_xo(&c2xo2, c2Hz2, rate); } }
-        for (int i = 0; i < 3; i++) { c2Low[i] = 0; c2Hi[i] = -140; }
         if (colType == 3 && cur.colorAmt != tapeFor)
         {
             tapeFor = cur.colorAmt; double a = cur.colorAmt * 0.01;
@@ -1536,10 +1519,10 @@ struct RtDsp
 
         for (int f = 0; f < frames; f++)
         {
-            Toward(&wet, wetTo, fade); Toward(&eqMix, eqTo, fade); Toward(&compMix, compTo, fade); Toward(&limMix, limTo, fade); Toward(&ottMix, ottTo, fade);
+            Toward(&wet, wetTo, fade); Toward(&eqMix, eqTo, fade); Toward(&limMix, limTo, fade);
             if (ramp)
             {
-                pre += preD; mk[0] += mkD[0]; mk[1] += mkD[1]; mk[2] += mkD[2]; mixv += mixD;
+                pre += preD; mc.Step(); pc.Step();
                 for (int b = 0; b < RTA_BANDS; b++)
                 {
                     if (!live[b]) continue;
@@ -1571,19 +1554,10 @@ struct RtDsp
                     if (!(fabs(e) < 1e6)) { e = 0; bad = true; }
                     fr[c] = (float)(fr[c] + (e - fr[c]) * lcMix);
                 }
-            float late[RTD_MAXCH], pinIgnored = 0;
-            if (micOrd)
-            {
-                /* the microphone's order: the gate reads the sound here, before any compressor; the look-ahead line
-                   comes later, before the main compressor */
-                GateDet(fr);
-                for (int c = 0; c < ch; c++) late[c] = fr[c];
-            }
-            else
-            {
-                Comp2Frame(fr, c2To, c2Chr, fade);
-                Ahead(fr, late, &pinIgnored);
-            }
+            /* the gate reads the sound here, before any compressor; the compressors' look-ahead lines come later */
+            float late[RTD_MAXCH];
+            GateDet(fr);
+            for (int c = 0; c < ch; c++) late[c] = fr[c];
             /* the gate: open while the sound ahead is over the threshold, kept open for the hold after it fell 3 dB under;
                the gain moves to 1 in ~1 ms and down to the range over the release */
             Toward(&gateMix, gateTo, fade);
@@ -1601,13 +1575,12 @@ struct RtDsp
             for (int c = 0; c < ch; c++)
             {
                 float v = late[c];
-                /* (the untouched sound waits the colour's 28 samples too, for the on/off glide; in the microphone's
-                   order it is taken further down, from its own look-ahead line) */
-                if (!micOrd) { dryD[c][chi] = v; dry[c][dpos] = dryD[c][(chi - RTD_CDLY) & 63]; }
-                double s = v * gm;
+                /* (the untouched sound for the on/off glide is taken further down) 02.12 (the user: «это отдельные эффекты»):
+                   the pre-gain works on its own, the equalizer's switch no longer takes it away */
+                double s = v * gm * pre;
                 if (eqMix > 0)
                 {
-                    double e = s * pre;
+                    double e = s;
                     for (int b = 0; b < RTA_BANDS; b++)
                     {
                         if (!live[b]) continue;
@@ -1658,130 +1631,15 @@ struct RtDsp
             }
             else dsGr = 0;
 
-            /* 29.11, the microphone's order: the second compressor here, after the equalizer and the de-esser, then the
-               look-ahead line: the main compressor's level is read from what goes into the line, the sound it works on
-               comes out of it 10 ms later. The untouched sound through a line as long. */
-            if (micOrd)
+            /* 02.12: the two compressors, one code (RtdComp): the pre-compressor, then the main one, each reading the sound
+               it squeezes. The untouched sound for the on/off glide waits only the colour's samples */
             {
-                float xf[RTD_MAXCH];
-                for (int c = 0; c < ch; c++) { double v = x[c]; if (!(fabs(v) < 1e6)) { v = 0; bad = true; } xf[c] = (float)v; }
-                Comp2Frame(xf, c2To, c2Chr, fade);
-                { int ra = apos + 1; if (ra >= alen) ra = 0;
-                  for (int c = 0; c < ch; c++) { aheadD[c][apos] = src[c]; dryD[c][chi] = aheadD[c][ra]; dry[c][dpos] = dryD[c][(chi - RTD_CDLY) & 63]; } }
-                Ahead(xf, late, &pinIgnored);
-                peak = 0;
-                for (int c = 0; c < ch; c++) { x[c] = late[c]; double as = fabs(x[c]); if (as > peak) peak = as; }
-                if (peak > pcin) pcin = (float)peak;   /* 02.12: what the compressor gets, for the monitor's fill */
-            }
-
-            /* compressor: how much gain the level of the incoming sound asks for (the sound in hand is 10 ms older than
-               that level), then attack and release on that gain */
-            if (compMix > 0)
-            {
-                Toward(&xoMix, splitTo ? 1 : 0, fade); Toward(&m3, threeTo ? 1 : 0, fade);
-                for (int b = 0; b < 3; b++) Toward(&aud[b], ((target.mute >> b) & 1u) ? 0 : 1, fade); /* (a switch, not a value that glides: taken from the settings asked for) */
-                const bool model = chr == 1 || chr == 2 || chr == 3;   /* 30.11: the 1176 / LA-2A / vari-mu read the sound in hand, its peak */
-                double want = 0;
-                if (model) { double pk = 0; for (int c = 0; c < ch; c++) { double a = fabs(x[c]); if (a > pk) pk = a; } env = ChrStep(chS[0], chr, pk, thr[0], slope[0], knee[0], fAt[0], fRe[0], oAt[0], 0); }
-                else { want = WantC(pwSum, thr[0], slope[0], knee[0]); Ball(&env, want, 0, 0); }
-                double g = rtd_db2lin(env + mk[0]), gm = 1 + (g - 1) * mixv; /* mix: the squeezed sound beside the plain one */
-                gm = 1 + (gm - 1) * compMix;
-                double gl = 1, gh = 1, gmid = 1, gt = 1, lo[RTD_MAXCH], hi[RTD_MAXCH], lap[RTD_MAXCH], mid[RTD_MAXCH], top[RTD_MAXCH];
-                if (split)
-                {
-                    /* the equalized sound in its two halves, and the level of the bass half as it will go out */
-                    double pb = 0;
-                    for (int c = 0; c < ch; c++) { Cross(xo1, xw, c, x[c], &lo[c], &hi[c]); pb += lo[c] * lo[c]; }
-                    float bf = (float)(pb / ch); if (!(bf < 1e6f)) { bf = 0; memset(xw, 0, sizeof(xw)); }
-                    pwBSum += (double)bf - (double)pwB[pbi]; pwB[pbi] = bf;
-                    if (++pbi >= cwin) { pbi = 0; double sum = 0; for (int i = 0; i < cwin; i++) sum += pwB[i]; pwBSum = sum; }
-                    double ms2 = 2.0 * pwBSum / cwin, bass = 4.342944819032518 * log(ms2 > 1e-14 ? ms2 : 1e-14);
-                    double room = cur.ceilDb - RTD_BASSROOM - mk[0] - bass;   /* the most gain the bass part may have */
-
-                    /* the bass by its own settings, the half above the split by the top's (it is the top when there are two parts) */
-                    if (model)
-                    {
-                        double pl = 0, ph = 0; for (int c = 0; c < ch; c++) { double a = fabs(lo[c]), b = fabs(hi[c]); if (a > pl) pl = a; if (b > ph) ph = b; }
-                        envL = ChrStep(chS[1], chr, pl, thr[0], slope[0], knee[0], fAt[0], fRe[0], oAt[0], room < 0 ? room : 0);
-                        envH = ChrStep(chS[2], chr, ph, thr[2], slope[2], knee[2], fAt[2], fRe[2], oAt[2], 0);
-                    }
-                    else
-                    {
-                        want = WantC(pwLSum, thr[0], slope[0], knee[0]); if (want > room) want = room;
-                        Ball(&envL, want, 0, 1);
-                        want = WantC(pwHSum, thr[2], slope[2], knee[2]); Ball(&envH, want, 2, 2);
-                    }
-                    g = rtd_db2lin(envL + mk[0]); gl = 1 + (g - 1) * mixv; gl = 1 + (gl - 1) * compMix;
-                    g = rtd_db2lin(envH + mk[2]); gh = 1 + (g - 1) * mixv; gh = 1 + (gh - 1) * compMix;
-                    if (three)
-                    {
-                        /* the upper half into the middle and the top; the bass through the same crossover, added back together */
-                        bool wrong = false;
-                        for (int c = 0; c < ch; c++)
-                        {
-                            Cross(xo2, xw2, c, hi[c], &mid[c], &top[c]);
-                            double a, b; Cross(xo2, xwa, c, lo[c], &a, &b); lap[c] = a + b;
-                            if (!(fabs(mid[c]) < 1e6) || !(fabs(top[c]) < 1e6) || !(fabs(lap[c]) < 1e6)) wrong = true;
-                        }
-                        if (wrong) { memset(xw2, 0, sizeof(xw2)); memset(xwa, 0, sizeof(xwa)); for (int c = 0; c < ch; c++) { mid[c] = top[c] = 0; lap[c] = 0; } bad = true; }
-                        if (model)
-                        {
-                            double pm = 0, pt = 0; for (int c = 0; c < ch; c++) { double a = fabs(mid[c]), b = fabs(top[c]); if (a > pm) pm = a; if (b > pt) pt = b; }
-                            envM = ChrStep(chS[3], chr, pm, thr[1], slope[1], knee[1], fAt[1], fRe[1], oAt[1], 0);
-                            envT = ChrStep(chS[4], chr, pt, thr[2], slope[2], knee[2], fAt[2], fRe[2], oAt[2], 0);
-                        }
-                        else
-                        {
-                            want = WantC(pwMSum, thr[1], slope[1], knee[1]); Ball(&envM, want, 1, 3);
-                            want = WantC(pwTSum, thr[2], slope[2], knee[2]); Ball(&envT, want, 2, 4);
-                        }
-                        g = rtd_db2lin(envM + mk[1]); gmid = 1 + (g - 1) * mixv; gmid = 1 + (gmid - 1) * compMix;
-                        g = rtd_db2lin(envT + mk[2]); gt = 1 + (g - 1) * mixv; gt = 1 + (gt - 1) * compMix;
-                    }
-                }
-                /* how much of the sound in parts: it comes in with the compressor itself, so switching never jumps */
-                const double two = split ? xoMix * compMix : 0, three3 = three ? m3 : 0;
-                double deep = env;
-                if (two >= 1)
-                {
-                    if (three3 >= 1) { deep = envL < envM ? envL : envM; if (envT < deep) deep = envT; if (envL < bg[0]) bg[0] = envL; if (envM < bg[1]) bg[1] = envM; if (envT < bg[2]) bg[2] = envT; }
-                    else { deep = envL < envH ? envL : envH; if (envL < bg[0]) bg[0] = envL; if (envH < bg[2]) bg[2] = envH; }
-                }
-                else if (env < bg[0]) bg[0] = env;
-                if (deep < grLow) grLow = deep;
-                peak = 0;
-                for (int c = 0; c < ch; c++)
-                {
-                    double one = x[c] * gm;
-                    if (two > 0)
-                    {
-                        /* (with two parts the half above the split is the top) */
-                        double parts = lo[c] * gl * aud[0] + hi[c] * gh * aud[2];
-                        if (three3 > 0) parts += (lap[c] * gl * aud[0] + mid[c] * gmid * aud[1] + top[c] * gt * aud[2] - parts) * three3;
-                        one += (parts - one) * two;
-                    }
-                    if (chr == 1)
-                    {
-                        /* 30.11, the FET's own bend: a 2nd harmonic growing with the reduction, its DC taken off */
-                        const double dv = 0.06 * (1 - rtd_db2lin(deep)) * one * one * compMix;
-                        const double hp = dv - fdX[c] + fdA * fdY[c]; fdX[c] = dv; fdY[c] = hp; one += hp;
-                    }
-                    else if (chr == 3)
-                    {
-                        /* 30.11, the push-pull tube's bend: mostly a 3rd harmonic (odd: no DC), a little 2nd, growing with the reduction.
-                           The tube bends the sound that comes INTO it (the vari-mu's tube is the gain element), so the bend is of
-                           the input sample, then turned down with the sound (the reduction and the gain after) */
-                        const double gr = (1 - rtd_db2lin(deep)) * compMix, xi = x[c], gq = rtd_db2lin(deep + mk[0]);
-                        const double dv = 0.02 * gr * xi * xi * gq; const double hp = dv - fdX[c] + fdA * fdY[c]; fdX[c] = dv; fdY[c] = hp;
-                        one += hp + 0.25 * gr * xi * xi * xi * gq;
-                    }
-                    x[c] = one; double as = fabs(one); if (as > peak) peak = as;
-                }
-            }
-            else
-            {
-                env += (0 - env) * aRel[0]; envL += (0 - envL) * aRel[0]; envH += (0 - envH) * aRel[2];
-                envM += (0 - envM) * aRel[1]; envT += (0 - envT) * aRel[2];
+                for (int c = 0; c < ch; c++) { dryD[c][chi] = src[c]; dry[c][dpos] = dryD[c][(chi - RTD_CDLY) & 63]; }
+                for (int c = 0; c < ch; c++) if (!(fabs(x[c]) < 1e6)) { x[c] = 0; bad = true; }
+                pc.Apply(x, fade);
+                for (int c = 0; c < ch; c++) if (!(fabs(x[c]) < 1e6)) { x[c] = 0; bad = true; }
+                mc.Apply(x, fade);
+                if (pc.bad || mc.bad) bad = true;
             }
 
 
@@ -1821,38 +1679,6 @@ struct RtDsp
                 x[c] = o;
             }
             chi = (chi + 1) & 63; uqi = (uqi + 4) & 127;
-
-            /* 30.11, OTT (see the head of the file): three parts, each one's peak (all channels) followed with the preset's
-               attack and release, squeezed down above its "Above" threshold and pulled up below its "Below" one, the
-               preset's gains after; depth mixes each part's processed sound with its plain sound (so the mix needs no
-               delay: the parts add up to the sound as it came, but for an all-pass's turn of phase) */
-            if (ottMix > 0)
-            {
-                double part[3][RTD_MAXCH], pk[3] = { 0, 0, 0 }, gl[3];
-                for (int c = 0; c < ch; c++)
-                {
-                    double lo, hi, m, t, a, b; Cross(ottX1, ottW1, c, x[c], &lo, &hi); Cross(ottX2, ottW2, c, hi, &m, &t); Cross(ottX2, ottWa, c, lo, &a, &b);
-                    part[0][c] = a + b; part[1][c] = m; part[2][c] = t;
-                    for (int k = 0; k < 3; k++) { double v = fabs(part[k][c]); if (v > pk[k]) pk[k] = v; }
-                }
-                for (int k = 0; k < 3; k++)
-                {
-                    /* the peak held and let down over the release, then turned towards with the attack */
-                    const double v = pk[k] * ottIn; double& h = ottPk[k]; h = v > h ? v : h * (1 - ottRe[k]);
-                    double& e = ottEnv[k]; e += (h - e) * ottAt[k];
-                    const double L = e > 1e-7 ? rtd_lin2db(e) : -140;
-                    const double dn = L > rtd_ottTA[k] ? -(L - rtd_ottTA[k]) * (1 - 1 / rtd_ottRA[k]) : 0;
-                    double up = L < rtd_ottTB[k] ? (rtd_ottTB[k] - L) * (1 - 1 / rtd_ottRB) : 0; if (up > RTD_OTTUPMAX) up = RTD_OTTUPMAX;
-                    const double sq = dn * ottDnK + up * ottUpK; ottSum[k] += sq;
-                    gl[k] = 1 - ottD + ottD * ottBand[k] * rtd_db2lin(sq);
-                }
-                ottN++;
-                for (int c = 0; c < ch; c++)
-                {
-                    const double y = (part[0][c] * gl[0] + part[1][c] * gl[1] + part[2][c] * gl[2]) * ottOut;
-                    x[c] += (y - x[c]) * ottMix;
-                }
-            }
 
             /* limiter (30.11, rebuilt after measuring A.O.M. Invisible Limiter, see the head of the file). Each channel
                alone. The highest point of its wave near sample n-16: the sample itself, its neighbour, and the three
@@ -1945,30 +1771,21 @@ struct RtDsp
             double keepWet = wet; RtaParams t = target; double r = rate; int c = ch; uint32_t fl = faults + 1;
             Init(r, c); Set(&t); wet = keepWet; faults = fl; pout = 0;
         }
-        /* the level each part reads now: the bass (or the whole sound), the middle, the top */
-        const bool parts = split && xoMix >= 0.5;
-        bl[0] = Lvl(parts ? pwLSum : pwSum);
-        bl[1] = parts && three && m3 >= 0.5 ? Lvl(pwMSum) : -140;
-        bl[2] = parts ? Lvl(three && m3 >= 0.5 ? pwTSum : pwHSum) : -140;
         { double gdb = rtd_lin2db(gLow > 1e-6 ? gLow : 1e-6); gateMin = gdb < gateMin ? (float)gdb : (float)(gateMin + (gdb - gateMin) * grRise); }
         dsMin = dsLow < dsMin ? (float)dsLow : (float)(dsMin + (dsLow - dsMin) * grRise);
-        for (int i = 0; i < 3; i++) { c2Min[i] = c2Low[i] < c2Min[i] ? (float)c2Low[i] : (float)(c2Min[i] + (c2Low[i] - c2Min[i]) * grRise); c2LvNow[i] = (float)c2Hi[i]; }
-        for (int k = 0; k < 3; k++) ottGrNow[k] = ottN > 0 ? (float)(ottSum[k] / ottN) : 0.f;
-        Meters(pin, pout, grLow, limLow, bg, bl, pcin);
+        Meters(pin, pout, limLow, false);
     }
 
-    void Meters(float pin, float pout, double grLow, double limLow, const double* bg, const double* bl, float pcin)
+    /* the meters at the end of a chunk; idle: nothing was processed. 02.12: each compressor keeps its own (RtdComp::End);
+       the main one's are copied to the names apo.cpp writes (bandGr, bandLv, grMin, compInPeak), the pre-compressor's to
+       c2Min / c2LvNow (its peaks in and out: pc.inPeak, pc.outPeak) */
+    void Meters(float pin, float pout, double limLow, bool idleNow)
     {
-        compInPeak = pcin > compInPeak ? pcin : (float)(compInPeak * meterFall);
-        for (int b = 0; b < 3; b++)
-        {
-            double g = bg ? bg[b] : 0, l = bl ? bl[b] : -140;
-            bandGr[b] = g < bandGr[b] ? (float)g : (float)(bandGr[b] + (g - bandGr[b]) * grRise);
-            bandLv[b] = l > bandLv[b] ? (float)l : (float)(bandLv[b] + (l - bandLv[b]) * grRise);
-        }
+        pc.End(meterFall, grRise, idleNow); mc.End(meterFall, grRise, idleNow);
+        for (int b = 0; b < 3; b++) { bandGr[b] = mc.bandGr[b]; bandLv[b] = mc.bandLv[b]; c2Min[b] = pc.bandGr[b]; c2LvNow[b] = pc.bandLv[b]; }
+        grMin = mc.grMin; compInPeak = mc.inPeak;
         inPeak = pin > inPeak ? pin : (float)(inPeak * meterFall);
         outPeak = pout > outPeak ? pout : (float)(outPeak * meterFall);
-        grMin = grLow < grMin ? (float)grLow : (float)(grMin + (grLow - grMin) * grRise);
         float lim = (float)rtd_lin2db(limLow > 1e-6 ? limLow : 1e-6);
         limMin = lim < limMin ? lim : (float)(limMin + (lim - limMin) * grRise);
     }

@@ -1,0 +1,38 @@
+{
+ "w354c2f8f": {
+  "es": "Armónicos del carácter",
+  "pt": "Harmônicos do caráter",
+  "zh": "特性谐波",
+  "ko": "캐릭터 하모닉스",
+  "th": "ฮาร์มอนิกของคาแรกเตอร์",
+  "vi": "Hài âm của đặc tính",
+  "id": "Harmonik karakter"
+ },
+ "wa0450f17": {
+  "es": "Armónicos del carácter del precompresor",
+  "pt": "Harmônicos do caráter do pré-compressor",
+  "zh": "预压缩器特性谐波",
+  "ko": "프리 컴프레서 캐릭터 하모닉스",
+  "th": "ฮาร์มอนิกของคาแรกเตอร์พรีคอมเพรสเซอร์",
+  "vi": "Hài âm đặc tính của bộ nén trước",
+  "id": "Harmonik karakter pra-kompresor"
+ },
+ "wdbc53dce": {
+  "es": "Armónicos propios del FET-76: el 2.º, crece con la compresión. Aparte del color",
+  "pt": "Harmônicos próprios do FET-76: o 2º, cresce com a compressão. Separado da coloração",
+  "zh": "FET-76 自身的谐波：二次谐波，随压缩增大。与染色分开",
+  "ko": "FET-76 고유의 하모닉스: 2차, 압축이 커질수록 늘어납니다. 색채와는 별개",
+  "th": "ฮาร์มอนิกของ FET-76 เอง: ลำดับที่ 2 เพิ่มขึ้นตามการบีบอัด แยกจากสีสันเสียง",
+  "vi": "Hài âm riêng của FET-76: bậc 2, tăng theo mức nén. Tách biệt với màu âm",
+  "id": "Harmonik FET-76 sendiri: ke-2, bertambah seiring kompresi. Terpisah dari warna"
+ },
+ "wc4de77ca": {
+  "es": "Armónicos propios del Vari-Mu: sobre todo el 3.º, de las válvulas, crece con la compresión. Aparte del color",
+  "pt": "Harmônicos próprios do Vari-Mu: sobretudo o 3º, das válvulas, cresce com a compressão. Separado da coloração",
+  "zh": "Vari-Mu 自身的谐波：主要是三次谐波，来自电子管，随压缩增大。与染色分开",
+  "ko": "Vari-Mu 고유의 하모닉스: 주로 3차, 진공관에서 나오며 압축이 커질수록 늘어납니다. 색채와는 별개",
+  "th": "ฮาร์มอนิกของ Vari-Mu เอง: ส่วนใหญ่ลำดับที่ 3 จากหลอด เพิ่มขึ้นตามการบีบอัด แยกจากสีสันเสียง",
+  "vi": "Hài âm riêng của Vari-Mu: chủ yếu bậc 3, từ đèn điện tử, tăng theo mức nén. Tách biệt với màu âm",
+  "id": "Harmonik Vari-Mu sendiri: terutama ke-3, dari tabung, bertambah seiring kompresi. Terpisah dari warna"
+ }
+}

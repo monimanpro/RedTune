@@ -322,7 +322,7 @@ namespace RedTune
                 hint = L.T(EqGraph.Kinds[Math.Max(1, Math.Min(5, b.Type))]) + " · " + EqGraph.Hz(b.Freq) + (b.HasGain ? " · " + Gain(b.Gain) : "") + " · "
                     + (b.Type == 1 ? L.T("ширина Q ") + b.Q.ToString("0.##", CultureInfo.InvariantCulture) : EqGraph.SlopeText(b)) + " · " + L.T("колесо меняет ширину, правая кнопка — вид фильтра");
             }
-            else hint = "Точка вверх — то, что там торчит, прижимается сильнее, вниз — слабее; за срезом ничего не трогается. Сверху — что срезается сейчас";
+            else hint = "Точка вверх — замечает и мелкие выступы, вниз — только крупные; за срезом ничего не трогается. Сверху — что срезается сейчас";
             Theme.Text1(g, hint, Theme.Small, new Rectangle(r.X, r.Bottom + Theme.S(28), Width - r.X - Theme.S(14), Theme.S(22)), Theme.Text2);
         }
     }
