@@ -911,12 +911,19 @@ struct Room
 // the whole effect with only the path on: the mono output; fills lat with the path's delay at that rate
 static float g_toneLo, g_toneHi;     /* 28.11: the tone's meters at the end of the last PathRun */
 static const RtaBand* g_rsPts = NULL;    /* 29.11: the resonance suppressor's curve for the next PathRun (NULL: at rest) */
-static float g_rsDepth = 50;             /* 02.12: ...and its «Сила» with that curve */
+static float g_rsDepth = 9.2f;           /* 02.12: ...and its depth (03.12: Soothe's scale, -18..+18; 9.2 takes half of what stands out, 12.2 all of it) */
+static float g_rsSharp = 10;             /* 02.12, night: ...and its sharpness (03.12: 0..10, 10 the narrowest cut) */
 static std::vector<float> PathRun(double rate, const std::vector<float>& x, uint32_t flags, int dn, int dr, bool noNet, int* lat, double* t60, double* cpu, int tn = 0)
 {
     RtDsp d; d.Init(rate, 2); d.nsNoNet = noNet;
     RtaParams p = Blank(); p.flags = RTA_ON | flags; p.mute = ((uint32_t)dn << 8) | ((uint32_t)dr << 16) | ((uint32_t)tn << 24);
-    if (g_rsPts) { memcpy(p.rsPts, g_rsPts, sizeof(p.rsPts)); p.rsDepth = g_rsDepth; p.rsSharp = 50; p.rsAttackMs = 10; p.rsReleaseMs = 120; }
+    {
+        /* the suppressor: the curve at rest unless a test gives one; depth, sharpness as set; selectivity 1.75 (a threshold of 2 dB,
+           as the checks were written for) */
+        static const RtaBand rest[RTA_RSPTS] = { { RTA_HIGHPASS | 256u, 500.f, 0.f, 0.7f }, { RTA_BELL, 1000.f, 0.f, 1.f }, { RTA_BELL, 2000.f, 0.f, 1.f },
+                                                 { RTA_BELL, 4000.f, 0.f, 1.f }, { RTA_BELL, 8000.f, 0.f, 1.f }, { RTA_LOWPASS | 256u, 12000.f, 0.f, 0.7f } };
+        memcpy(p.rsPts, g_rsPts ? g_rsPts : rest, sizeof(p.rsPts)); p.rsDepth = g_rsDepth; p.rsSharp = g_rsSharp; p.rsAttackMs = 10; p.rsReleaseMs = 120; p.rsLearn = 1.75f;
+    }
     d.Set(&p);
     int N = (int)x.size(); std::vector<float> y(N), buf(2 * 480);
     LARGE_INTEGER f0, t0, t1; QueryPerformanceFrequency(&f0); QueryPerformanceCounter(&t0);
@@ -1204,19 +1211,93 @@ static void TestReso()
            comes down to its neighbours (it stood 12 dB over them), never under them; the others are left alone */
         static const RtaBand rest0[RTA_RSPTS] = { { RTA_HIGHPASS | 256u, 500.f, 0.f, 0.7f }, { RTA_BELL, 1000.f, 0.f, 1.f }, { RTA_BELL, 2000.f, 0.f, 1.f },
                                                   { RTA_BELL, 4000.f, 0.f, 1.f }, { RTA_BELL, 8000.f, 0.f, 1.f }, { RTA_LOWPASS | 256u, 12000.f, 0.f, 0.7f } };
-        g_rsPts = rest0; g_rsDepth = 100; y1 = PathRun(48000, x, RTA_RESO, 0, 0, false, &lat, NULL, NULL); g_rsPts = NULL; g_rsDepth = 50;
+        g_rsPts = rest0; g_rsDepth = 12.2f; y1 = PathRun(48000, x, RTA_RESO, 0, 0, false, &lat, NULL, NULL); g_rsPts = NULL; g_rsDepth = 9.2f;
         double full = took(14), restF = 0, nb = took(13) < took(15) ? took(13) : took(15);
         for (int h = 4; h <= 34; h++) if (h < 12 || h > 16) { double t = took(h); if (t < restF) restF = t; }
         printf("      strength 100: the loud line %+.1f dB (it stood +12.0 over the rest), the ones beside it %+.1f dB, the rest %+.1f dB at the most\n", full, nb, restF);
         Check(full < -8 && full > -14 && nb > -2.0 && restF > -1.0, "resonance: strength 100 brings what stands out level with the rest, not under it", "the loud line %+.1f dB of its 12, the rest %+.1f dB", full, restF);
+        /* 02.12, night (the user, with an audit of Soothe 2: its sharpness is how narrow a cut is; ours changed nothing):
+           «Острота» is the width of the cut. At 100 (above) the lines 150 Hz from the loud one stay; at 0 the cut is
+           1 / 2.5 of its frequency wide and they go down with it */
+        g_rsPts = rest0; g_rsDepth = 12.2f; g_rsSharp = 0.f; y1 = PathRun(48000, x, RTA_RESO, 0, 0, false, &lat, NULL, NULL); g_rsPts = NULL; g_rsDepth = 9.2f; g_rsSharp = 10;
+        double wide = took(14), nbw = took(13) > took(15) ? took(13) : took(15);
+        printf("      sharpness 0: the loud line %+.1f dB, the ones beside it %+.1f dB at the least (at 100: %+.1f dB at the most)\n", wide, nbw, nb);
+        Check(wide < -8 && nbw < -3, "resonance: sharpness is the width of the cut (0: the lines beside go down too, 100: they stay)", "at 0 the lines beside lose %+.1f dB at the least, at 100 %+.1f dB at the most", nbw, nb);
         /* the curve pulled up by 8 dB over the middle: it only makes smaller rises count; the loud line is not cut deeper
            than it stands out, and nothing else is cut as a band (the user's picture of 28.11) */
         static const RtaBand up[RTA_RSPTS] = { { RTA_HIGHPASS | 256u, 300.f, 0.f, 0.7f }, { RTA_BELL, 1000.f, 0.f, 1.f }, { RTA_BELL, 2000.f, 8.f, 0.5f },
                                                { RTA_BELL, 4000.f, 0.f, 1.f }, { RTA_BELL, 8000.f, 0.f, 1.f }, { RTA_LOWPASS | 256u, 12000.f, 0.f, 0.7f } };
-        g_rsPts = up; y1 = PathRun(48000, x, RTA_RESO, 0, 0, false, &lat, NULL, NULL); g_rsPts = NULL;
-        double loud2 = took(14), rest2 = 0;
-        for (int h = 4; h <= 34; h++) if (h < 12 || h > 16) { double t = took(h); if (t < rest2) rest2 = t; }
-        Check(fabs(loud2 - loud) < 1.5 && rest2 > -2.0, "resonance: the curve pulled up cuts no deeper than what stands out, and nothing else", "the loud line %+.1f dB (%+.1f at rest), the rest %+.1f dB at the most", loud2, loud, rest2);
+        /* 03.12 (the user: «делай как soothe»): as in Soothe, a point up makes what sounds under it count as standing out
+           by that much more. A narrow point (+8 dB, Q 4) at 1200 Hz: the plain line there (the 8th) is pressed by about
+           its height x the curve's weight x the share (8 dB x 2.5 x 0.5: the weight fitted on Soothe's renders), the lines where the curve is flat are left alone, the loud one as at rest */
+        static const RtaBand up2[RTA_RSPTS] = { { RTA_HIGHPASS | 256u, 300.f, 0.f, 0.7f }, { RTA_BELL, 1200.f, 8.f, 4.f }, { RTA_BELL, 2000.f, 0.f, 1.f },
+                                                { RTA_BELL, 4000.f, 0.f, 1.f }, { RTA_BELL, 8000.f, 0.f, 1.f }, { RTA_LOWPASS | 256u, 12000.f, 0.f, 0.7f } };
+        g_rsPts = up2; y1 = PathRun(48000, x, RTA_RESO, 0, 0, false, &lat, NULL, NULL); g_rsPts = NULL;
+        double loud2 = took(14), under = took(8), farOff = 0;
+        for (int h = 4; h <= 34; h++) if (h <= 4 || (h >= 18 && h != 14)) { double t = took(h); if (t < farOff) farOff = t; }
+        printf("      a point up by 8 dB at 1200 Hz: the plain line under it %+.1f dB, the loud line %+.1f dB (%+.1f at rest), where the curve is flat %+.1f dB at the most%c", under, loud2, loud, farOff, 10);
+        Check(under < -7 && under > -12 && fabs(loud2 - loud) < 1.5 && farOff > -1.0, "resonance: a point up presses what sounds under it, as Soothe's sensitivity, and nothing where the curve is flat", "under the point %+.1f dB, the loud line %+.1f (%+.1f at rest), flat %+.1f dB", under, loud2, loud, farOff);
+    }
+    {
+        /* 02.12, night: under 2 kHz a narrow filter on the sound makes the cut (the frame's cut is 94 Hz wide wherever it
+           is: nearly an octave at 150 Hz, the user's «режет блоком»). Harmonics of 110 Hz up to 3 kHz, all alike, the
+           third (330 Hz) 12 dB louder, a faint noise under them: at «Сила» 100 the loud one comes down to the rest, the
+           ones beside it stay, and so does the noise 30..40 Hz to each side of it (the frame took that as deep as the line) */
+        const int N = 4 * 48000, from = 2 * 48000, n = 48000;
+        std::vector<float> x(N); g_rng = 91;
+        for (int i = 0; i < N; i++)
+        {
+            double v = 0;
+            for (int h = 1; h <= 27; h++) v += (h == 3 ? 3.98 : 1.0) * sin(2 * PI * 110.0 * h * i / 48000.0 + h * h * 0.37);
+            x[i] = (float)(0.004 * v + 0.0002 * Noise());
+        }
+        static const RtaBand low[RTA_RSPTS] = { { RTA_HIGHPASS | 256u, 100.f, 0.f, 0.7f }, { RTA_BELL, 1000.f, 0.f, 1.f }, { RTA_BELL, 2000.f, 0.f, 1.f },
+                                                { RTA_BELL, 4000.f, 0.f, 1.f }, { RTA_BELL, 8000.f, 0.f, 1.f }, { RTA_LOWPASS | 256u, 12000.f, 0.f, 0.7f } };
+        g_rsPts = low; g_rsDepth = 12.2f;
+        std::vector<float> y1 = PathRun(48000, x, RTA_RESO, 0, 0, false, NULL, NULL, NULL), y0 = PathRun(48000, x, RTA_DEREVERB, 0, 0, false, NULL, NULL, NULL);
+        g_rsPts = NULL; g_rsDepth = 9.2f;
+        auto took = [&](int h) { return LineDb(y1, from, n, 110.0 * h) - LineDb(y0, from, n, 110.0 * h); };
+        /* the noise between two whole frequencies, dB: a second of it, a line per Hz (the harmonics fall on lines of their own) */
+        auto band = [&](const std::vector<float>& y, int lo, int hi)
+        {
+            double e = 0;
+            for (int hz = lo; hz <= hi; hz++) { double re = 0, im = 0; for (int i = 0; i < n; i++) { const double ph = 2 * PI * hz * (double)i / 48000.0; re += y[from + i] * cos(ph); im += y[from + i] * sin(ph); } e += re * re + im * im; }
+            return 10 * log10(e + 1e-30);
+        };
+        const double l3 = took(3), l2 = took(2), l4 = took(4), under = band(y1, 290, 300) - band(y0, 290, 300), over = band(y1, 360, 370) - band(y0, 360, 370);
+        printf("      a low line 12 dB over the rest (330 Hz), strength 100: it goes %+.1f dB, the lines beside it %+.1f / %+.1f dB, the sound 30..40 Hz under / over it %+.1f / %+.1f dB\n", l3, l2, l4, under, over);
+        Check(l3 < -8 && l3 > -14 && l2 > -1.5 && l4 > -1.5, "resonance: a low line that stands out comes down to the rest, the ones beside it stay", "330 Hz %+.1f dB of its 12, 220 / 440 Hz %+.1f / %+.1f dB", l3, l2, l4);
+        Check(under > -2.5 && over > -2.5, "resonance: a low cut is as narrow as the line, not a block", "30..40 Hz under it %+.1f dB, over it %+.1f dB (the line itself %+.1f)", under, over, l3);
+    }
+    {
+        /* 02.12, night (the user: «как это в soothe2?» — its renders of his voice take down a harmonic that stands out of a
+           slope nearly as any other that stands out): harmonics of 110 Hz falling by 6 dB an octave, as a voice's low
+           end does. As they are, none stands out (the first two aside: nothing under them to hold them against). With
+           the fourth (440 Hz) 10 dB louder, that one comes down and the ones beside it stay. Held against the two
+           sides' mean by power (until now) it lost 1 dB: the bass beside it counted as its neighbour */
+        const int N = 4 * 48000, from = 2 * 48000, n = 48000;
+        static const RtaBand low[RTA_RSPTS] = { { RTA_HIGHPASS | 256u, 100.f, 0.f, 0.7f }, { RTA_BELL, 1000.f, 0.f, 1.f }, { RTA_BELL, 2000.f, 0.f, 1.f },
+                                                { RTA_BELL, 4000.f, 0.f, 1.f }, { RTA_BELL, 8000.f, 0.f, 1.f }, { RTA_LOWPASS | 256u, 12000.f, 0.f, 0.7f } };
+        std::vector<float> x(N), y1, y0; double plain = 0, loud = 0, beside = 0;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            g_rng = 93;
+            for (int i = 0; i < N; i++)
+            {
+                double v = 0;
+                for (int h = 1; h <= 100; h++) v += (pass == 1 && h == 4 ? 3.16 : 1.0) / h * sin(2 * PI * 110.0 * h * i / 48000.0 + h * h * 0.37);
+                x[i] = (float)(0.05 * v + 0.00005 * Noise());
+            }
+            g_rsPts = low; g_rsDepth = 12.2f;
+            y1 = PathRun(48000, x, RTA_RESO, 0, 0, false, NULL, NULL, NULL); y0 = PathRun(48000, x, RTA_DEREVERB, 0, 0, false, NULL, NULL, NULL);
+            g_rsPts = NULL; g_rsDepth = 9.2f;
+            auto took = [&](int h) { return LineDb(y1, from, n, 110.0 * h) - LineDb(y0, from, n, 110.0 * h); };
+            if (pass == 0) { for (int h = 3; h <= 40; h++) { const double t = took(h); if (t < plain) plain = t; } }
+            else { loud = took(4); beside = took(3) < took(5) ? took(3) : took(5); }
+        }
+        printf("      a slope of 6 dB an octave: as it is, the most a harmonic loses %+.1f dB; the fourth 10 dB louder: it goes %+.1f dB, the ones beside it %+.1f dB\n", plain, loud, beside);
+        Check(plain > -1.5, "resonance: a plain slope is not a resonance", "the most a harmonic loses %+.1f dB", plain);
+        Check(loud < -3 && beside > -1.5, "resonance: a harmonic that stands out of a slope is taken down, the ones beside it stay", "440 Hz %+.1f dB of its 10, the ones beside %+.1f dB", loud, beside);
     }
     double band, all, cpu;
     if (!ResoMeasure(48000, true, &band, &all, &cpu)) { printf("skip  resonance: no testvoice.f32\n"); return; }

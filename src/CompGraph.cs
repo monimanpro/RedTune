@@ -321,6 +321,12 @@ namespace RedTune
         // (they are the page's, not the box's)
         bool DialShown(int k) { int c = P.CompChar; return c == 1 ? k != 2 : c == 2 ? k >= 3 : c == 3 ? k == 0 || k == 3 || k == 5 || k >= 6 : true; }   // (30.11: the vari-mu: Time Constant, Threshold, Output)
         int Chr { get { return P != null ? P.CompChar : 0; } }
+        // 03.12 (the user: «проверь как работает компрессор фет, хули выход не передвигается»): the FET's Output is the gain
+        // after less its Input (Boxes.Output), and the gain after stopped at +24 dB: with Input 42 (threshold -52) Output
+        // could not get over -18 and its dial stood still. For the FET the gain after now goes as far as Input + 24 (Output
+        // -36..+24 at any Input); the others keep -12..+24
+        double MkLo { get { return Chr == 1 ? Boxes.Input(Q.Thr) - 36 : -12; } }
+        double MkHi { get { return Chr == 1 ? Boxes.Input(Q.Thr) + 24 : 24; } }
         string DialName(int k)
         {
             string[] ours = { "Атака", "Восстановление", "Колено", "Порог", "Степень сжатия", "Усиление после", "Граница низа", "Граница верха" };
@@ -570,7 +576,7 @@ namespace RedTune
             {
                 case Part.Thr: Q.Thr = (float)Math.Round(Clamp(DbAtX(mx), -60, 0)); break;
                 case Part.Line: Q.Thr = (float)Math.Round(Clamp(DbAtY(my), -60, 0)); break;
-                case Part.Makeup: { double x = MakeupX; Q.Makeup = (float)Math.Round(Clamp(DbAtY(my) - x - Gr(x), -12, 24)); break; }
+                case Part.Makeup: { double x = MakeupX; Q.Makeup = (float)Math.Round(Clamp(DbAtY(my) - x - Gr(x), MkLo, MkHi)); break; }
                 case Part.Ratio:
                 {
                     // the right end of the curve follows the mouse: the ratio that puts the output there. With the
@@ -602,7 +608,7 @@ namespace RedTune
                     else if (Chr == 2) Q.Ratio = turn > 0.04 ? 10 : turn < -0.04 ? 3 : Boxes.SnapRatio(2, dragFrom);
                     else Q.Ratio = Tenth(Clamp(dragFrom * Math.Pow(20, turn), 1, 20));
                     break;
-                case Part.DialMakeup: Q.Makeup = (float)Math.Round(Clamp(dragFrom + 36 * turn, -12, 24)); break;
+                case Part.DialMakeup: Q.Makeup = (float)Math.Round(Clamp(dragFrom + (Chr == 1 ? 60 : 36) * turn, MkLo, MkHi)); break;   // (the FET's Output dial spans 60 dB)
                 // the splits as dials: the whole range of each (80..600 Hz, 1.2..12 kHz) in the same travel, evenly by ear
                 case Part.DialSplit1: P.Split = (float)(Math.Round(Clamp(dragFrom * Math.Pow(600 / 80.0, turn), 80, 600) / 10) * 10); break;
                 case Part.DialSplit2: P.Split2 = (float)(Math.Round(Clamp(dragFrom * Math.Pow(10, turn), 1200, 12000) / 100) * 100); break;
@@ -721,14 +727,14 @@ namespace RedTune
                     else if (Chr == 3) Q.Thr = (float)Clamp(Math.Round(Q.Thr) - d, -60, 0);
                     else Q.Thr = (float)Clamp(Math.Round(Q.Thr) + d, -60, 0);
                     break;
-                case Part.DialMakeup: Q.Makeup = (float)Clamp(Math.Round(Q.Makeup) + d, -12, 24); break;
+                case Part.DialMakeup: Q.Makeup = (float)Clamp(Math.Round(Q.Makeup) + d, MkLo, MkHi); break;
                 case Part.DialRatio:
                     if (Chr == 1) { int i0 = Array.IndexOf(Boxes.Ratios1176, Boxes.SnapRatio(1, Q.Ratio)); Q.Ratio = Boxes.Ratios1176[(int)Clamp(i0 + d, 0, 3)]; }
                     else if (Chr == 2) Q.Ratio = d > 0 ? 10 : 3;
                     else Q.Ratio = Tenth(Clamp(Q.Ratio + d * 0.1, 1, 20)); // a dial: up = more
                     break;
                 case Part.Line: Q.Thr = (float)Clamp(Math.Round(Q.Thr) + d, -60, 0); break;
-                case Part.Makeup: Q.Makeup = (float)Clamp(Math.Round(Q.Makeup) + d, -12, 24); break;
+                case Part.Makeup: Q.Makeup = (float)Clamp(Math.Round(Q.Makeup) + d, MkLo, MkHi); break;
                 case Part.Ratio:
                     if (Chr == 1) { int i0 = Array.IndexOf(Boxes.Ratios1176, Boxes.SnapRatio(1, Q.Ratio)); Q.Ratio = Boxes.Ratios1176[(int)Clamp(i0 - d, 0, 3)]; }
                     else if (Chr == 2) Q.Ratio = d < 0 ? 10 : 3;
@@ -1269,11 +1275,12 @@ namespace RedTune
         // own knob) = gain after - Input. Turning Input moves the threshold down and the gain after up by the same dB
         // (30.11, the user: «кручу в одну сторону, а график двигается в противоположные»: it moved the threshold only)
         public const double InputRef = -10;
+        public const double MakeupMin = -48, MakeupMax = 76;   // 03.12: the FET's gain after = Input (up to 50) + Output (-36..+24)
         public static double Input(double thr) { return InputRef - thr; }
         public static double Output(double thr, double mk) { return mk - Input(thr); }
         public static void SetInput(CompPart q, double thr)
         {
-            double d = thr - q.Thr; q.Thr = (float)thr; q.Makeup = (float)Clamp(q.Makeup - d, -12, 24);
+            double d = thr - q.Thr; q.Thr = (float)thr; q.Makeup = (float)Clamp(q.Makeup - d, MakeupMin, MakeupMax);   // 03.12: Output stays where it was
         }
         public static double PeakRed(double thr) { return Clamp(-thr / 0.6, 0, 100); }
         // the vari-mu's Time Constant 1..6, kept in the part's knee word as 4 x TC (rtdsp.h VmTimes); 6 dB (the knee a new

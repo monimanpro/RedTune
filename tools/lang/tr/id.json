@@ -2568,5 +2568,10 @@
 "wc4de77ca":"Harmonik Vari-Mu sendiri: terutama ke-3, dari tabung, bertambah seiring kompresi. Terpisah dari warna",
 "fe97bd0fb":"1176 dan LA-2A adalah merek dagang Universal Audio. Disebut hanya untuk menggambarkan suara; Red Tune tidak terkait dengan perusahaan ini",
 "w30d6ee20":"Hanya menurunkan frekuensi yang lebih keras dari tetangganya di kedua sisi, tepat sebesar tonjolannya; kekuatan: berapa bagian yang diambil",
-"w9b6b5f43":"Titik naik: menangkap tonjolan kecil juga, turun: hanya yang besar; di luar pemotongan tidak ada yang disentuh. Di atas: yang sedang dipotong sekarang"
+"w9b6b5f43":"Titik naik: menangkap tonjolan kecil juga, turun: hanya yang besar; di luar pemotongan tidak ada yang disentuh. Di atas: yang sedang dipotong sekarang",
+"w341b5ff1":"Selektivitas",
+"w91ffd581":"Menurunkan yang menonjol, seperti Soothe: kedalaman dari −18 (tidak memotong) sampai +18 (hingga 60 dB)",
+"wf33da25c":"Lebar potongan, seperti di Soothe: lebih tinggi lebih sempit, lebih rendah lebih lebar",
+"wbafbc5e7":"Lebih tinggi: hanya memotong puncak yang paling menonjol; lebih rendah: meratakan semuanya",
+"wb7e47b28":"Titik ke atas menekan lebih kuat di sana, ke bawah lebih lemah; di luar potongan tidak disentuh. Di atas: yang dipotong sekarang"
 }

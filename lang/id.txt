@@ -420,6 +420,11 @@ w	30d6ee20	Hanya menurunkan frekuensi yang lebih keras dari tetangganya di kedua
 w	0dd9e62c	Mengingat apa yang selalu menonjol pada satu frekuensi dan membuangnya terus-menerus
 w	e7d2a843	Seberapa dini dan dalam menekan yang menonjol: lebih besar lebih rata, tetapi suara kehilangan kecerahan
 w	03358ca6	Ketajaman
+w	341b5ff1	Selektivitas
+w	91ffd581	Menurunkan yang menonjol, seperti Soothe: kedalaman dari −18 (tidak memotong) sampai +18 (hingga 60 dB)
+w	f33da25c	Lebar potongan, seperti di Soothe: lebih tinggi lebih sempit, lebih rendah lebih lebar
+w	bafbc5e7	Lebih tinggi: hanya memotong puncak yang paling menonjol; lebih rendah: meratakan semuanya
+w	b7e47b28	Titik ke atas menekan lebih kuat di sana, ke bawah lebih lemah; di luar potongan tidak disentuh. Di atas: yang dipotong sekarang
 w	a1b7e937	Seberapa sempit puncak yang ditangkap: lebih besar memotong tepat titik, lebih kecil memotong lebar dan lembut
 w	4cbd6984	Resonansi tetap
 w	2cc453f0	Dengarkan yang dipotong

@@ -420,6 +420,11 @@ w	30d6ee20	Baja solo las frecuencias más fuertes que sus vecinas a ambos lados,
 w	0dd9e62c	Recuerda lo que sobresale siempre en la misma frecuencia y lo quita de forma permanente
 w	e7d2a843	Con cuánta antelación y profundidad se aprieta lo que sobresale: más es más uniforme, pero la voz pierde brillo
 w	03358ca6	Nitidez
+w	341b5ff1	Selectividad
+w	91ffd581	Baja lo que sobresale, como Soothe: profundidad de −18 (sin corte) a +18 (hasta 60 dB)
+w	f33da25c	Ancho del corte, como en Soothe: más es un corte más estrecho, menos más ancho
+w	bafbc5e7	Más: corta solo los picos más notables; menos: suaviza todo
+w	b7e47b28	Un punto arriba aprieta más ahí, abajo menos; más allá de un corte no se toca nada. Arriba: lo que se corta ahora
 w	a1b7e937	Qué picos tan estrechos atrapa: más da cortes puntuales, menos da cortes anchos y suaves
 w	4cbd6984	Resonancias permanentes
 w	2cc453f0	Escuchar lo recortado

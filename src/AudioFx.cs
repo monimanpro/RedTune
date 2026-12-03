@@ -109,9 +109,11 @@ namespace RedTune
         // 29.11 (the user: «я вообще не планировал какие-то там постоянные резонансы … она нахуй не нужна тут»): the
         // learned part is gone from the program: never on, whatever a settings line of 28.11 says (rsl=)
         public bool ResoLearn { get { return false; } set { } }
-        public float ResoDepth = 50, ResoSharp = 50, ResoAttack = 10, ResoRelease = 120;
+        // 03.12 (the user: «делай как сутх», «бери значения из аудита»): Soothe 2's dials and factory values: depth -18..+18
+        // (-18: no cut), sharpness 0..10, selectivity 0..10. Saved as rsdp / rssp / rssel (the old rsd / rss were 0..100 and are not read)
+        public float ResoDepth = 3, ResoSharp = 4.6f, ResoSel = 3.6f, ResoAttack = 10, ResoRelease = 120;   // 02.12, night: «Острота» is the width of the cut, 100 the narrowest (what 50 gave until then)
         public List<EqBand> ResoPts = ResoStart();
-        public const int ResoCount = 6, ResoBins = 512;   // 29.11: the cut comes bin by bin (the effect's RTA_RSBINS: 47 Hz apart, the 48 kHz path's frame)
+        public const int ResoCount = 6, ResoBins = 512;   // 29.11: the cut comes point by point (the effect's RTA_RSBINS; 02.12 night: on a log scale, SoundMeters.RsBinHz)
         public static List<EqBand> ResoStart()
         {
             return new List<EqBand> {
@@ -305,7 +307,7 @@ namespace RedTune
             sb.Append(" dn=").Append(Denoise ? 1 : 0).Append(" dns=").Append(F(DenoiseAmount)).Append(" dnm=").Append(DenoiseModel);
             sb.Append(" dr=").Append(Dereverb ? 1 : 0).Append(" drs=").Append(F(DereverbAmount)).Append(" drm=").Append(DereverbModel);
             sb.Append(" tn=").Append(Tone ? 1 : 0).Append(" tns=").Append(F(ToneAmount));
-            sb.Append(" rs=").Append(Reso ? 1 : 0).Append(" rsd=").Append(F(ResoDepth)).Append(" rss=").Append(F(ResoSharp)).Append(" rsa=").Append(F(ResoAttack)).Append(" rsr=").Append(F(ResoRelease)).Append(" rsl=").Append(ResoLearn ? 100 : 0);
+            sb.Append(" rs=").Append(Reso ? 1 : 0).Append(" rsdp=").Append(F(ResoDepth)).Append(" rssp=").Append(F(ResoSharp)).Append(" rssel=").Append(F(ResoSel)).Append(" rsa=").Append(F(ResoAttack)).Append(" rsr=").Append(F(ResoRelease)).Append(" rsl=").Append(ResoLearn ? 100 : 0);
             foreach (var b in ResoPts) sb.Append(" rsp=").Append(b.Type).Append(',').Append(F(b.Freq)).Append(',').Append(F(b.Gain)).Append(',').Append(F(b.Q)).Append(',').Append(b.Slope);
             sb.Append(" ds=").Append(DeEss ? 1 : 0).Append(" dshz=").Append(F(DeEssHz)).Append(" dsthr=").Append(F(DeEssThr)).Append(" dsrange=").Append(F(DeEssRange)).Append(" dshz2=").Append(F(DeEssHz2));
             sb.Append(" cch=").Append(CompChar).Append(" cauto=").Append(ColorAuto ? 1 : 0).Append(" ctype=").Append(ColorType).Append(" camt=").Append(F(ColorAmt)).Append(" chra=").Append(F(ChrAmt));
@@ -371,7 +373,7 @@ namespace RedTune
                     case "dn": p.Denoise = f != 0; break; case "dns": p.DenoiseAmount = f; break; case "dnm": p.DenoiseModel = 2; break; /* 29.11: RNNoise / DeepFilterNet → the own network */
                     case "dr": p.Dereverb = f != 0; break; case "drs": p.DereverbAmount = f; break; case "drm": p.DereverbModel = 1; break; /* 29.11: the plain remover → the network */
                     case "tn": p.Tone = false; break; /* 30.11: «Тембр» removed (the user): an older line keeps it off */ case "tns": p.ToneAmount = f; break;
-                    case "rs": p.Reso = f != 0; break; case "rsd": p.ResoDepth = f; break; case "rss": p.ResoSharp = f; break; case "rsa": p.ResoAttack = f; break; case "rsr": p.ResoRelease = f; break; case "rsl": p.ResoLearn = f > 0; break;
+                    case "rs": p.Reso = f != 0; break; case "rsdp": p.ResoDepth = f; break; case "rssp": p.ResoSharp = f; break; case "rssel": p.ResoSel = f; break; case "rsa": p.ResoAttack = f; break; case "rsr": p.ResoRelease = f; break; case "rsl": p.ResoLearn = f > 0; break;
                     case "ds": p.DeEss = f != 0; break; case "dshz": p.DeEssHz = f; break; case "dsthr": p.DeEssThr = f; break; case "dsrange": p.DeEssRange = f; break; case "dshz2": p.DeEssHz2 = f; break;
                     case "cch": p.CompChar = (int)f; break; case "cauto": p.ColorAuto = f != 0; break; case "ctype": p.ColorType = (int)f; break; case "camt": p.ColorAmt = f; break; case "chra": p.ChrAmt = f; break; case "c2chra": p.C2ChrAmt = f; break;
                     case "c2": p.Comp2 = f != 0; break; case "c2thr": p.C2Thr = f; break; case "c2ratio": p.C2Ratio = f; break; case "c2att": p.C2Att = f; break;
@@ -398,7 +400,7 @@ namespace RedTune
             foreach (var q in Parts)
             {
                 q.Thr = Clamp(q.Thr, -60, 0); q.Ratio = Clamp(q.Ratio, 1, 30); q.Attack = Clamp(q.Attack, 0.1f, 300); q.Release = Clamp(q.Release, 5, 3000);
-                q.Knee = Clamp(q.Knee, 0, 24); q.Makeup = Clamp(q.Makeup, -12, 24);
+                q.Knee = Clamp(q.Knee, 0, 24); q.Makeup = Clamp(q.Makeup, (float)Boxes.MakeupMin, (float)Boxes.MakeupMax);
             }
             Mix = Clamp(Mix, 0, 100); Ceil = Clamp(Ceil, -12, 0);
             Split = float.IsNaN(Split) || Split < 40 ? 0 : Clamp(Split, 60, 1000);
@@ -413,7 +415,7 @@ namespace RedTune
             foreach (var q in C2Parts)
             {
                 q.Thr = Clamp(q.Thr, -60, 0); q.Ratio = Clamp(q.Ratio, 1, 30); q.Attack = Clamp(q.Attack, 0.1f, 300); q.Release = Clamp(q.Release, 5, 3000);
-                q.Knee = Clamp(q.Knee, 0, 24); q.Makeup = Clamp(q.Makeup, -12, 24);
+                q.Knee = Clamp(q.Knee, 0, 24); q.Makeup = Clamp(q.Makeup, (float)Boxes.MakeupMin, (float)Boxes.MakeupMax);
             }
             C2Split = float.IsNaN(C2Split) || C2Split < 40 ? 0 : Clamp(C2Split, 60, 1000);
             C2Split2 = C2Split <= 0 || float.IsNaN(C2Split2) || C2Split2 < 200 ? 0 : Clamp(C2Split2, Math.Max(400, C2Split * 2), 12000);
@@ -421,7 +423,7 @@ namespace RedTune
             Boxes.Snap(CompChar, Parts); Boxes.Snap(C2Char, C2Parts);   // 30.11: the 1176's ratios 4 / 8 / 12 / 20, the LA-2A's Compress / Limit
             LowCutHz = LowCutHz > 0 ? Clamp(LowCutHz, 20, 400) : 80;
             if (LowCutSlope < 1 || LowCutSlope > 4) LowCutSlope = 2;
-            ResoDepth = Clamp(ResoDepth, 0, 100); ResoSharp = Clamp(ResoSharp, 0, 100); ResoAttack = Clamp(ResoAttack, 0, 200); ResoRelease = Clamp(ResoRelease, 10, 1000);
+            ResoDepth = Clamp(ResoDepth, -18, 18); ResoSharp = Clamp(ResoSharp, 0, 10); ResoSel = Clamp(ResoSel, 0, 10); ResoAttack = Clamp(ResoAttack, 0, 200); ResoRelease = Clamp(ResoRelease, 10, 1000);
             foreach (var b in ResoPts) { b.Freq = Clamp(b.Freq, 100, 20000); b.Gain = b.HasGain ? Clamp(b.Gain, -24, 24) : 0; b.Q = Clamp(b.Q, 0.2f, 12); }
         }
 
@@ -442,8 +444,10 @@ namespace RedTune
         public float Vad;    // 21.11: the denoiser's voice probability 0..1 (version 3 and newer)
         // 28.11 (version 12, layout 6): what the resonance suppressor takes off by cell (200 Hz .. 16 kHz, even on a log
         // scale), dB >= 0: all of it (the deepest lately) and the learned part of it
+        // 02.12, night (version 26): the cut at ResoBins frequencies on a log scale, 80 Hz .. 20.5 kHz (the effect's
+        // RTR_CELLS: under 2 kHz narrow filters make the cuts, and bins 47 Hz apart drew them as blocks)
         public float[] RsCut = new float[SoundParams.ResoBins];
-        public static double RsBinHz(double bin) { return bin * 48000.0 / 1024; }
+        public static double RsBinHz(double bin) { return 80 * Math.Pow(20500.0 / 80, bin / (SoundParams.ResoBins - 1)); }
         public float ToneLo; // 28.11: what the tone's answer does now, dB, under 280 Hz (version 11; 0 while off)
         public float C2In, C2Out; // 02.12 (version 17, layout 8): the highest sample into and out of the pre-compressor lately, linear
         public float CompIn; // 02.12 (version 16, the word that was the tone's top): the highest sample that came into the compressor lately, linear
@@ -650,7 +654,7 @@ namespace RedTune
                     *(uint*)b = pt == null ? 0u : (uint)pt.Type | ((uint)(Math.Max(1, Math.Min(EqBand.MaxSlope, pt.Slope)) - 1) << 8);
                     *(float*)(b + 4) = pt == null ? 1000f : pt.Freq; *(float*)(b + 8) = pt == null || !pt.HasGain ? 0f : pt.Gain; *(float*)(b + 12) = pt == null ? 1f : pt.Q;
                 }
-                c[88] = sp.ResoDepth; c[89] = sp.ResoSharp; c[90] = sp.ResoAttack; c[91] = sp.ResoRelease; c[92] = sp.ResoLearn ? 100 : 0;
+                c[88] = sp.ResoDepth; c[89] = sp.ResoSharp; c[90] = sp.ResoAttack; c[91] = sp.ResoRelease; c[92] = sp.ResoSel;   // 03.12: the selectivity, in the word of the old learned part (RtaParams.rsLearn)
                 for (int k = 93; k < 98; k++) c[k] = 0;   // (the words of the gone «Плотность»)
                 *(uint*)(c + 98) = (uint)(sp.C2Mute & 7); c[99] = sp.C2ChrAmt;   // 02.12: RtaParams.c2ChrAmt (the word that was spare3)   // 02.12: listening to the pre-compressor's parts (RtaParams.c2Mute)
                 Interlocked.Increment(ref *(int*)(s + OffSeq));
@@ -680,7 +684,9 @@ namespace RedTune
                     DsDb = *(float*)(m + 80), C2Gr = new[] { *(float*)(m + 84), *(float*)(m + 88), *(float*)(m + 92) }, C2Lv = new[] { *(float*)(m + 96), *(float*)(m + 100), *(float*)(m + 104) },
                 };
                 for (int k = 0; k < 3; k++) { sm.PartGr[k] = *(float*)(m + 48 + k * 4); sm.PartLv[k] = *(float*)(m + 60 + k * 4); }
-                for (int k = 0; k < SoundParams.ResoBins; k++) sm.RsCut[k] = m[116 + k] * 0.1f;
+                if (sm.Version >= 26) for (int k = 0; k < SoundParams.ResoBins; k++) sm.RsCut[k] = m[116 + k] * 0.1f;
+                else for (int k = 0; k < SoundParams.ResoBins; k++)   // an effect from before 02.12 night gives bins 47 Hz apart: the bin at the cell's frequency
+                    sm.RsCut[k] = m[116 + Math.Max(0, Math.Min(SoundParams.ResoBins - 1, (int)Math.Round(SoundMeters.RsBinHz(k) / 46.875)))] * 0.1f;
                 sm.C2In = *(float*)(m + 128 + SoundParams.ResoBins); sm.C2Out = *(float*)(m + 132 + SoundParams.ResoBins);   // 02.12 (layout 8): RtaMeters.c2In / c2Out
                 return sm;
             }

@@ -2568,5 +2568,10 @@
 "wc4de77ca":"Hài âm riêng của Vari-Mu: chủ yếu bậc 3, từ đèn điện tử, tăng theo mức nén. Tách biệt với màu âm",
 "fe97bd0fb":"1176 và LA-2A là nhãn hiệu của Universal Audio. Chúng chỉ được nhắc đến để mô tả âm thanh; Red Tune không liên quan đến công ty này",
 "w30d6ee20":"Chỉ giảm những tần số to hơn các tần số lân cận ở cả hai phía, đúng bằng phần nhô lên; cường độ: bớt bao nhiêu phần trong đó",
-"w9b6b5f43":"Điểm lên: nhận ra cả những chỗ nhô nhỏ, xuống: chỉ những chỗ lớn; ngoài điểm cắt không đụng gì. Phía trên: phần đang bị cắt lúc này"
+"w9b6b5f43":"Điểm lên: nhận ra cả những chỗ nhô nhỏ, xuống: chỉ những chỗ lớn; ngoài điểm cắt không đụng gì. Phía trên: phần đang bị cắt lúc này",
+"w341b5ff1":"Độ chọn lọc",
+"w91ffd581":"Giảm những gì nhô lên, như Soothe: độ sâu từ −18 (không cắt) đến +18 (tới 60 dB)",
+"wf33da25c":"Độ rộng của vết cắt, như Soothe: cao hơn thì hẹp hơn, thấp hơn thì rộng hơn",
+"wbafbc5e7":"Cao hơn: chỉ cắt các đỉnh nổi bật nhất; thấp hơn: làm phẳng mọi thứ",
+"wb7e47b28":"Điểm lên: ép mạnh hơn ở đó, xuống: nhẹ hơn; ngoài vết cắt không chạm gì. Phía trên: phần đang bị cắt"
 }

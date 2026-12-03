@@ -23,12 +23,12 @@ namespace RedTune
         public bool Dim;
         public event EventHandler Changed;
         const double MinF = 100, MaxF = 20000;
-        const float Range = 18, GainMax = 18;
+        const float Range = 18, GainMax = 12;   // 03.12: Soothe's bands go ±12 dB
         enum Part { None, Attack, Release }
         int hot = -1, drag = -1; bool armed; Part hotPart, dragPart; int dragY; float dragFrom; int wheelAcc;
         float[] spec; bool specOn;
         bool demo;              // the off-screen render's made-up cut stays (Demo)
-        float[] cut;            // bin by bin (SoundMeters.RsCut, 47 Hz apart), dB >= 0; null: nothing to show
+        float[] cut;            // point by point (SoundMeters.RsCut, at SoundMeters.RsBinHz: a log scale), dB >= 0; null: nothing to show
 
         public ResoGraph() { BackColor = Theme.Window; Height = Theme.S(250); }
 
@@ -275,7 +275,7 @@ namespace RedTune
             if (!Dim && cut != null)
             {
                 var top = new List<PointF> { new PointF(r.X, r.Y) }; bool any = false;
-                for (int k = 1; k < cut.Length; k++)
+                for (int k = 0; k < cut.Length; k++)
                 {
                     double f = SoundMeters.RsBinHz(k); if (f < 80 || f > 20500) continue;
                     top.Add(new PointF(X(f), CutY(cut[k]))); if (cut[k] > 0.15f) any = true;
@@ -322,7 +322,7 @@ namespace RedTune
                 hint = L.T(EqGraph.Kinds[Math.Max(1, Math.Min(5, b.Type))]) + " · " + EqGraph.Hz(b.Freq) + (b.HasGain ? " · " + Gain(b.Gain) : "") + " · "
                     + (b.Type == 1 ? L.T("ширина Q ") + b.Q.ToString("0.##", CultureInfo.InvariantCulture) : EqGraph.SlopeText(b)) + " · " + L.T("колесо меняет ширину, правая кнопка — вид фильтра");
             }
-            else hint = "Точка вверх — замечает и мелкие выступы, вниз — только крупные; за срезом ничего не трогается. Сверху — что срезается сейчас";
+            else hint = "Точка вверх — жмёт там сильнее, вниз — слабее; за срезом ничего не трогается. Сверху — что срезается сейчас";
             Theme.Text1(g, hint, Theme.Small, new Rectangle(r.X, r.Bottom + Theme.S(28), Width - r.X - Theme.S(14), Theme.S(22)), Theme.Text2);
         }
     }

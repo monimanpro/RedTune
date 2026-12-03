@@ -20,7 +20,7 @@
 /* 27.11: 9 = the own network is in this build (RTD_OWN, see rtdsp.h); a build without its weights stays 8;
    10 = its weights have the room's answer too (RTD_ROOMNET: the reverb remover by the network, RTA_ROOMNET) */
 #if defined(RTD_TONE)
-#define RTA_VERSION 25u     /* 28.11: the microphone's tone mended by the own network's third answer (RTA_TONE), meters toneLo / toneHi (11);
+#define RTA_VERSION 33u     /* 28.11: the microphone's tone mended by the own network's third answer (RTA_TONE), meters toneLo / toneHi (11);
                                12: the resonance suppressor (RTA_RESO, layout 6);
                                13 (29.11): the low cut (RTA_LOWCUT) and the microphone's order (RTA_MICCHAIN);
                                14 (29.11): RNNoise, DeepFilterNet and the plain reverb remover gone: the own network does both;
@@ -36,7 +36,16 @@
                                22 (02.12): 21 taken back (the user had asked about the colour's place on the page, not the harmonics);
                                23 (02.12): «Плотность» (OTT) removed;
                                24 (02.12): «Резонансы» cut exactly what stands out over both sides, times «Сила»; the curve only sets from how small a rise;
-                               25 (02.12): ...against the mean of the two sides, the bottom against the next harmonics over it */
+                               25 (02.12): ...against the mean of the two sides, the bottom against the next harmonics over it;
+                               26 (02.12, night): «Острота» is the width of the cut; under 2 kHz narrow filters on the sound make
+                               the cuts; the picture rsCut is cells on a log scale (80 Hz .. 20.5 kHz), no longer bins 47 Hz apart;
+                               27 (02.12, night): a line is held against the middle of its two sides in dB, not their mean by power;
+                               28 (03.12): each side's level in dB too; high up the neighbours lie past the resonance's width (by «Острота»);
+                               29 (03.12): the curve adds to how much a line stands out, as Soothe's sensitivity;
+                               30 (03.12): Soothe's scales: depth -18..+18, sharpness 0..10, selectivity 0..10 (in rsLearn), fitted on its renders;
+                               31 (03.12): nothing is cut in silence (30 dB under the loudest of late, or under -80 dBFS);
+                               32 (03.12): the device's rate to 48 kHz and back by a windowed sinc, not linear (44.1 kHz lost the top);
+                               33 (03.12): «Резонансы» take broad humps too (a third .. a whole octave), by 1 - selectivity / 10 and the curve */
 #elif defined(RTD_ROOMNET)
 #define RTA_VERSION 10u
 #elif defined(RTD_OWN)
@@ -393,8 +402,7 @@ private:
         for (int k = 0; k < 3; k++) m->ottGr[k] = 0;   /* (02.12: «Плотность» is gone) */
         for (int c = 0; c < RTA_RSBINS; c++)
         {
-            const float bc = dsp->reso.binCut[2 * c] > dsp->reso.binCut[2 * c + 1] ? dsp->reso.binCut[2 * c] : dsp->reso.binCut[2 * c + 1];   /* 30.11: two of the finer bins per cell of the page */
-            const float a = bc * 10.f + 0.5f;
+            const float a = dsp->reso.cellCut[c] * 10.f + 0.5f;   /* 02.12, night (version 26): cells on a log scale, 80 Hz .. 20.5 kHz */
             m->rsCut[c] = (uint8_t)(a > 255 ? 255 : a < 0 ? 0 : a);
         }
         m->pid = GetCurrentProcessId(); m->version = RTA_VERSION; m->faults = dsp->faults; m->ringPos = ringPos;

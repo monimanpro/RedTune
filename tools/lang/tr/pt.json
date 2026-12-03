@@ -2568,5 +2568,10 @@
 "wc4de77ca":"Harmônicos próprios do Vari-Mu: sobretudo o 3º, das válvulas, cresce com a compressão. Separado da coloração",
 "fe97bd0fb":"1176 e LA-2A são marcas da Universal Audio. São citados apenas para descrever o som; o Red Tune não tem ligação com essa empresa",
 "w30d6ee20":"Abaixa só as frequências mais altas que as vizinhas dos dois lados, exatamente o quanto se destacam; força: que parte disso tirar",
-"w9b6b5f43":"Um ponto para cima: nota também as subidas pequenas; para baixo: só as grandes; além de um corte nada é tocado. Em cima: o que está sendo cortado agora"
+"w9b6b5f43":"Um ponto para cima: nota também as subidas pequenas; para baixo: só as grandes; além de um corte nada é tocado. Em cima: o que está sendo cortado agora",
+"w341b5ff1":"Seletividade",
+"w91ffd581":"Abaixa o que se destaca, como o Soothe: profundidade de −18 (sem corte) a +18 (até 60 dB)",
+"wf33da25c":"Largura do corte, como no Soothe: mais é um corte mais estreito, menos mais largo",
+"wbafbc5e7":"Mais: corta só os picos mais evidentes; menos: suaviza tudo",
+"wb7e47b28":"Um ponto para cima aperta mais ali, para baixo menos; além de um corte nada é tocado. Em cima: o que é cortado agora"
 }

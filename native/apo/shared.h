@@ -17,7 +17,9 @@
 #define RTA_BANDS   12
 #define RTA_RING    4096        /* mono samples of the output, for the spectrum */
 #define RTA_RSPTS   6           /* the points of the resonance suppressor's sensitivity curve */
-#define RTA_RSBINS  512         /* its picture: the cut of every bin of the 48 kHz path's frame (47 Hz apart, 0 .. 24 kHz).
+#define RTA_RSBINS  512         /* its picture. 02.12, night (version 26): the cut at 512 frequencies on a log scale, 80 Hz ..
+                                   20.5 kHz (rtreso.h cellCut: under 2 kHz the cuts are made by narrow filters, and a bin of
+                                   the frame, 47 Hz, drew them as blocks). Before: the cut of every bin of the 48 kHz path's frame (47 Hz apart, 0 .. 24 kHz).
                                    29.11 (the user, of the picture by cells: «ты не можешь показывать именно то, что убираешь?»):
                                    64 and then 128 cells on a log scale showed blocks; now the page gets what the effect does */
 

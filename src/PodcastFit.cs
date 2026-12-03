@@ -38,7 +38,7 @@ namespace RedTune
         // 30 other voices -15.9 on average, 0.5 apart.
         const string LowCut = "lc=1 lchz=100 lcs=3";       // while measuring: the hum out before the meters
         const string PresetCut = "lc=1 lchz=70 lcs=3";     // in the preset: lower, the voice keeps its body
-        const string Reso = "rs=1 rsd=50 rss=100 rsa=10 rsr=120";
+        const string Reso = "rs=1 rsdp=3 rssp=4.6 rssel=3.6 rsa=10 rsr=120";   // 03.12: Soothe's factory values
         // the built-in preset: the user's laptop at arm's length (the main compressor reads -53 / -52 dB in the speech
         // of the two takes), its microphone's volume in Windows at 0 dB: at 100 % Windows adds +20 dB AFTER the effect,
         // where the limiter cannot hold them («Под мой голос» takes that out of the gain, the page offers «0 дБ»)

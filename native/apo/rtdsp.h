@@ -132,6 +132,8 @@
 #define RTD_GHOLD   0.150       /* 21.11, the gate: seconds it stays open after the sound went under the threshold */
 #define RTD_GHYST   3.0         /* ...dB under the threshold the sound must fall before it starts closing */
 #define RTD_GATT    0.001       /* ...seconds to open (the detector reads the sound 10 ms ahead, so it is open in time) */
+#define RTD_RSH 12              /* 03.12: the resampler's half length (taps 2 x 12) */
+#define RTD_RSP 256             /* ...and its tables of phase */
 #define RTD_NSBLOCK 480         /* the denoiser's block at 48 kHz */
 #define RTD_NSFIFO  4096        /* its output at the device's rate, waiting */
 #define RTD_NSDRY   6144        /* the untouched sound delayed alike (the whole 48 kHz path: up to 60 ms) */
@@ -195,7 +197,7 @@ static inline void rtd_sanitize(RtaParams* p, double rate)
     p->attackMs = rtd_clamp(p->attackMs, 0.1f, 300.f, 10.f);
     p->releaseMs = rtd_clamp(p->releaseMs, 5.f, 3000.f, 150.f);
     p->kneeDb = rtd_clamp(p->kneeDb, 0.f, 24.f, 6.f);
-    p->makeupDb = rtd_clamp(p->makeupDb, -12.f, 24.f, 0.f);
+    p->makeupDb = rtd_clamp(p->makeupDb, -48.f, 76.f, 0.f);   /* 03.12: the FET's gain after = Input + Output */
     p->mixPct = rtd_clamp(p->mixPct, 0.f, 100.f, 100.f);
     p->ceilDb = rtd_clamp(p->ceilDb, -12.f, 0.f, -0.1f);
     p->splitHz = (p->splitHz == p->splitHz && p->splitHz >= 40.f) ? rtd_clamp(p->splitHz, 60.f, 1000.f, 0.f) : 0.f;
@@ -207,7 +209,7 @@ static inline void rtd_sanitize(RtaParams* p, double rate)
         b->attackMs = rtd_clamp(b->attackMs, 0.1f, 300.f, 10.f);
         b->releaseMs = rtd_clamp(b->releaseMs, 5.f, 3000.f, 150.f);
         b->kneeDb = rtd_clamp(b->kneeDb, 0.f, 24.f, 6.f);
-        b->makeupDb = rtd_clamp(b->makeupDb, -12.f, 24.f, 0.f);
+        b->makeupDb = rtd_clamp(b->makeupDb, -48.f, 76.f, 0.f);
     }
     /* the second split: only with the first, and at least an octave above it */
     float low2 = p->splitHz * 2 > 400.f ? p->splitHz * 2 : 400.f;
@@ -235,7 +237,7 @@ static inline void rtd_sanitize(RtaParams* p, double rate)
         b->attackMs = rtd_clamp(b->attackMs, 0.1f, 300.f, 10.f);
         b->releaseMs = rtd_clamp(b->releaseMs, 5.f, 3000.f, 150.f);
         b->kneeDb = rtd_clamp(b->kneeDb, 0.f, 24.f, 6.f);
-        b->makeupDb = rtd_clamp(b->makeupDb, -12.f, 24.f, 0.f);
+        b->makeupDb = rtd_clamp(b->makeupDb, -48.f, 76.f, 0.f);
     }
     p->c2Split = (p->c2Split == p->c2Split && p->c2Split >= 40.f) ? rtd_clamp(p->c2Split, 60.f, 1000.f, 0.f) : 0.f;
     { float lo2 = p->c2Split * 2 > 400.f ? p->c2Split * 2 : 400.f;
@@ -249,7 +251,7 @@ static inline void rtd_sanitize(RtaParams* p, double rate)
     {
         static const RtaBand d[RTA_RSPTS] = { { RTA_HIGHPASS | 256u, 500.f, 0.f, 0.7f }, { RTA_BELL, 1000.f, 0.f, 1.f }, { RTA_BELL, 2000.f, 0.f, 1.f },
                                               { RTA_BELL, 4000.f, 0.f, 1.f }, { RTA_BELL, 8000.f, 0.f, 1.f }, { RTA_LOWPASS | 256u, 12000.f, 0.f, 0.7f } };
-        memcpy(p->rsPts, d, sizeof(d)); p->rsDepth = 50; p->rsSharp = 50; p->rsAttackMs = 10; p->rsReleaseMs = 120; p->rsLearn = 100;
+        memcpy(p->rsPts, d, sizeof(d)); p->rsDepth = 3; p->rsSharp = 4.6f; p->rsAttackMs = 10; p->rsReleaseMs = 120; p->rsLearn = 3.6f;   /* 02.12, night: «Острота» at rest is 100, the narrowest cut (until then the dial changed next to nothing, and 50 was that) */
     }
     for (int i = 0; i < RTA_RSPTS; i++)
     {
@@ -257,9 +259,10 @@ static inline void rtd_sanitize(RtaParams* p, double rate)
         if (kind > RTA_LOWPASS || sl > 3 || (b->type >> 16)) b->type = RTA_OFF;
         b->freq = rtd_clamp(b->freq, 100.f, 20000.f, 1000.f); b->gainDb = rtd_clamp(b->gainDb, -24.f, 24.f, 0.f); b->q = rtd_clamp(b->q, 0.2f, 12.f, 1.f);
     }
-    p->rsDepth = rtd_clamp(p->rsDepth, 0.f, 100.f, 50.f); p->rsSharp = rtd_clamp(p->rsSharp, 0.f, 100.f, 50.f);
+    /* 03.12: Soothe's scales: depth -18..+18, sharpness 0..10; rsLearn (the word of the old learned part) is the selectivity, 0..10 */
+    p->rsDepth = rtd_clamp(p->rsDepth, -18.f, 18.f, 3.f); p->rsSharp = rtd_clamp(p->rsSharp, 0.f, 10.f, 4.6f);
     p->rsAttackMs = rtd_clamp(p->rsAttackMs, 0.f, 200.f, 10.f); p->rsReleaseMs = rtd_clamp(p->rsReleaseMs, 10.f, 1000.f, 120.f);
-    p->rsLearn = rtd_clamp(p->rsLearn, 0.f, 100.f, 100.f);
+    p->rsLearn = rtd_clamp(p->rsLearn, 0.f, 10.f, 3.6f);
     /* (02.12: the words of the gone «Плотность», unused) */
     p->ottDepth = p->ottTime = p->ottInDb = p->ottOutDb = p->ottUp = p->ottDown = 0; p->ottLowDb = p->ottMidDb = p->ottHighDb = 0; p->ottXo1 = p->ottXo2 = 0;
     p->flags &= ~RTA_OTT;
@@ -834,6 +837,11 @@ struct RtDsp
     bool nsLive; double nsMix;
     float nsIn[RTD_NSBLOCK], nsOut[RTD_NSBLOCK]; int nsPos, nsOutPos, nsOutN;
     double upPhase, dnPhase; float upLast, dnLast;
+    /* 03.12 (the user, of his Volt at 44.1 kHz: «звучит как из телефона», «хули что-то работает не так»): the device's
+       rate to 48 kHz and back was linear, and lost the top: through the whole chain -1.6 dB at 5..10 kHz, -3.4 at
+       10..16, -7 over 16 kHz against the same at 48 kHz. Now a Kaiser-windowed sinc both ways, 24 taps, the phase
+       between two of 256 tables interpolated: the cut-off at 47 % of the lower rate */
+    float upK[RTD_RSP + 1][2 * RTD_RSH], dnK[RTD_RSP + 1][2 * RTD_RSH], upH[32], dnH[32]; int upW, dnW;
     float nsFifo[RTD_NSFIFO]; int nsHead, nsCount, nsLat;
     float nsDry[RTD_MAXCH][RTD_NSDRY]; int nsDPos;
     float vad, vadMeter; uint32_t nsUnder, nsBlocks;
@@ -865,6 +873,10 @@ struct RtDsp
     /* 28.11, the resonance suppressor (rtreso.h): it works on the reverb remover's frame, after it. rsTo: 1 on, 0 off
        (it glides inside); rsListen: what it cuts goes out instead */
     RtReso reso; double rsTo; bool rsListen;
+    /* 02.12, night: the cuts under 2 kHz are made by narrow filters after the frame (RtReso::Narrow), so what is cut can
+       no longer be had by turning the frame's gains over: the cut part of the frame is put together beside what is left
+       (frRe2 / frIm2 / frOla2), and what the narrow filters take is added to it. rsLs: how much of that goes out, 0..1 */
+    float frRe2[RTD_RFFT], frIm2[RTD_RFFT], frOla2[RTD_RWIN], rsLs;
     /* 21.11, the de-esser: its crossover (made for dsXoHz) and states, the two powers, the gain on the top (dB) */
     RtdXo dsXo, dsXo2; double dsXoHz, dsXoHz2, dsSt[3][RTD_MAXCH][2], dsSt2[3][RTD_MAXCH][2], dsSt3[3][RTD_MAXCH][2], dsPH, dsPF, dsGr, dsMix, dsA, dsAtt, dsRel; float dsMin;
     /* meters */
@@ -878,6 +890,7 @@ struct RtDsp
         memset(this, 0, sizeof(*this));
         rate = sampleRate > 8000 ? sampleRate : 48000; ch = channels < 1 ? 1 : channels > RTD_MAXCH ? RTD_MAXCH : channels;
         look = (int)(RTD_LOOK * rate / 48000.0 + 0.5); if (look < 8) look = 8; if (look > RTD_MAXLOOK) look = RTD_MAXLOOK;
+        if (rate != 48000) { RsMake(upK, 0.47 * (rate > 48000 ? 48000.0 / rate : 1.0)); RsMake(dnK, 0.47 * (rate < 48000 ? rate / 48000.0 : 1.0)); }
         /* 30.11: the mean reaches back look-1 samples, the sound is look+RTD_TPLATE-1 late (dlen-1): sample m is looked
            at in need[m+RTD_TPLATE] and goes out with the mean of g[m+RTD_TPLATE .. m+RTD_TPLATE+look-1] */
         dlen = look + RTD_TPLATE; len1 = look / 2 + 1; len2 = look - len1 + 1;
@@ -1147,14 +1160,15 @@ struct RtDsp
         room2 = false;
 #endif
         nsLive = true; nsMix = 0; nsPos = 0; nsOutN = 0; nsOutPos = 0; upPhase = dnPhase = 0; upLast = dnLast = 0;
+        memset(upH, 0, sizeof(upH)); memset(dnH, 0, sizeof(dnH)); upW = dnW = 0;
         memset(nsOut, 0, sizeof(nsOut)); memset(nsDry, 0, sizeof(nsDry)); nsDPos = 0;
         memset(nsHist, 0, sizeof(nsHist)); nsHi = 0; dnMix = 0; nsModel = model;
         memset(drPrev, 0, sizeof(drPrev)); memset(drOlap, 0, sizeof(drOlap)); reso.Reset();
-        memset(frHist, 0, sizeof(frHist)); memset(frOla, 0, sizeof(frOla));
+        memset(frHist, 0, sizeof(frHist)); memset(frOla, 0, sizeof(frOla)); memset(frOla2, 0, sizeof(frOla2)); rsLs = 0;
         /* what the path adds at 48 kHz besides its block: the network, and the frame's three blocks (30.11: 1440, was 480) */
         const int path = NetBack(model) * RTD_NSBLOCK + 3 * RTD_NSBLOCK + (room2 ? 2 * RTD_NSBLOCK : 0);
         int fill = rate == 48000 ? 0 : (int)(RTD_NSBLOCK * rate / 48000.0) + 8;
-        nsLat = rate == 48000 ? RTD_NSBLOCK + path : fill + (int)(path * rate / 48000.0 + 0.5) + 2; /* +2: the two linear resamplings, a sample each */
+        nsLat = rate == 48000 ? RTD_NSBLOCK + path : fill + (int)((path + RTD_RSH) * rate / 48000.0 + 0.5) + RTD_RSH; /* 03.12: the two resamplings, RTD_RSH samples each way (at its own rate; was +2: linear) */
         if (nsLat >= RTD_NSDRY) nsLat = RTD_NSDRY - 1;
         nsHead = 0; nsCount = fill; memset(nsFifo, 0, sizeof(nsFifo));
     }
@@ -1241,9 +1255,12 @@ struct RtDsp
            is the oldest of the four, completed by the frames that held it (1440 samples late) */
         float* re = frRe; float* im = frIm;
         memmove(frHist, frHist + RTD_NSBLOCK, (RTD_RWIN - RTD_NSBLOCK) * sizeof(float)); memcpy(frHist + RTD_RWIN - RTD_NSBLOCK, blk, RTD_NSBLOCK * sizeof(float));
+        reso.Feed(blk);     /* 29.11: the block that has just gone into the frame, for the suppressor's long window (02.12,
+                               night: before the frame is worked, not after: what the window reads is a block fresher) */
         for (int j = 0; j < RTD_RWIN; j++) re[j] = frHist[j] * frWin[j];
         for (int j = RTD_RWIN; j < RTD_RFFT; j++) re[j] = 0;
         memset(im, 0, sizeof(frIm));
+        const bool ls = rsListen || rsLs > 0; bool cutPart = false;
         if ((drEst && !drNet) || rsTo > 0 || reso.amt > 0)
         {
             Fft2(re, im, false);
@@ -1252,18 +1269,63 @@ struct RtDsp
                 double e = 0; for (int k = 12; k <= 170; k++) e += (double)re[k] * re[k] + (double)im[k] * im[k];   /* 281 Hz .. 4 kHz */
                 RoomTime(10 * log10(e + 1e-12));
             }
-            reso.Process(re, im, rsTo, rsListen);       /* 28.11: the resonances (29.11: read through their own long window
-                                                           of the sound as it came into this frame) */
+            reso.Process(re, im, rsTo, ls ? frRe2 : NULL, ls ? frIm2 : NULL);   /* 28.11: the resonances (29.11: read through their
+                                                           own long window of the sound as it came into this frame) */
             Fft2(re, im, true);
             for (int j = 0; j < RTD_RWIN; j++) re[j] *= 1.0f / RTD_RFFT;
+            if (ls)
+            {
+                Fft2(frRe2, frIm2, true);
+                for (int j = 0; j < RTD_RWIN; j++) frOla2[j] += 0.5f * frRe2[j] * (1.0f / RTD_RFFT) * frWin[j];
+                cutPart = true;
+            }
         }
         /* untouched (neither on nor hearing the room): the windowed frame goes out as it is; the windows twice over, four
            of them overlapping, sum to two */
         for (int j = 0; j < RTD_RWIN; j++) frOla[j] += 0.5f * re[j] * frWin[j];
         memcpy(out, frOla, RTD_NSBLOCK * sizeof(float));
         memmove(frOla, frOla + RTD_NSBLOCK, (RTD_RWIN - RTD_NSBLOCK) * sizeof(float)); memset(frOla + RTD_RWIN - RTD_NSBLOCK, 0, RTD_NSBLOCK * sizeof(float));
-        reso.Feed(blk);     /* 29.11: the block that has just gone into the frame, for the suppressor's long window (the next frame reads it) */
+        /* 02.12, night: the cuts under 2 kHz, by the narrow filters, on what the frame gives out; to listen to what is cut:
+           the frame's cut part and what these take, instead of what is left (it comes and goes within a block) */
+        {
+            float took[RTD_NSBLOCK];
+            reso.Narrow(out, ls ? took : NULL);
+            if (ls)
+            {
+                const float to = rsListen ? 1.f : 0.f, step = (to - rsLs) / RTD_NSBLOCK;
+                for (int i = 0; i < RTD_NSBLOCK; i++) { rsLs += step; out[i] = out[i] * (1 - rsLs) + (frOla2[i] + took[i]) * rsLs; }
+                rsLs = to;
+                memmove(frOla2, frOla2 + RTD_NSBLOCK, (RTD_RWIN - RTD_NSBLOCK) * sizeof(float)); memset(frOla2 + RTD_RWIN - RTD_NSBLOCK, 0, RTD_NSBLOCK * sizeof(float));
+                if (!rsListen || !cutPart) memset(frOla2, 0, sizeof(frOla2));
+            }
+        }
         drT60Meter = drEst && drTn >= 3 ? (float)drT60 : 0;
+    }
+
+    /* 03.12: the resampler's tables: fc = the cut-off in cycles per sample of the rate read from */
+    static double RsI0(double x) { double s = 1, t = 1; for (int k = 1; k < 30; k++) { t *= (x / (2 * k)) * (x / (2 * k)); s += t; } return s; }
+    static void RsMake(float K[RTD_RSP + 1][2 * RTD_RSH], double fc)
+    {
+        const double PI_ = 3.14159265358979323846, beta = 7.0, ib = 1.0 / RsI0(beta);
+        for (int p = 0; p <= RTD_RSP; p++)
+        {
+            const double f = (double)p / RTD_RSP; double sum = 0, h[2 * RTD_RSH];
+            for (int i = 0; i < 2 * RTD_RSH; i++)
+            {
+                const double t = (i - RTD_RSH + 1) - f, x = t / (RTD_RSH + 0.5), a = 2 * PI_ * fc * t;
+                const double w = fabs(x) < 1 ? RsI0(beta * sqrt(1 - x * x)) * ib : 0;
+                h[i] = (fabs(a) < 1e-9 ? 2 * fc : sin(a) / (PI_ * t)) * w; sum += h[i];
+            }
+            for (int i = 0; i < 2 * RTD_RSH; i++) K[p][i] = (float)(h[i] / sum);
+        }
+    }
+    /* the sound at RTD_RSH - 1 + ph samples before the newest one in the ring (w: where the newest is) */
+    static inline float RsAt(const float* ring, int w, double ph, const float K[RTD_RSP + 1][2 * RTD_RSH])
+    {
+        const double pf = ph * RTD_RSP; int p = (int)pf; if (p > RTD_RSP - 1) p = RTD_RSP - 1; const float a = (float)(pf - p);
+        const float* k0 = K[p]; const float* k1 = K[p + 1]; float s = 0;
+        for (int i = 0; i < 2 * RTD_RSH; i++) s += ring[(w - (2 * RTD_RSH - 1) + i) & 31] * (k0[i] + a * (k1[i] - k0[i]));
+        return s;
     }
 
     /* one 48 kHz sample into the block; a full block goes through the path */
@@ -1324,9 +1386,10 @@ struct RtDsp
             for (int i = 0; i < RTD_NSBLOCK; i++)
             {
                 float cur = nsOut[i];
+                dnW = (dnW + 1) & 31; dnH[dnW] = cur;
                 while (dnPhase < 1.0)
                 {
-                    float o = dnLast + (cur - dnLast) * (float)dnPhase;
+                    float o = RsAt(dnH, dnW, dnPhase, dnK);
                     if (nsCount < RTD_NSFIFO) { nsFifo[(nsHead + nsCount) % RTD_NSFIFO] = o; nsCount++; }
                     dnPhase += step;
                 }
@@ -1349,7 +1412,8 @@ struct RtDsp
         else
         {
             double step = rate / 48000.0;
-            while (upPhase < 1.0) { NsPush48(upLast + (mono - upLast) * (float)upPhase); upPhase += step; }
+            upW = (upW + 1) & 31; upH[upW] = mono;
+            while (upPhase < 1.0) { NsPush48(RsAt(upH, upW, upPhase, upK)); upPhase += step; }
             upPhase -= 1.0; upLast = mono;
             if (nsCount > 0) { d = nsFifo[nsHead]; nsHead = (nsHead + 1) % RTD_NSFIFO; nsCount--; } else { d = 0; nsUnder++; }
         }

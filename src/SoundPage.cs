@@ -91,10 +91,15 @@ namespace RedTune
         // the resonance suppressor (RTA_RESO), after the tone: its switch, its picture with the sensitivity curve
         // (ResoGraph), depth and sharpness, the learned part, and «what is cut goes out» for finding a resonance by ear
         readonly LampButton rsT = new LampButton(); readonly LampButton rsListenT = new LampButton();   // 29.11 (the user): what is listened to is a lamp button, as the cores' on «Кривая»
-        readonly Slider rsDepth = new Slider(0, 100, 50, "%") { WarpToKnob = true, Step = 5 }, rsSharp = new Slider(0, 100, 50, "%") { WarpToKnob = true, Step = 5 };
+        // 03.12 (the user: «делай как сутх»): Soothe 2's dials, in tenths: depth -18..+18 (-18: no cut), sharpness and
+        // selectivity 0..10; the middle button puts Soothe's factory values back (3, 4.6, 3.6)
+        static string Tenth(int v) { return (v / 10.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture); }
+        readonly Slider rsDepth = new Slider(-180, 180, 30, "") { WarpToKnob = true, Step = 5, ResetTo = 30, Caption = Tenth },
+            rsSharp = new Slider(0, 100, 46, "") { WarpToKnob = true, Step = 2, ResetTo = 46, Caption = Tenth },
+            rsSel = new Slider(0, 100, 36, "") { WarpToKnob = true, Step = 2, ResetTo = 36, Caption = Tenth };
         readonly ResoGraph rgraph = new ResoGraph();
-        Row rsRow, rsSharpRow, rsListenRow;
-        const string RsSub = "Убавляет только частоты, которые громче соседних с обеих сторон, ровно на их выступ; сила — какую долю выступа убрать";
+        Row rsRow, rsSharpRow, rsSelRow, rsListenRow;
+        const string RsSub = "Убавляет то, что выпирает, как Soothe: глубина от −18 (не режет) до +18 (до 60 дБ)";
         // 21.11 (the user): the de-esser, its own section after the equalizer
         readonly LampButton dsT = new LampButton();
         // 21.11 (the user): the band from both sides, one track with two knobs
@@ -290,11 +295,13 @@ namespace RedTune
             // ~5 dB (it pulls every voice towards the dark studio set it learned from); the equalizer does that job better
             rsRow = Row("Резонансы", RsSub, rsDepth, rsT);
             Add(rgraph);
-            rsSharpRow = Row("Острота", "Насколько узкие пики ловить: больше — точечные срезы, меньше — широкие и мягкие", rsSharp);
+            rsSharpRow = Row("Острота", "Ширина среза, как у Soothe: больше — уже срез, меньше — шире", rsSharp);
+            rsSelRow = Row("Избирательность", "Больше — режет только самые заметные пики, меньше — сглаживает всё", rsSel);
             rsListenRow = Row("Слушать срезанное", "В микрофон идёт только то, что подавитель убирает: так слышно, где резонанс. Выключается само, когда страница закрыта", rsListenT);
             rsT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.Reso = rsT.Checked; if (!p.Reso && p.ResoListen) { p.ResoListen = false; loading = true; rsListenT.Set(false); loading = false; } rgraph.Dim = !p.Reso; rgraph.Invalidate(); Push(); ShowFlow(); };
-            rsDepth.Changed += (o, e) => { if (loading || dev == null) return; p.ResoDepth = rsDepth.Value; Push(); };
-            rsSharp.Changed += (o, e) => { if (loading || dev == null) return; p.ResoSharp = rsSharp.Value; Push(); };
+            rsDepth.Changed += (o, e) => { if (loading || dev == null) return; p.ResoDepth = rsDepth.Value / 10f; Push(); };
+            rsSharp.Changed += (o, e) => { if (loading || dev == null) return; p.ResoSharp = rsSharp.Value / 10f; Push(); };
+            rsSel.Changed += (o, e) => { if (loading || dev == null) return; p.ResoSel = rsSel.Value / 10f; Push(); };
             rsListenT.CheckedChanged += (o, e) => { if (loading || dev == null) return; p.ResoListen = rsListenT.Checked; Push(); };
             rgraph.Changed += (o, e) => { if (loading || dev == null) return; Push(); ShowPreset(); };
 
@@ -424,7 +431,7 @@ namespace RedTune
             };
             block("dn", dnRow, true, () => p != null && p.Denoise, new Control[0]);
             block("dr", drRow, true, () => p != null && p.Dereverb, new Control[0]);
-            block("rs", rsRow, true, () => p != null && p.Reso, new Control[] { rgraph, rsSharpRow, rsListenRow });
+            block("rs", rsRow, true, () => p != null && p.Reso, new Control[] { rgraph, rsSharpRow, rsSelRow, rsListenRow });
             block("lc", lcRow, true, () => p != null && p.LowCut, new Control[] { lgraph, lcSlopeRow });
             block("gate", gateRow, true, () => p != null && p.Gate, new Control[] { gThrRow, gRangeRow, gRelRow });
             block("eq", eqRow, false, () => p != null && p.Eq, new Control[] { graph });
@@ -741,7 +748,7 @@ namespace RedTune
             drT.Set(sp.Dereverb); drAmt.Value = (int)Math.Round(sp.DereverbAmount);
 
             sp.ResoListen = false;   // not a setting: never comes with settings shown anew
-            rsT.Set(sp.Reso); rsDepth.Value = (int)Math.Round(sp.ResoDepth); rsSharp.Value = (int)Math.Round(sp.ResoSharp); rsListenT.Set(false);
+            rsT.Set(sp.Reso); rsDepth.Value = (int)Math.Round(sp.ResoDepth * 10); rsSharp.Value = (int)Math.Round(sp.ResoSharp * 10); rsSel.Value = (int)Math.Round(sp.ResoSel * 10); rsListenT.Set(false);
             rgraph.P = sp; rgraph.Dim = !sp.Reso; rgraph.Invalidate();
             chrSeg.Selected = sp.CompChar; colAmt.Value = (int)Math.Round(sp.ColorAmt); chrAmt.Value = (int)Math.Round(sp.ChrAmt); ShowColor(); ShowChrRows();
             mixS.Value = (int)Math.Round(sp.Mix);

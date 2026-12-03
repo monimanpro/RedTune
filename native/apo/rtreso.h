@@ -57,6 +57,27 @@
 // in the near-silence under the voice and the voice's own lowest harmonics stood out all the time (on his take with his
 // curve: cut 89..99 % of the time by 10..14 dB). Now at least 30 lines (350 Hz), moved up as a whole where it would
 // reach under 60 Hz.
+// 02.12, night (the user, with an audit of Soothe 2 by its manual, lessons and presets: «прочитай его и поправь наш»).
+// Measured against what the audit says of Soothe, and against Soothe's own renders of his voice (30.11):
+//   - its «sharpness» is how narrow a cut is, like the Q of an equalizer: on his voice Soothe's cuts are about 0.03
+//     octaves wide at any frequency. Ours were one width in Hz everywhere (a tone's five bins of the frame, 94 Hz):
+//     the same 0.03 octaves at 3..6 kHz, but 0.26 octaves at 400..800 Hz and nearly an octave at 150 Hz (a noise peak
+//     7.5 Hz wide there got a cut 98 Hz wide, and lost 3.6 dB of its 12); and «Острота» changed nothing (a cut at
+//     1 kHz 171 Hz wide at 100, 173 at 0): it moved the window the neighbours are taken from, not the cut;
+//   - its accuracy at low frequencies is a setting of its own (the filter's resolution): the frame cannot do it, a cut
+//     narrower than 94 Hz needs a filter longer than the frame.
+// So, with what stands out and how much of it is taken left exactly as they were:
+//   - under RTR_FX a cut is made by a narrow filter on the sound itself (a bell, as an equalizer's, tuned to the line
+//     and following it: RtrNotch, twelve of them, the deepest cuts first), after the frame, so the path is no later:
+//     as narrow as 18 Hz at the bottom and a 25th of the frequency higher up (a voice's harmonic moves: a narrower
+//     one would miss it); over RTR_FX the frame cuts as before; across RTR_FXW to each side the two share a line's cut;
+//   - «Острота» is the width of the cut, at every frequency: 100 the narrowest there is (the above), 0 a cut 1 / 2.5 of
+//     its frequency wide (half an octave), the way between by (1 - t)^2, so the middle is still close to the narrowest;
+//     the window of the neighbours no longer moves with it (it stays where «Острота» 100 had it);
+//   - the long window takes in the block that has just come (RtDsp::Dereverb feeds it first): what it reads is 10 ms
+//     fresher, and under the narrow filters' sound by 8 ms only;
+//   - the picture: cells on a log scale (cellCut, 80 Hz .. 20.5 kHz), the narrow filters drawn as they are — a cell of
+//     the frame's bins is 47 Hz, at 150 Hz a third of an octave, which is how the bottom came to look like a block.
 // Nothing here allocates, locks or waits.
 #pragma once
 #include <math.h>
@@ -69,10 +90,26 @@
 #define RTR_HZ    (48000.0 / RTR_FFT)
 #define RTR_N4    4096          /* the long window */
 #define RTR_K4    (RTR_N4 / 2 + 1)
+#define RTR_LINE  (48000.0 / RTR_N4)
 #define RTR_HOP   480           /* the effect's block */
 #define RTR_HW    12            /* the upper line: the highest of 2 * 12 + 1 lines */
 #define RTR_MB    64.0          /* the usual level: never over fewer lines than this (02.12: 75 before; the neighbours now leave out the line's own 2 x 14 lines) */
 #define RTR_LO    (50.0 / (48000.0 / RTR_N4))   /* 02.12: ...nor reaching under 60 Hz (a window there is moved up whole) */
+#define RTR_FRAC3 0.12          /* 03.12: the share of a line's rise taken at depth 3, and how much the curve weighs: fitted on Soothe's */
+#define RTR_SENSW 2.5           /* renders of his voice (factory preset, depth 3 and 6): every band 400 Hz..12.8 kHz within 0.35 dB */
+#define RTR_NN    12            /* 02.12, night: the narrow filters */
+#define RTR_FX    2000.0        /* ...make the cuts under this, the frame over it */
+#define RTR_FXW   150.0         /* ...handed over across this much to each side */
+#define RTR_BMIN  18.0          /* the narrowest a narrow filter gets, Hz (the long window tells lines 12 Hz apart) */
+#define RTR_QN    25.0          /* ...and never narrower than this part of its frequency */
+#define RTR_QWIDE 2.5           /* «Острота» 0: a cut this part of its frequency wide */
+#define RTR_CELLS 512           /* the picture: cells on a log scale */
+#define RTR_CLO   80.0
+#define RTR_CHI   20500.0
+
+/* one narrow filter: where it is and how deep (cut, dB >= 0, gliding to `to`); f0, g0: where and how deep it was at
+   the start of the block it is working through, g1 at its end (with the suppressor's own fade); s1, s2: its memory */
+struct RtrNotch { float f, fTo, cut, to, f0, g0, g1; double s1, s2; uint8_t used, dying; };
 
 /* a mean along the lines over `width` octaves around each, at least `minb` of them, the edge lines by their part */
 struct RtrBox4
@@ -115,8 +152,14 @@ struct RtReso
     /* the settings as they came (Set), and what is made of them */
     float ptType[RTR_PTS], ptHz[RTR_PTS], ptDb[RTR_PTS], ptQ[RTR_PTS];
     float depth, sharp, attMs, relMs; bool made;
-    float gate[RTR_K4];                     /* 02.12: from how small a rise (dB) a line counts, by the sensitivity curve (a huge number: never) */
-    float frac, aa, ar, spr;                /* frac: «Сила», the share of the rise taken off (0..1) */
+    float gate[RTR_K4];                     /* 02.12: from how small a rise (dB) a line counts (a huge number: never) */
+    float sens[RTR_K4];                     /* 03.12: the sensitivity curve there, dB: added to how much a line stands out, as in Soothe */
+    float frac, aa, ar, spr, selTh, broadW;   /* broadW: 03.12, how much the broad humps count (1 - selectivity / 10) */                /* frac: «Сила», the share of the rise taken off (0..1) */
+    float wexp;                             /* «Острота»: 0 the narrowest cut there is .. 1 the widest ((1 - t)^2) */
+    float zone[RTR_K4];                     /* the frame's share of a line's cut: 0 under the hand-over, 1 over it */
+    float tap[RTR_BINS];                    /* over how many bins past a tone's own a cut of the frame tapers out, by «Острота» */
+    RtrNotch nn[RTR_NN];
+    float cellHz[RTR_CELLS]; short cellA[RTR_CELLS], cellB[RTR_CELLS];   /* a cell's frequency, the frame's bins inside it */
     RtrBox4 broad;
     /* the long window's transform */
     float win[RTR_N4], cs[RTR_N4 / 2], sn[RTR_N4 / 2]; uint16_t rev[RTR_N4];
@@ -124,10 +167,12 @@ struct RtReso
     float ring[RTR_N4]; int pos;
     float r[RTR_BINS];
     double amt;                             /* 0..1: gliding in and out when it is switched */
-    /* for the page: the cut of every bin, dB, as it is applied (the deepest of the last few frames: it halves a frame) */
-    float binCut[RTR_BINS];
+    float lpk;                              /* 03.12: the level of the loudest sound lately, dB (falls 1 dB a second) */
+    /* for the page: the cut at every cell's frequency, dB, as it is applied by the frame and by the narrow filters
+       together (the deepest of the last few frames: it halves a frame) */
+    float cellCut[RTR_CELLS];
     /* scratch */
-    float re4[RTR_N4], im4[RTR_N4], P[RTR_K4], U[RTR_K4], T[RTR_K4], R[RTR_K4], G[RTR_K4]; double C[RTR_K4 + 1];
+    float re4[RTR_N4], im4[RTR_N4], P[RTR_K4], U[RTR_K4], T[RTR_K4], R[RTR_K4], G[RTR_K4]; double C[RTR_K4 + 1], LC[RTR_K4 + 1], LE[RTR_K4 + 1], NE[RTR_K4 + 1], NP[RTR_K4 + 1];
 
     void Init()
     {
@@ -136,12 +181,30 @@ struct RtReso
         for (int i = 0; i < RTR_N4; i++) win[i] = (float)(0.5 - 0.5 * cos(2 * PI_ * i / RTR_N4));
         for (int j = 0; j < RTR_N4 / 2; j++) { cs[j] = (float)cos(2 * PI_ * j / RTR_N4); sn[j] = (float)sin(2 * PI_ * j / RTR_N4); }
         for (int i = 0; i < RTR_N4; i++) { int v = 0; for (int b = 0; b < 12; b++) if (i & (1 << b)) v |= 1 << (11 - b); rev[i] = (uint16_t)v; }
+        for (int k = 0; k < RTR_K4; k++) { const double z = (k * RTR_LINE - (RTR_FX - RTR_FXW)) / (2 * RTR_FXW); zone[k] = (float)(z < 0 ? 0 : z > 1 ? 1 : z); }
+        const double step = pow(RTR_CHI / RTR_CLO, 1.0 / (RTR_CELLS - 1));
+        for (int c = 0; c < RTR_CELLS; c++)
+        {
+            const double f = RTR_CLO * pow(step, c); cellHz[c] = (float)f;
+            int a = (int)floor(f / sqrt(step) / RTR_HZ + 0.5), b = (int)floor(f * sqrt(step) / RTR_HZ + 0.5);
+            if (a > RTR_BINS - 1) a = RTR_BINS - 1; if (b > RTR_BINS - 1) b = RTR_BINS - 1; if (b < a) b = a;
+            cellA[c] = (short)a; cellB[c] = (short)b;
+        }
+        broad.Make(0.4, RTR_MB);            /* the neighbours' window: as «Острота» 100 had it */
+        spr = 1.5f;                         /* ...and the lines to each side that make a bin's cut */
         float t[RTR_PTS] = { 4 + 256, 1, 1, 1, 1, 5 + 256 }, hz[RTR_PTS] = { 500, 1000, 2000, 4000, 8000, 12000 }, z[RTR_PTS] = { 0, 0, 0, 0, 0, 0 }, q[RTR_PTS] = { 0.7f, 1, 1, 1, 1, 0.7f };
-        Set(t, hz, z, q, 50, 50, 10, 120, 0);
+        lpk = -120.f;
+        Set(t, hz, z, q, 3, 4.6f, 10, 120, 3.6f);   /* Soothe's factory start */
     }
 
     /* the path starts anew: what follows the sound from moment to moment is forgotten */
-    void Reset() { memset(ring, 0, sizeof(ring)); pos = 0; memset(r, 0, sizeof(r)); }
+    void Reset() { memset(ring, 0, sizeof(ring)); pos = 0; memset(r, 0, sizeof(r)); memset(nn, 0, sizeof(nn)); lpk = -120.f; }
+
+    /* how wide a cut is at a frequency, Hz (at half its depth): from the narrowest there is (bmin) at «Острота» 100 to
+       1 / RTR_QWIDE of the frequency at 0 */
+    static inline double Width(double f, double bmin, double e) { const double wide = f / RTR_QWIDE; return wide > bmin ? bmin * pow(wide / bmin, e) : bmin; }
+    /* a narrow filter's Q at a frequency */
+    inline double NotchQ(double f) const { const double q = f / RTR_QN, bmin = q > RTR_BMIN ? q : RTR_BMIN; return f / Width(f, bmin, wexp); }
 
     /* the sensitivity at a frequency, dB: a point is type (1 bell, 2 low shelf, 3 high shelf, 4 low cut, 5 high cut;
        the slope 1..4 in bits 8..15 less one, as RtaBand), Hz, dB, Q. The same formulas draw the curve on the page
@@ -164,7 +227,7 @@ struct RtReso
 
     /* depth, sharpness: 0..100; attack, release: ms; the last number (the learned part of the first method) is not
        used any more. Called on the sound thread when a setting moved. */
-    void Set(const float* type, const float* hz, const float* db, const float* q, float dep, float shp, float att, float rel, float)
+    void Set(const float* type, const float* hz, const float* db, const float* q, float dep, float shp, float att, float rel, float sel)
     {
         bool pts = !made || memcmp(type, ptType, sizeof(ptType)) || memcmp(hz, ptHz, sizeof(ptHz)) || memcmp(db, ptDb, sizeof(ptDb)) || memcmp(q, ptQ, sizeof(ptQ));
         if (pts)
@@ -175,21 +238,38 @@ struct RtReso
                 const double sv = Curve(type, hz, db, q, k * 48000.0 / RTR_N4);
                 /* 02.12: the curve says only from how small a rise a line counts: 2 dB at 0, halved per 6 dB up (at least
                    0.25), doubled per 6 dB down; 12 dB down or more, never */
-                double th = 2.0 * pow(2.0, -sv / 6.0); if (th < 0.25) th = 0.25;
-                gate[k] = sv <= -12 ? 1e9f : (float)th;
+                /* 03.12 (the user: «делай как soothe»): as in Soothe the curve moves the sensitivity: a point up by N dB makes
+                   what sounds there count as standing out by N dB more, so it is pressed by N x «Сила» even when it is no
+                   louder than the rest (until now the curve only lowered the threshold, and under his points of +16 dB the
+                   voice was left alone). Down by 12 dB or more: nothing is touched there */
+                sens[k] = (float)sv;
+                gate[k] = sv <= -12 ? 1e9f : 0.f;   /* (the threshold itself: selectivity, selTh) */
             }
         }
         if (!made || shp != sharp)
         {
             sharp = shp;
-            const double t = (shp < 0 ? 0 : shp > 100 ? 100 : shp) / 100.0;
-            broad.Make(pow(0.4, t), RTR_MB);
-            spr = (float)(2.5 - 1.0 * t);   /* 30.11: lines to each side, narrower with the finer frame (a bin is two lines now) */
+            const double t = (shp < 0 ? 0 : shp > 10 ? 10 : shp) / 10.0;   /* 03.12: Soothe's sharpness, 0..10 */
+            /* 02.12, night: «Острота» is the width of the cut (until then it moved the neighbours' window and changed
+               next to nothing). In the frame a tone is its own two bins to each side; a wider cut tapers out past them */
+            wexp = (float)((1 - t) * (1 - t));
+            for (int k = 0; k < RTR_BINS; k++)
+            {
+                const double hw = Width(k * RTR_HZ, 4 * RTR_HZ, wexp) / 2 / RTR_HZ;
+                tap[k] = hw > 2 ? (float)(2 * (hw - 2)) : 0.f;
+            }
         }
         depth = dep; attMs = att; relMs = rel;
-        const double d = (dep < 0 ? 0 : dep > 100 ? 100 : dep) / 100.0;
-        /* 02.12: «Сила» is the share of a line's rise taken off: 100 % = level with its neighbours, never deeper */
-        frac = (float)d;
+        /* 03.12 (the user: «делай как сутх», «бери значения из аудита»): the dials are Soothe 2's, by its manual:
+           depth -18..+18 (at -18 nothing is done, at the top a cut reaches 60 dB), sharpness 0..10, selectivity 0..10
+           (high: only the most prominent peaks; 0: everything is smoothed). How deep a depth cuts is in no manual: it is
+           set by Soothe's own renders of the user's voice (30.11, factory preset, depth 3 and depth 6): there a peak's
+           share taken roughly doubles from 3 to 6, so the share doubles every 3 of depth (and at +18 it is 32 times that
+           of 3: Soothe's «up to 60 dB»); RTR_FRAC3 is the share at depth 3 */
+        frac = dep <= -18 ? 0.f : (float)(RTR_FRAC3 * pow(2.0, ((dep > 18 ? 18 : dep) - 3) / 3.0));
+        /* selectivity: from how much a line must stand out to count, dB (the factory 3.6: 3.6 dB) */
+        selTh = (float)(0.5 + (sel < 0 ? 0 : sel > 10 ? 10 : sel) * 0.86);
+        broadW = (float)(1.0 - (sel < 0 ? 0 : sel > 10 ? 10 : sel) / 10.0);
         aa = att > 0 ? (float)exp(-10.0 / att) : 0.f; ar = rel > 0 ? (float)exp(-10.0 / rel) : 0.f;
         made = true;
     }
@@ -225,12 +305,104 @@ struct RtReso
         }
     }
 
+    /* 02.12, night: the narrow filters' work for the block to come. wn: what every line under the hand-over is to lose
+       by them, dB; kx: the first line that is the frame's alone; a: the suppressor's own fade (0..1).
+       A filter is put on each line that tops its neighbours among those (its place between two lines by the parabola
+       through three), the deepest first and none nearer to a deeper one than its own width; a filter that has a line
+       within reach follows it, one that has lost its line lets go in the release time, a new line takes a free one. */
+    void Notches(const float* wn, int kx, float a)
+    {
+        float cf[128], cc[128]; int n = 0;
+        for (int k = 2; k < kx && n < 128; k++)
+        {
+            if (wn[k] < 0.25f || P[k] < P[k - 1] || P[k] <= P[k + 1]) continue;
+            const float la = logf(P[k - 1]), lb = logf(P[k]), lc = logf(P[k + 1]), den = la - 2 * lb + lc;
+            float d = den < -1e-6f ? 0.5f * (la - lc) / den : 0.f; if (d > 0.5f) d = 0.5f; if (d < -0.5f) d = -0.5f;
+            cf[n] = (float)((k + d) * RTR_LINE); cc[n] = wn[k]; n++;
+        }
+        float pf[RTR_NN], pc[RTR_NN]; int np = 0; bool seen[128] = { false };
+        while (np < RTR_NN)
+        {
+            int best = -1; for (int i = 0; i < n; i++) if (!seen[i] && (best < 0 || cc[i] > cc[best])) best = i;
+            if (best < 0) break;
+            seen[best] = true; bool nearby = false;
+            for (int j = 0; j < np; j++) { double sep = pf[j] / NotchQ(pf[j]); if (sep < 30) sep = 30; if (fabs(pf[j] - cf[best]) < sep) nearby = true; }
+            if (!nearby) { pf[np] = cf[best]; pc[np] = cc[best]; np++; }
+        }
+        bool got[RTR_NN] = { false };
+        for (int i = 0; i < np; i++)
+        {
+            int bj = -1; float bd = 0.025f * pf[i]; if (bd < 28) bd = 28;
+            for (int j = 0; j < RTR_NN; j++) if (nn[j].used && !nn[j].dying && !got[j]) { const float d = fabsf(nn[j].fTo - pf[i]); if (d < bd) { bd = d; bj = j; } }
+            if (bj >= 0) { got[bj] = true; nn[bj].fTo = pf[i]; nn[bj].to = pc[i]; pc[i] = -1; }
+        }
+        for (int j = 0; j < RTR_NN; j++) if (nn[j].used && !got[j]) nn[j].to = 0;
+        for (int i = 0; i < np; i++)
+        {
+            if (pc[i] < 0) continue;
+            for (int j = 0; j < RTR_NN; j++) if (!nn[j].used)
+            {
+                RtrNotch& q = nn[j]; memset(&q, 0, sizeof(q));
+                q.used = 1; q.f = q.fTo = q.f0 = pf[i]; q.to = pc[i]; got[j] = true; break;
+            }
+        }
+        for (int j = 0; j < RTR_NN; j++)
+        {
+            RtrNotch& q = nn[j]; if (!q.used) continue;
+            q.f0 = q.f; q.g0 = q.g1; q.f = q.fTo;
+            q.cut = q.to > q.cut ? aa * q.cut + (1 - aa) * q.to : ar * q.cut + (1 - ar) * q.to;
+            if (q.to <= 0 && q.cut < 0.03f) { q.cut = 0; q.dying = 1; }
+            q.g1 = q.cut * a;
+        }
+    }
+
+    /* the block that has just come out of the frame (RTR_HOP samples) through the narrow filters, in place; took (may be
+       null): what they take off it. Each is an equalizer's bell turned down (Q as RBJ's: the width at half the depth),
+       in the form that stands having its frequency and depth moved while it runs; both glide across the block. */
+    bool Narrow(float* x, float* took)
+    {
+        bool any = false; for (int j = 0; j < RTR_NN; j++) if (nn[j].used) any = true;
+        if (!any) { if (took) memset(took, 0, RTR_HOP * sizeof(float)); return false; }
+        if (took) memcpy(took, x, RTR_HOP * sizeof(float));
+        const double PI_ = 3.14159265358979323846;
+        for (int j = 0; j < RTR_NN; j++)
+        {
+            RtrNotch& q = nn[j]; if (!q.used) continue;
+            if (q.g0 > 0 || q.g1 > 0)
+            {
+                const double A0 = pow(10.0, -q.g0 / 40.0), A1 = pow(10.0, -q.g1 / 40.0);
+                const double w0 = tan(PI_ * q.f0 / 48000.0), w1 = tan(PI_ * q.f / 48000.0);
+                const double k0 = 1 / (NotchQ(q.f0) * A0), k1 = 1 / (NotchQ(q.f) * A1), m0 = k0 * (A0 * A0 - 1), m1 = k1 * (A1 * A1 - 1);
+                const double dw = (w1 - w0) / RTR_HOP, dk = (k1 - k0) / RTR_HOP, dm = (m1 - m0) / RTR_HOP;
+                double w = w0, k = k0, m = m0, s1 = q.s1, s2 = q.s2;
+                for (int i = 0; i < RTR_HOP; i++)
+                {
+                    w += dw; k += dk; m += dm;
+                    const double a1 = 1 / (1 + w * (w + k)), a2 = w * a1, a3 = w * a2;
+                    const double v3 = x[i] - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3;
+                    s1 = 2 * v1 - s1; s2 = 2 * v2 - s2;
+                    x[i] = (float)(x[i] + m * v1);
+                }
+                q.s1 = s1; q.s2 = s2;
+            }
+            if (q.dying) q.used = 0;
+        }
+        if (took) for (int i = 0; i < RTR_HOP; i++) took[i] -= x[i];
+        return true;
+    }
+
     /* one frame's spectrum in place (re, im: RTR_FFT points, the upper half the mirror of the lower).
-       to: 1 on, 0 off (it glides); listen: what is cut goes out instead of what is left. */
-    void Process(float* re, float* im, double to, bool listen)
+       to: 1 on, 0 off (it glides); dre, dim (may be null): what the frame cuts, beside what it leaves (to listen to).
+       Narrow() is to follow on the block the frame gives out: the cuts under RTR_FX are made there. */
+    void Process(float* re, float* im, double to, float* dre, float* dim)
     {
         { const double d = to - amt; amt += d > 0.15 ? 0.15 : d < -0.15 ? -0.15 : d; }                  /* ~70 ms */
-        if (amt <= 0 && to <= 0) { memset(binCut, 0, sizeof(binCut)); memset(r, 0, sizeof(r)); return; }
+        if (amt <= 0 && to <= 0)
+        {
+            memset(cellCut, 0, sizeof(cellCut)); memset(r, 0, sizeof(r)); for (int j = 0; j < RTR_NN; j++) nn[j].used = 0;
+            if (dre) { memset(dre, 0, RTR_FFT * sizeof(float)); memset(dim, 0, RTR_FFT * sizeof(float)); }
+            return;
+        }
         /* the long window: the last RTR_N4 samples, the oldest first */
         for (int i = 0; i < RTR_N4; i++) { re4[i] = ring[(pos + i) & (RTR_N4 - 1)] * win[i]; im4[i] = 0; }
         Fft4();
@@ -255,29 +427,130 @@ struct RtReso
            (20 lines past its stretch, not the whole window, whose far end is the voice's much quieter top) */
         {
             C[0] = 0; for (int j = 0; j < RTR_K4; j++) C[j + 1] = C[j] + U[j];
+            /* 03.12: a side's level over the lines where there is sound only (within 50 dB of the loudest): the voice's top
+               against the silence over it read as a rise of 20..30 dB and was cut so */
+            double um = 1e-30; for (int j = (int)RTR_LO; j < RTR_K4; j++) if (U[j] > um) um = U[j];
+            const float uf = (float)(um * 1e-5);
+            LC[0] = 0; NP[0] = 0;
+            for (int j = 0; j < RTR_K4; j++) { const bool on = U[j] > uf; LC[j + 1] = LC[j] + (on ? log((double)U[j]) : 0); NP[j + 1] = NP[j] + (on ? 1 : 0); }
             for (int k = 0; k < RTR_K4; k++)
             {
-                const int ex = Hw(k) + 2, ja = broad.a[k], jb = broad.b[k];
+                int ex = Hw(k) + 2; int ja = broad.a[k], jb = broad.b[k];
+                /* 03.12 (the user: «должен убирать все что выпирает … ровно на столько»; measured: a resonance added to his
+                   voice, Q 8, was taken 87 % at 300 Hz but 43 % at 2.5 kHz and 21 % at 5 kHz at «Сила» 100): a resonance
+                   is as wide as a part of its frequency, our neighbours were a fixed number of lines away, so high up the
+                   resonance's own skirts counted as its neighbours. Where the width «Острота» sets (one and a half times
+                   it: the skirts) reaches past the line's own stretch, the neighbours are taken past it, each side at least
+                   a stretch long; the window is never narrower than it was (at the bottom it was right) */
+                {
+                    const double f = k * RTR_LINE, wl = Width(f, f / RTR_QN > RTR_BMIN ? f / RTR_QN : RTR_BMIN, wexp) / RTR_LINE;
+                    const int e2 = (int)ceil(1.5 * wl);
+                    if (e2 > ex)
+                    {
+                        ex = e2;
+                        const int sp = Hw(k) > ex / 2 ? Hw(k) : ex / 2;
+                        int na = k - ex - 1 - sp, nb = k + ex + 1 + sp;
+                        if (na < ja) ja = na; if (nb > jb) jb = nb;
+                        if (ja < (int)RTR_LO) ja = (int)RTR_LO; if (jb > RTR_K4 - 1) jb = RTR_K4 - 1;
+                    }
+                }
                 const int l2 = k - ex - 1, r1 = k + ex + 1;
                 const int nl = l2 >= ja ? l2 - ja + 1 : 0, nr = jb >= r1 ? jb - r1 + 1 : 0;
                 double v;
-                if (nl >= 2 && nr >= 2) v = 0.5 * ((C[l2 + 1] - C[ja]) / nl + (C[jb + 1] - C[r1]) / nr);
-                else if (nr >= 2) { const int r2 = r1 + 19 < jb ? r1 + 19 : jb; v = (C[r2 + 1] - C[r1]) / (r2 - r1 + 1); }
+                /* 02.12, night (the user: «как это в soothe2?»): the two sides' middle in dB, not their mean by power. By
+                   power the level sat by the louder side (12 dB apart: 3 dB under it, not 6), so a line on a slope was held
+                   against the bass beside it: one 10 dB over a slope of 6 dB an octave at 440 Hz lost 1 dB. Soothe's own
+                   renders of his voice (30.11): the harmonics that stand out only by the middle in dB it takes down nearly
+                   as the ones that stand out both ways (500 Hz..1.6 kHz, depth 6: -0.8 against -1.1 dB; the rest -0.1),
+                   ours passed them by (median -0.4 against -4.9). A straight slope gives exactly its middle now */
+                /* 03.12: ...and each side's level is its mean in dB too, not by power (by power a side sat by its loudest
+                   part: a harmonic of 440 Hz held against the fundamental in its lower side read 4.8 dB over its
+                   neighbours where it stood 8.6) */
+                const double pl = nl >= 2 ? NP[l2 + 1] - NP[ja] : 0, pr = nr >= 2 ? NP[jb + 1] - NP[r1] : 0;
+                const bool okl = nl >= 2 && pl * 2 >= nl, okr = nr >= 2 && pr * 2 >= nr;   /* a side counts if half of it has sound */
+                if (okl && okr) v = exp(0.5 * ((LC[l2 + 1] - LC[ja]) / pl + (LC[jb + 1] - LC[r1]) / pr));
+                else if (okl && nr >= 2) v = exp((LC[l2 + 1] - LC[ja]) / pl);   /* over the sound's top: the side under it alone */
+                else if (nl >= 2 && !okl && okr) v = exp((LC[jb + 1] - LC[r1]) / pr);
+                else if (nl >= 2) { R[k] = 1e30f; continue; }
+                else if (nr >= 2 && okr) { const int r2 = r1 + 19 < jb ? r1 + 19 : jb; v = (C[r2 + 1] - C[r1]) / (r2 - r1 + 1); }
                 else { R[k] = 1e30f; continue; }
                 R[k] = v > 1e-30 ? (float)v : 1e-30f;
             }
         }
         /* what every line is to lose, dB (T is free again) */
         float* W = T;
+        /* 03.12 (the user, of the picture in a pause: «почему в тишине … срезают даже то чего нет?»): in silence nothing
+           stands out. With the curve adding to the rise, the noise floor under a raised point counted as standing out
+           (+16 dB x 2.5) and was cut by up to 16 dB between words. Now a moment 30 dB or more under the loudest sound of
+           late (that level falls 1 dB a second), or under -80 dB of full scale, is left alone */
+        bool quiet;
+        {
+            double e = 0; for (int k = 4; k < 1400; k++) e += P[k];   /* 50 Hz .. 16 kHz */
+            const float L = (float)(10.0 * log10(e + 1e-30) - 60.0);   /* dB of full scale (a full sine through the window: 60 dB) */
+            lpk = L > lpk ? L : lpk - 0.01f;
+            quiet = L < -80.f || L < lpk - 30.f;
+        }
         for (int k = 0; k < RTR_K4; k++)
         {
             W[k] = 0;
-            const float rise = 10.f * log10f(P[k] / R[k]), th = gate[k];   /* how much the line stands out of its neighbours, dB */
+            if (quiet) continue;
+            const float rise = 10.f * log10f(P[k] / R[k]) + (float)RTR_SENSW * sens[k], th = gate[k] + selTh;   /* how much the line stands out of its neighbours, dB, and the curve there */
             if (rise <= th) continue;
             /* exactly the rise, times «Сила»; coming in over the first 1 dB past the threshold so it does not click */
             const float in = rise - th < 1.f ? rise - th : 1.f;
-            W[k] = frac * rise * in;
+            W[k] = frac * rise * in; if (W[k] > 60.f) W[k] = 60.f;   /* Soothe: at the top a cut reaches 60 dB */
         }
+        /* 03.12 (the user: «ссс шш всё равно пиздец громкие … делай через сутх»): the broad humps, as Soothe's low
+           selectivity takes them («низкая — выравнивается всё подряд»). The lines above only see a peak against the sound
+           a fifth of an octave away, so an «s» — noise over 4..11 kHz, a hump of an octave — never stood out, and a raised
+           curve there only pressed the vowels' top as an equalizer would (+12 dB: the sibilants -1.2 dB, the vowels -4).
+           The envelope (the upper line, the narrow peaks clipped to their neighbours' level) averaged over a third, two
+           thirds and a whole octave around each line, against the same averaged over as much to each side, the middle in
+           dB; the most of the three, times «Сила» and times 1 - selectivity / 10. It goes to the frame (a broad cut needs no
+           narrow filter) on top of the narrow cut */
+        float* WB = R;   /* (R is not needed past here) */
+        {
+            /* only the lines where there is sound count (within 50 dB of the loudest): a side reaching into the silence
+               over the voice's top (the microphone's own, over 12 kHz) made the whole top of the voice a «hump» */
+            double umax = 1e-30; for (int j = (int)RTR_LO; j < RTR_K4; j++) if (U[j] > umax) umax = U[j];
+            const double floorL = log(umax) - 11.513;
+            LE[0] = 0; NE[0] = 0;
+            for (int j = 0; j < RTR_K4; j++)
+            {
+                double e = log((double)U[j]); const double r = R[j] < 1e29f ? log((double)R[j]) + 0.23 : e; if (r < e) e = r;
+                const bool on = e > floorL; LE[j + 1] = LE[j] + (on ? e : 0); NE[j + 1] = NE[j] + (on ? 1 : 0);
+            }
+            static const double oct[3] = { 1.0 / 3, 2.0 / 3, 1.0 };
+            for (int k = 0; k < RTR_K4; k++)
+            {
+                float best = 0;
+                if (!quiet && broadW > 0)
+                    for (int s = 0; s < 3; s++)
+                    {
+                        const int h = (int)(k * (pow(2.0, oct[s] / 2) - 1) + 0.5);
+                        if (h < Hw(k) + 3 || k - 3 * h < (int)RTR_LO || k + 3 * h > RTR_K4 - 1) continue;
+                        const double no = NE[k + h + 1] - NE[k - h], nl = NE[k - h] - NE[k - 3 * h], nh = NE[k + 3 * h + 1] - NE[k + h + 1];
+                        if (no < h || nl < h || nh < h) continue;   /* less than half of a stretch has sound: the edge of the sound, not a hump */
+                        const double own2 = (LE[k + h + 1] - LE[k - h]) / no, lo2 = (LE[k - h] - LE[k - 3 * h]) / nl, hi2 = (LE[k + 3 * h + 1] - LE[k + h + 1]) / nh;
+                        if (own2 - lo2 > 6.9 || own2 - hi2 > 6.9) continue;   /* a side 30 dB or more under it: an edge too */
+                        const float ex = (float)(4.3429448 * (own2 - 0.5 * (lo2 + hi2)));
+                        if (ex > best) best = ex;
+                    }
+                /* the curve says how hard: x2 per 6 dB up, /2 per 6 dB down, nothing from 12 dB down (it is pressed only
+                   while the hump is there: an «s», not the vowels under a raised point) */
+                WB[k] = best > selTh && gate[k] < 1e8f ? (float)(frac * broadW * best * pow(2.0, sens[k] / 6.0)) : 0.f;
+            }
+        }
+        const float a = (float)amt;
+        /* 02.12, night: under the hand-over a line's cut is the narrow filters' (Narrow), over it the frame's, across it
+           shared so that the two together take what the line is to lose */
+        {
+            const int kx = (int)((RTR_FX + RTR_FXW) / RTR_LINE) + 2;
+            float wn[256];
+            for (int k = 0; k < kx; k++) { wn[k] = W[k] * (1 - zone[k]); W[k] *= zone[k]; }
+            Notches(wn, kx, a);
+        }
+        for (int k = 0; k < RTR_K4; k++) { W[k] += WB[k]; if (W[k] > 60.f) W[k] = 60.f; }   /* 03.12: the broad humps, through the frame */
         /* a line is five bins wide through the window, and its sides stand lower than its top: all of it loses what
            its top is to lose (the most of the two bins to each side), or the sides would stay and the line with them */
         for (int k = 0; k < RTR_K4; k++)
@@ -286,8 +559,8 @@ struct RtReso
             for (int d = 1; d <= 2; d++) { if (k - d >= 0 && W[k - d] > m) m = W[k - d]; if (k + d < RTR_K4 && W[k + d] > m) m = W[k + d]; }   /* 02.12: two to each side again, the whole of the line through the window (with one its sides stayed and a line 12 dB over the rest could lose only 6 at «Сила» 100) */
             G[k] = m > 1e-4f ? expf(-0.23025851f * m) : 1.f;
         }
-        const float a = (float)amt; const int reach = (int)ceilf(spr) - 1;
-        float tot[RTR_BINS], wb[RTR_BINS];
+        const int reach = (int)ceilf(spr) - 1;
+        float tot[RTR_BINS], wb[RTR_BINS], core[RTR_BINS];
         for (int k = 0; k < RTR_BINS; k++)
         {
             /* what the lines inside this bin lose together */
@@ -307,13 +580,48 @@ struct RtReso
                could lose only 6 dB at «Сила» 100 */
             float want = wb[k];
             for (int d = 1; d <= 2; d++) { if (k - d >= 0 && wb[k - d] > want) want = wb[k - d]; if (k + d < RTR_BINS && wb[k + d] > want) want = wb[k + d]; }
+            core[k] = want;
+        }
+        /* 02.12, night: «Острота» under 100 widens the cut past the tone's own bins: it tapers out over tap bins more */
+        memcpy(wb, core, sizeof(wb));
+        for (int k = 0; k < RTR_BINS; k++)
+        {
+            if (core[k] < 0.01f || tap[k] < 1) continue;
+            const int n = (int)tap[k]; const float inv = 1.f / (tap[k] + 1);
+            for (int d = 1; d <= n; d++)
+            {
+                const float u = d * inv, w = (1 - u * u) * (1 - u * u), v = core[k] * w;
+                if (k - d >= 0 && v > wb[k - d]) wb[k - d] = v;
+                if (k + d < RTR_BINS && v > wb[k + d]) wb[k + d] = v;
+            }
+        }
+        for (int k = 0; k < RTR_BINS; k++)
+        {
+            const float want = wb[k];
             r[k] = want > r[k] ? aa * r[k] + (1 - aa) * want : ar * r[k] + (1 - ar) * want;
             tot[k] = r[k] * a;
-            float g = tot[k] > 1e-4f ? expf(-0.11512925f * tot[k]) : 1.f;
-            if (listen) g = 1 - g;
+            const float g = tot[k] > 1e-4f ? expf(-0.11512925f * tot[k]) : 1.f;
+            if (dre)
+            {
+                dre[k] = re[k] * (1 - g); dim[k] = im[k] * (1 - g);
+                if (k > 0 && k < RTR_FFT / 2) { dre[RTR_FFT - k] = re[RTR_FFT - k] * (1 - g); dim[RTR_FFT - k] = im[RTR_FFT - k] * (1 - g); }
+            }
             re[k] *= g; im[k] *= g;
             if (k > 0 && k < RTR_FFT / 2) { re[RTR_FFT - k] *= g; im[RTR_FFT - k] *= g; }
         }
-        for (int k = 0; k < RTR_BINS; k++) { const float held = binCut[k] * 0.5f; binCut[k] = tot[k] > held ? tot[k] : held; }
+        /* the picture: at every cell's frequency what the frame takes (the deepest of the bins inside the cell) and what
+           the narrow filters take there (each one's own curve), together */
+        float now[RTR_CELLS];
+        for (int c = 0; c < RTR_CELLS; c++) { float v = 0; for (int b = cellA[c]; b <= cellB[c]; b++) if (tot[b] > v) v = tot[b]; now[c] = v; }
+        const double perOct = (RTR_CELLS - 1) / log2(RTR_CHI / RTR_CLO);
+        for (int j = 0; j < RTR_NN; j++)
+        {
+            const RtrNotch& q = nn[j]; if (!q.used || q.g1 < 0.02f || q.f < 1) continue;
+            const double A = pow(10.0, -q.g1 / 40.0), Q = NotchQ(q.f), up = (A / Q) * (A / Q), dn = 1 / (A * Q * A * Q);
+            const double at = log2(q.f / RTR_CLO) * perOct;
+            int c0 = (int)(at - 0.75 * perOct), c1 = (int)(at + 0.75 * perOct) + 1; if (c0 < 0) c0 = 0; if (c1 > RTR_CELLS - 1) c1 = RTR_CELLS - 1;
+            for (int c = c0; c <= c1; c++) { const double x = cellHz[c] / q.f - q.f / cellHz[c]; now[c] += (float)(-10.0 * log10((x * x + up) / (x * x + dn))); }
+        }
+        for (int c = 0; c < RTR_CELLS; c++) { const float held = cellCut[c] * 0.5f; cellCut[c] = now[c] > held ? now[c] : held; }
     }
 };
