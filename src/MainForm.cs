@@ -41,7 +41,7 @@ namespace RedTune
             StartDistribution();
             tuner = new Tuner(settings);
             tuner.ActiveValues = () => curve.Active.Values;
-            tuner.Enter = () => { if (Hw.ModePower) power.EnsureTuningPlan(settings); power.EnterTuning(); }; // 29.11: the run makes the plan «Тюнинг» and switches to «Свой» + «00 Тюнинг» itself
+            tuner.Enter = () => { if (Hw.ModePower) power.EnsureTuningPlan(settings); power.EnterTuning(tuner.State != null ? tuner.State.Own : null); }; // 29.11: the run makes the plan «Тюнинг» and switches to «Свой» + «00 Тюнинг» itself
             tuner.Leave = power.LeaveTuning;
             tuner.Trim = power.TrimTuning; // 04.12: the power peak down once when the curve 0 fails the all-core load (Tuner, «base»)
             watch = new Watchdog(settings, curve, () => tuner.Running || CoreCurve.Measuring);
@@ -50,11 +50,19 @@ namespace RedTune
             {
                 var name = "Автотюн " + DateTime.Now.ToString("dd.MM HH:mm");
                 // 04.12: tuned at a lowered power peak — the name says so, wherever the preset is seen
-                if (tuner.State != null && tuner.State.Trim > 0) name += " · пик " + tuner.State.TrimPeak + " W";
+                var st = tuner.State;
+                var own = st != null ? st.Own : null;
+                if (own != null) name += " · " + own[0] + "/" + own[1] + "/" + (st.Trim > 0 ? st.TrimPeak : own[2]) + " W";
+                else if (st != null && st.Trim > 0) name += " · пик " + st.TrimPeak + " W";
                 curve.Presets.Insert(0, new CurvePreset { Name = name, Values = v });
                 curve.SavePresets();
                 TunePage.LastResultName = name;
-                Warn("Автотюн закончен: пресет «" + name + "» сохранён во вкладке «Кривая»");
+                // 04.12: tuned with the user's own limits: a locked power preset with those limits and this curve
+                string pw = null;
+                if (own != null && Hw.ModePower) try { pw = power.AddTunedPreset(own, st.Trim > 0 ? st.TrimPeak : 0, name); } catch (Exception ex) { Store.Log("автотюн: пресет питания не создан: " + ex.Message); }
+                TunePage.LastPowerName = pw;
+                Warn(pw != null ? "Автотюн закончен: пресет питания «" + pw + "» с кривой «" + name + "» (Питание → Свой)"
+                    : "Автотюн закончен: пресет «" + name + "» сохранён во вкладке «Кривая»");
             };
             Text = "Red Tune";
             Icon = Program.AppIcon;
@@ -130,6 +138,21 @@ namespace RedTune
             power.GpuWanted += (n, atStart) => { if (atStart && !GpuStore.ApplyOnStart) { Store.Log("запуск: пресет видеокарты режима «" + n + "» не применяется сам (выключено «Применять автоматически»)"); return; } OnGpuWanted(n, atStart ? "запуск" : "режим питания"); };
             PowerService.FnQCustom = () => settings.FnQCustom;
             TuneLock.Changed += () => { try { BeginInvoke((Action)ApplyTuneLock); } catch { } };
+            // 04.12 (the user: «этот пресет принимает только свои значения»): a curve the auto-tune made with the user's own
+            // limits stands only with its locked power preset; where a mode or preset keeps the curve («Не менять»), the
+            // factory curve comes instead, so it never runs at more power than it was tuned with
+            power.CurveUnset += atStart =>
+            {
+                var a = curve.Active;
+                if (a == null || a.BuiltIn) return;
+                var owner = power.Data.Presets.FirstOrDefault(p => p.Locked && p.Curve == a.Name);
+                if (owner == null) return;
+                string now = power.Mode == Lenovo.Custom && power.Active != null ? power.Active.Name : "";
+                if (now == owner.Name) return;
+                if (atStart && !settings.ApplyOnStart) return;
+                ApplyCurveNamed(Store.FactoryName, "режим питания");
+                Osd.Show("curve", L.T("Кривая подобрана для «") + owner.Name + L.T("», здесь стоит заводская"));
+            };
             power.ModeChanged += m =>
             {
                 // 04.12 (the user): the mode changed under a run (Fn+Q: the firmware switches it itself, the key cannot be

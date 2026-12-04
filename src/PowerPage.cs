@@ -1184,7 +1184,8 @@ namespace RedTune
         // every load and every start of a run). The extras of the fans stay: they are shared by all presets.
         void LockTune()
         {
-            bool tune = selected != null && selected.Name == PowerService.TuneName;
+            // 04.12: a preset the auto-tune made with the user's own limits is locked too (its curve was tuned with them)
+            bool tune = selected != null && (selected.Name == PowerService.TuneName || selected.Locked);
             foreach (var c in new Control[] { cpuLong, cpuShort, cpuPeak, cpuCross, cpuTemp, gpuTemp, gpuTotal, gpuBoost, gpuTgp, gpuToCpu,
                                               fanOn, fanKind, fanMax, ocOn, pboScalar, pboBoost, planBtn, curveBtn, gpuPresetBtn })
             {
@@ -1197,7 +1198,7 @@ namespace RedTune
         void Collect()
         {
             // the tuning preset is not edited: what it holds is what the editor holds
-            if (selected != null && selected.Name == PowerService.TuneName) { edit = selected.Clone(); return; }
+            if (selected != null && (selected.Name == PowerService.TuneName || selected.Locked)) { edit = selected.Clone(); return; }
             edit.CpuLong = cpuLong.Value; edit.CpuShort = cpuShort.Value; edit.CpuPeak = cpuPeak.Value; edit.CpuCross = cpuCross.Value; edit.CpuTemp = cpuTemp.Value;
             edit.GpuTemp = gpuTemp.Value; edit.GpuTotal = gpuTotal.Value;
             edit.GpuBoost = Limits.GpuBoostSteps[Math.Max(0, gpuBoost.Index)];
@@ -1218,6 +1219,7 @@ namespace RedTune
             bool dirty = !edit.SameAs(selected) || CfgDirty;
             bool active = selected.Name == power.Data.Active;
             presetRow.SetSub(selected.Name == PowerService.TuneName ? "Для автотюна: как в заводском «Макс», до 90 °C. Включает только автотюн"
+                : selected.Locked ? "Подобран автотюном: его кривая стоит только с этими пределами. Для большей мощности выбери другой пресет"
                 : Asus && !settings.Expert ? "Лимиты процессора пишутся только с «Экспертными функциями» (Настройки); без них «Свой» — это режим «Макс» и схема"
                 : active ? (Asus ? "Активный: включается в режиме «Свой» (главная или мини-панель)" : "Активный: включается в режиме «Свой» (Fn+Q или главная)") : "Выбран, но не активный: «Применить» сделает его активным");
             bar.SetStatus(dirty ? "Есть несохранённые изменения" : power.LastError != null ? "Ошибка: " + power.LastError : "Сохранено");

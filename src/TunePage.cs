@@ -16,6 +16,14 @@ namespace RedTune
         readonly FlatButton redoBtn = new FlatButton("Фазы 2–3 заново");
         // 18.11: the two modes of the quick tune
         readonly Segmented modeSeg = new Segmented("Повседневный", "Строгий");
+        // 04.12 (the user: «автотюн со своими значениями в ватах», «подсказка — установить как в режиме»): the processor's
+        // limits of the run, as the factory «Макс» or the user's own (Settings.TuneOwn); the result of an own run is a locked
+        // power preset with its curve (PowerService.AddTunedPreset)
+        readonly Segmented powerSeg = new Segmented("Как в «Макс»", "Свои");
+        readonly FlatButton likeBtn = new FlatButton("Как в режиме  ▾");
+        Row powerRow, ownLongRow, ownShortRow, ownPeakRow;
+        Slider ownLong, ownShort, ownPeak;
+        int[] maxLimits; // the factory «Макс» of this laptop: the sliders never go above it
         Row headRow, modeRow, row1, row2;
         readonly Pill pill1 = new Pill(), pill2 = new Pill();
         double redoHours;
@@ -63,6 +71,7 @@ namespace RedTune
             modeRow = Row("Режим подбора", "", modeSeg);
             modeSeg.Selected = settings.TuneMode == "strict" ? 1 : 0;
             modeSeg.Changed += (s, e) => { if (modeSeg.Selected < 0 || tuner.Running) return; settings.TuneMode = modeSeg.Selected == 1 ? "strict" : "daily"; Store.SaveSettings(settings); ShowMode(); ShowState(); };
+            BuildPowerRows();
             row1 = Row("", "", pill1);
             row2 = Row("", "", pill2);
             Row("3. Полная проверка — по желанию", "Кнопка «Проверить текущую кривую»: длинные раунды, шторм, фон и ступени на активном пресете", P(Hours(p3)));
@@ -93,6 +102,85 @@ namespace RedTune
             tuner.Changed += () => { bool r = tuner.Running; if (wasRunning && !r && Visible) CheckConditions(); wasRunning = r; };
             timer.Tick += (s, e) => { if (tuner.Running) ShowState(); };
             VisibleChanged += (s, e) => { if (Visible) { CheckConditions(); ShowState(); timer.Start(); } else timer.Stop(); };
+        }
+
+        void BuildPowerRows()
+        {
+            if (!Hw.ModePower) return;
+            maxLimits = new[] { Limits.CpuLong[1], Limits.CpuShort[1], Limits.CpuPeak[1] };
+            try
+            {
+                var d = Lenovo.ModeDefaults(Lenovo.Performance);
+                int v;
+                if (d.TryGetValue(Lenovo.CpuLong, out v)) maxLimits[0] = Math.Min(maxLimits[0], v);
+                if (d.TryGetValue(Lenovo.CpuShort, out v)) maxLimits[1] = Math.Min(maxLimits[1], v);
+                if (d.TryGetValue(Lenovo.CpuPeak, out v)) maxLimits[2] = Math.Min(maxLimits[2], v);
+            }
+            catch { }
+            var own = Tuner.OwnLimits(settings) ?? maxLimits;
+            powerRow = Row("Мощность для подбора", "", likeBtn, powerSeg);
+            Func<int[], int, Slider> mk = (range, i) => new Slider(range[0], Math.Max(range[0] + 1, maxLimits[i]), Math.Min(own[i], maxLimits[i]), "W") { Width = Theme.S(330), WarpToKnob = true };
+            ownLong = mk(Limits.CpuLong, 0); ownShort = mk(Limits.CpuShort, 1); ownPeak = mk(Limits.CpuPeak, 2);
+            ownLongRow = Row("Долгосрочное ограничение мощности", "Непрерывная мощность процессора", ownLong);
+            ownShortRow = Row("Краткосрочное ограничение мощности", "Пиковая мощность на короткое время", ownShort);
+            ownPeakRow = Row("Предельная пиковая мощность", "Максимум на мгновенных нагрузках", ownPeak);
+            powerSeg.Selected = Tuner.OwnLimits(settings) != null ? 1 : 0;
+            powerSeg.Changed += (s, e) => { if (powerSeg.Selected < 0 || tuner.Running) return; SaveOwn(); ShowPower(); };
+            // the firmware keeps long ≤ short ≤ peak: the one moved pushes the others
+            ownLong.Changed += (s, e) => { if (ownShort.Value < ownLong.Value) ownShort.Value = ownLong.Value; if (ownPeak.Value < ownShort.Value) ownPeak.Value = ownShort.Value; SaveOwn(); };
+            ownShort.Changed += (s, e) => { if (ownLong.Value > ownShort.Value) ownLong.Value = ownShort.Value; if (ownPeak.Value < ownShort.Value) ownPeak.Value = ownShort.Value; SaveOwn(); };
+            ownPeak.Changed += (s, e) => { if (ownShort.Value > ownPeak.Value) ownShort.Value = ownPeak.Value; if (ownLong.Value > ownShort.Value) ownLong.Value = ownShort.Value; SaveOwn(); };
+            likeBtn.Click += (s, e) => LikeMenu();
+            ShowPower();
+        }
+
+        // «Как в режиме ▾»: the limits of a factory mode or of one of the user's presets into the sliders (then «Свои»)
+        void LikeMenu()
+        {
+            var m = Page.Menu();
+            foreach (var mode in new[] { Lenovo.Quiet, Lenovo.Balance, Lenovo.Performance })
+            {
+                int md = mode;
+                m.Items.Add(L.T("Режим «") + L.T(FwMode.Name(md)) + "»", null, (s, e) =>
+                {
+                    try
+                    {
+                        var d = Lenovo.ModeDefaults(md); int a, b, c;
+                        if (d.TryGetValue(Lenovo.CpuLong, out a) && d.TryGetValue(Lenovo.CpuShort, out b) && d.TryGetValue(Lenovo.CpuPeak, out c)) SetOwn(a, b, c);
+                    }
+                    catch { }
+                });
+            }
+            var ps = PowerService.Current;
+            if (ps != null)
+            {
+                var list = ps.Data.Presets.Where(p => p.Name != PowerService.TuneName).ToList();
+                if (list.Count > 0) m.Items.Add(new ToolStripSeparator());
+                foreach (var p in list) { var pr = p; m.Items.Add(L.T("Пресет «") + L.T(pr.Name) + "»", null, (s, e) => SetOwn(pr.CpuLong, pr.CpuShort, pr.CpuPeak)); }
+            }
+            ShowAt(m, likeBtn);
+        }
+
+        void SetOwn(int lng, int sh, int pk)
+        {
+            ownLong.Value = lng; ownShort.Value = Math.Max(sh, ownLong.Value); ownPeak.Value = Math.Max(pk, ownShort.Value);
+            powerSeg.Selected = 1;
+            SaveOwn(); ShowPower();
+        }
+
+        void SaveOwn()
+        {
+            string v = powerSeg.Selected == 1 ? ownLong.Value + "," + ownShort.Value + "," + ownPeak.Value : "";
+            if (settings.TuneOwn == v) return;
+            settings.TuneOwn = v; Store.SaveSettings(settings);
+        }
+
+        void ShowPower()
+        {
+            bool own = powerSeg.Selected == 1;
+            powerRow.SetSub(own ? "Кривая только для этих пределов" : "Кривая для любой мощности");
+            foreach (var r in new Control[] { ownLongRow, ownShortRow, ownPeakRow }) r.Visible = own;
+            Relayout();
         }
 
         static Pill P(string text) { var p = new Pill(); p.Set(text, PillKind.Muted); return p; }
@@ -156,13 +244,15 @@ namespace RedTune
             if (mode == "p23" && p1set == null) return;
             var edges = Tuner.Edges(tuner.State);
             if (mode == "set2" && edges == null) return;
-            var text = mode == "check"
+            var own = Tuner.OwnLimits(settings);
+            var ownText = own != null ? L.T("На своих пределах ") + own[0] + " / " + own[1] + " / " + own[2] + " W: " + L.T("кривая будет только для них, результат — пресет питания с этими пределами.") + "\n\n" : "";
+            var text = ownText + (mode == "check"
                 ? "Проверить активный пресет «" + curve.Active.Name + "»? " + Hours(checkHours) + ", возможны перезагрузки. Ноутбуком в это время пользоваться нельзя."
                 : mode == "set2"
                 ? "Запустить повседневный подбор от готовых краёв, без фазы 1? " + Hw.Describe(edges) + "\n\n" + Hours(Tuner.DailyMinutes() / 60.0) + ", будут перезагрузки. Ноутбуком в это время пользоваться нельзя. Текущий ход тюнинга будет заменён, готовые пресеты кривой останутся."
                 : mode == "p23"
                 ? "Прогнать фазы 2 и 3 заново от набора после фазы 1? " + Hw.Describe(p1set) + "\n\n" + Hours(redoHours) + ", возможны перезагрузки. Ноутбуком в это время пользоваться нельзя. Текущий ход тюнинга будет заменён, готовые пресеты кривой останутся."
-                : "Начать подбор кривой? " + Hours(fullHours) + ", будут перезагрузки. Ноутбуком в это время пользоваться нельзя.\n\nПрограмма включит свой автозапуск, чтобы продолжить после перезагрузки." + "\n\n" + "Если ноутбук завис и дольше пары минут ничего не происходит, выключите его долгим нажатием кнопки питания и включите снова: подбор продолжится.";
+                : "Начать подбор кривой? " + Hours(fullHours) + ", будут перезагрузки. Ноутбуком в это время пользоваться нельзя.\n\nПрограмма включит свой автозапуск, чтобы продолжить после перезагрузки." + "\n\n" + "Если ноутбук завис и дольше пары минут ничего не происходит, выключите его долгим нажатием кнопки питания и включите снова: подбор продолжится.");
             if (Msg.Show(FindForm(), text, "Red Tune", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             try { if (!Autostart.IsOn()) Autostart.Set(true); } catch (Exception ex) { Msg.Show(FindForm(), "Не удалось включить автозапуск: " + ex.Message, "Red Tune"); return; }
             tuner.Start(mode, mode == "p23" ? p1set : mode == "set2" ? edges : curve.Active.Values);
@@ -174,11 +264,20 @@ namespace RedTune
             var name = curve.Settings.ActivePreset;
             var p = curve.Presets.FirstOrDefault(x => x.Name == LastResultName);
             if (p == null) return;
+            // 04.12: tuned with the user's own limits: «Свой» with the power preset made for it, which brings its curve
+            var ps = PowerService.Current;
+            var pp = LastPowerName != null && ps != null ? ps.Data.Presets.FirstOrDefault(x => x.Name == LastPowerName) : null;
+            if (pp != null)
+            {
+                ps.Apply(pp, ok => resultRow.SetSub(ok ? "Включён «Свой» с «" + pp.Name + "» и его кривой" : "Не применился: " + ps.LastError));
+                return;
+            }
             curve.Settings.ActivePreset = p.Name; Store.SaveSettings(curve.Settings);
             curve.ApplyActive("автотюн", ok => resultRow.SetSub(ok ? "Применён и стал активным пресетом «" + p.Name + "»" : "Не применился: " + curve.LastError));
         }
 
         public static string LastResultName = "";
+        public static string LastPowerName; // 04.12: the power preset made with it (a run with the user's own limits), or null
 
         void ShowState()
         {
@@ -186,6 +285,7 @@ namespace RedTune
             bool has = st != null;
             progress.Visible = has; RunRow.Visible = has && !st.Done;
             checkBtn.Enabled = startBtn.Enabled = redoBtn.Enabled = modeSeg.Enabled = !tuner.Running;
+            if (powerRow != null) foreach (var r in new Control[] { powerRow, ownLongRow, ownShortRow, ownPeakRow }) if (r.Enabled == tuner.Running) r.Enabled = !tuner.Running;
             // offered once phase 1 is behind (a finished tune, or one stopped in phases 2-3)
             var p1set = has && st.Mode != "quick" && (st.Done || st.Phase >= 2) ? Tuner.Phase1Set(st) : null; // the old long tune only
             // 18.11: the quick tune: its second phase again from the edges it has, phase 1 is not repeated
@@ -216,7 +316,7 @@ namespace RedTune
                 lines.AddRange(st.Log.Skip(Math.Max(0, st.Log.Count - 10)).Reverse());
                 progress.SetText(string.Join("\n", lines));
                 pauseBtn.Text = tuner.Running ? "Пауза" : "Продолжить";
-                if (resultRow.Visible) resultRow.SetSub(Hw.Describe(st.Cur) + " · сохранён пресетом «" + LastResultName + "»");
+                if (resultRow.Visible) resultRow.SetSub(Hw.Describe(st.Cur) + " · сохранён пресетом «" + LastResultName + "»" + (LastPowerName != null ? " · пресет питания «" + LastPowerName + "»" : ""));
             }
             Relayout();
         }

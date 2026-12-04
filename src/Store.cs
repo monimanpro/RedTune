@@ -44,6 +44,9 @@ namespace RedTune
         public string P95Path = "";
         public string TunePlan = "";            // the id of the Windows power plan made for tuning (WinPower.MakeTuningPlan), to find it again
         public string TuneLoad = "p95";         // the heavy load of the auto-tune: "p95" Prime95, "own" the program's own test (Stress), on trial
+        // 04.12 (the user: «автотюн со своими значениями в ватах»): the processor's limits for the run, «long,short,peak»;
+        // "" = as the factory «Макс» (PowerService.FillTune)
+        public string TuneOwn = "";
         public string TuneMode = "daily";       // 18.11: what the quick tune looks for: "daily" a deep curve for everyday use, "strict" one that holds with any set of busy cores
         // fan curve extras (FanControl): safety net and emergency on, the rest off
         public string AcmOff = ""; // 20.11: monitors (EDID «maker:product», hex) whose automatic colour management the user turned off: kept off (ColorKeep)
@@ -159,6 +162,7 @@ namespace RedTune
                     case "P95Path": s.P95Path = v; break;
                     case "TuneLoad": if (v == "own" || v == "p95") s.TuneLoad = v; break;
                     case "TuneMode": if (v == "daily" || v == "strict") s.TuneMode = v; break;
+                    case "TuneOwn": s.TuneOwn = v; break;
                     case "TunePlan": s.TunePlan = v; break;
                     case "FanSafety": s.FanSafety = b; break;
                     case "FanCritical": s.FanCritical = b; break;
@@ -236,7 +240,7 @@ namespace RedTune
             File.WriteAllLines(P("settings.ini"), new[]
             {
                 "ActivePreset=" + s.ActivePreset, "ApplyOnStart=" + b(s.ApplyOnStart), "CloseToTray=" + b(s.CloseToTray),
-                "UiScale=" + s.UiScale, "AppsSort=" + s.AppsSort, "Language=" + s.Language, "P95Path=" + s.P95Path, "TuneLoad=" + s.TuneLoad, "TuneMode=" + s.TuneMode, "TunePlan=" + s.TunePlan,
+                "UiScale=" + s.UiScale, "AppsSort=" + s.AppsSort, "Language=" + s.Language, "P95Path=" + s.P95Path, "TuneLoad=" + s.TuneLoad, "TuneMode=" + s.TuneMode, "TuneOwn=" + s.TuneOwn, "TunePlan=" + s.TunePlan,
                 "FanSafety=" + b(s.FanSafety), "FanCritical=" + b(s.FanCritical), "FanHyst=" + b(s.FanHyst), "FanEma=" + b(s.FanEma),
                 "FanGlide=" + b(s.FanGlide), "FanBoost=" + b(s.FanBoost), "FanSync=" + b(s.FanSync), "FanPredict=" + b(s.FanPredict), "FanLowMin=" + b(s.FanLowMin),"SyncBrightness=" + b(s.SyncBrightness), "HzAuto=" + b(s.HzAuto), "AcmOff=" + s.AcmOff, "HzAc=" + s.HzAc, "HzDc=" + s.HzDc,
                 "OsdOn=" + b(s.OsdOn), "OsdTopmost=" + b(s.OsdTopmost), "OsdAllMonitors=" + b(s.OsdAllMonitors), "OsdFollow=" + b(s.OsdFollow), "CompByFreq=" + b(s.CompByFreq), "Comp2ByFreq=" + b(s.Comp2ByFreq), "AsusMode=" + s.AsusMode, "AsusCharge=" + s.AsusCharge, "AsusLight=" + s.AsusLight, "OverlayOn=" + b(s.OverlayOn), "OverlayAlways=" + b(s.OverlayAlways), "OverlayCorner=" + s.OverlayCorner, "OverlaySize=" + s.OverlaySize, "OverlayItems=" + s.OverlayItems, "OverlayColumn=" + b(s.OverlayColumn),"OsdPosition=" + s.OsdPosition, "OsdMs=" + s.OsdMs, "OsdOff=" + s.OsdOff, "MiniOff=" + s.MiniOff,

@@ -42,6 +42,9 @@ namespace RedTune
         public string Plan { get; set; } = "";
         public string Curve { get; set; } = ""; // curve preset switched on with this preset ("" = don't change)
         public string GpuPreset { get; set; } = ""; // «Видеокарта» preset applied with this preset ("" = don't change; 13.11)
+        // 04.12: made by the auto-tune with the user's own limits: its values are those the curve (Curve) was tuned with,
+        // they are not edited on «Питание», and that curve stands only with this preset (MainForm, PowerService.CurveUnset)
+        public bool Locked { get; set; }
 
         public PowerPreset Clone()
         {
@@ -332,6 +335,14 @@ namespace RedTune
             // deleted: it comes back
             var gone = new PowerStore { TuneMade = true }; gone.Presets.Add(new PowerPreset { Name = "A", CpuLong = 120, CpuShort = 125, CpuPeak = 145, CpuCross = 80, CpuTemp = 95 });
             sb.AppendLine("a file where the preset was deleted (TuneMade set): made again " + MakeTunePreset(gone) + ", " + show(gone.Presets[0]));
+            // 04.12: what a run with the user's own limits leaves (nothing is added here)
+            foreach (var own in new[] { new[] { 50, 50, 50 }, new[] { 45, 55, 65 }, new[] { 200, 10, 300 } })
+            {
+                var r = BuildTuned(s, own, 0, "Автотюн · curve");
+                sb.AppendLine("own " + string.Join("/", own) + " → «" + r.Name + "» " + show(r) + ", locked " + r.Locked + ", plan «" + r.Plan + "», fans " + (r.FanCurveOn ? "curve" : "firmware"));
+            }
+            var tr = BuildTuned(s, new[] { 105, 125, 145 }, 135, "x");
+            sb.AppendLine("own 105/125/145 with the peak lowered to 135 → «" + tr.Name + "»");
             return sb.ToString();
         }
 
@@ -462,9 +473,14 @@ namespace RedTune
 
         public string ModeGpu(int m) { return m == Lenovo.Quiet ? Data.GpuQuiet : m == Lenovo.Balance ? Data.GpuBalance : m == Lenovo.Performance ? Data.GpuPerformance : m == Lenovo.Custom && Active != null ? Active.GpuPreset : ""; }
 
+        // 04.12: a mode or preset that says «Не менять» for the curve came on (atStart: at the program's start). MainForm puts
+        // the factory curve there when the curve standing belongs to a locked preset of the auto-tune (it was tuned only
+        // with that preset's limits)
+        public event Action<bool> CurveUnset;
+
         void WantCurve(string name, bool atStart = false)
         {
-            if (string.IsNullOrEmpty(name)) return;
+            if (string.IsNullOrEmpty(name)) { var u = CurveUnset; if (u != null) ui.Post(_ => u(atStart), null); return; }
             var h = CurveWanted; if (h != null) ui.Post(_ => h(name, atStart), null);
         }
 
@@ -591,7 +607,42 @@ namespace RedTune
             return new[] { pk, t.CpuPeak };
         }
 
-        public void EnterTuning()
+        // 04.12 (the user: «результат — пресет, который принимает только свои значения»): after a run with the user's own
+        // limits, the power preset the curve was tuned with: «00 Тюнинг» as the run had it (FillTune + ApplyOwn, the peak
+        // the run lowered to if it did), but the Windows plan and the graphics card left alone (it is a preset to work with),
+        // locked, with the curve. A locked preset of the same name is replaced (the same limits tuned again). Returns its name.
+        public string AddTunedPreset(int[] own, int trimPeak, string curveName)
+        {
+            var r = BuildTuned(Data, own, trimPeak, curveName);
+            string name = r.Name;
+            var same = Data.Presets.FirstOrDefault(p => p.Name == name);
+            if (same != null && !same.Locked) { int k = 2; while (Data.Presets.Any(p => p.Name == name + " (" + k + ")")) k++; name += " (" + k + ")"; same = null; }
+            r.Name = name;
+            if (same != null) Data.Presets[Data.Presets.IndexOf(same)] = r;
+            else { int at = Data.Presets.FindIndex(p => p.Name == TuneName); Data.Presets.Insert(at >= 0 ? at + 1 : 0, r); }
+            Save();
+            Store.Log("питание: пресет «" + name + "» от автотюна: " + TuneLimits(r));
+            Post(() => { });
+            return name;
+        }
+
+        // the preset AddTunedPreset adds, without adding it (for --tune-preset-dry too)
+        public static PowerPreset BuildTuned(PowerStore s, int[] own, int trimPeak, string curveName)
+        {
+            var t = s.Presets.FirstOrDefault(p => p.Name == TuneName);
+            var r = (t ?? new PowerPreset()).Clone();
+            FillTune(s, r);
+            ApplyOwn(r, own);
+            if (trimPeak > 0) r.CpuPeak = Math.Max(r.CpuShort, Math.Min(r.CpuPeak, trimPeak));
+            r.Plan = ""; r.GpuPreset = ""; r.Curve = curveName; r.Locked = true;
+            r.Name = L.T("Автотюн") + " " + r.CpuLong + "/" + r.CpuShort + "/" + r.CpuPeak + " W";
+            return r;
+        }
+
+        public void EnterTuning() { EnterTuning(null); }
+
+        // own: the processor's limits the user chose for the run (Tuner.State.Own), null = as the factory «Макс»
+        public void EnterTuning(int[] own)
         {
             if (!Hw.ModePower) return;
             var t = Data.Presets.FirstOrDefault(p => p.Name == TuneName);
@@ -601,6 +652,7 @@ namespace RedTune
             // is made. So each start fills it again by FillTune and the log says what the run goes with. Fans and plan stay.
             var was = t.Clone();
             string from = FillTune(Data, t);
+            if (own != null && own.Length == 3) { ApplyOwn(t, own); from += ", пределы процессора свои: " + t.CpuLong + " / " + t.CpuShort + " / " + t.CpuPeak + " W"; }
             bool refilled = !t.SameAs(was);
             Store.Log("автотюн: «" + TuneName + "» " + (refilled ? "заполнен заново, было " + TuneLimits(was) + "; стало " : "по правилу: ") + TuneLimits(t) + " (" + from + ")");
             int now = -1; try { now = FwMode.Get(); } catch { }
@@ -755,6 +807,16 @@ namespace RedTune
         // «Тихий» becomes «Свой» instead: Тихий → Баланс → Макс → Свой → Тихий. Only for the firmware's own event (Fn+Q):
         // a mode set by a program, this one's home page included, raises none, and Notify passes announce = false.
         public static Func<bool> FnQCustom = () => false;
+
+        // 04.12: the user's limits into a preset made by FillTune: within what the firmware accepts, never above the
+        // factory «Макс» that FillTune put there, in the firmware's order (long ≤ short ≤ peak), ЦП+ГП not above long
+        public static void ApplyOwn(PowerPreset t, int[] own)
+        {
+            Func<int, int[], int, int> fit = (v, range, top) => Math.Min(top, range == null ? v : Math.Max(range[0], Math.Min(range[1], v)));
+            int lng = fit(own[0], Limits.CpuLong, t.CpuLong), sh = fit(own[1], Limits.CpuShort, t.CpuShort), pk = fit(own[2], Limits.CpuPeak, t.CpuPeak);
+            sh = Math.Max(sh, lng); pk = Math.Max(pk, sh);
+            t.CpuLong = lng; t.CpuShort = sh; t.CpuPeak = pk; t.CpuCross = Math.Min(t.CpuCross, lng);
+        }
 
         static string TuneLimits(PowerPreset p) { return p.CpuLong + " / " + p.CpuShort + " / " + p.CpuPeak + " W, ЦП+ГП " + p.CpuCross + " W, ЦП " + p.CpuTemp + " °C, ГП " + p.GpuTemp + " °C, TGP " + p.GpuTgp + " W, вентиляторы " + (p.FanMax ? "на максимум" : p.FanCurveOn ? "своя кривая" : "прошивки") + ", кривая «" + (string.IsNullOrEmpty(p.Curve) ? "не менять" : p.Curve) + "», видеокарта «" + (string.IsNullOrEmpty(p.GpuPreset) ? "не менять" : p.GpuPreset) + "»"; }
         static string ModeLog(int m) { return m == Lenovo.Quiet ? "«Тихий»" : m == Lenovo.Balance ? "«Баланс»" : m == Lenovo.Performance ? "«Макс»" : m == Lenovo.Extreme ? "«Экстрим»" : m == Lenovo.Custom ? "«Свой»" : m.ToString(); }

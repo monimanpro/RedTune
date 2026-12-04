@@ -695,6 +695,7 @@ namespace RedTune
                     BlackBox.Wanted = () => s.BlackBoxMode == 1 || (s.BlackBoxMode == 0 && s.WatchOn);
                     page = new WatchPage(new Watchdog(s, wcs, () => false) { Dry = true }, wcs, s, i => { });
                 }
+                else if (what == "tune" && Environment.GetEnvironmentVariable("RT_TUNE_OWN") != null) { s.TuneOwn = Environment.GetEnvironmentVariable("RT_TUNE_OWN"); page = new TunePage(new Tuner(s), new CurveService(s), s, () => { }, () => { }); } // 04.12: the own limits shown, in memory only
                 else if (what == "tune") page = new TunePage(new Tuner(s), new CurveService(s), s, () => { }, () => { }); // 18.11: the auto-tune page with its mode switch (reads the tune's state, starts nothing)
                 else
                 {

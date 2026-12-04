@@ -59,6 +59,8 @@ namespace RedTune
         // 04.12 (the user: «давай ебанем»): the power peak of «00 Тюнинг» for this run. 0: as «Макс» has it; 1: the curve 0 failed
         // the all-core load at the full peak, so the peak is down to the short limit + 10 W (TrimPeak, the full one in FullPeak)
         public int Trim { get; set; }
+        // 04.12: the processor's limits the user chose for this run (long, short, peak); null = as the factory «Макс»
+        public int[] Own { get; set; }
         public int TrimPeak { get; set; }
         public int FullPeak { get; set; }  // 30.11: cores that erred at 0: they stay at 0, keep their load, and their errors count no more
         public int[] Strikes { get; set; }              // deep: how many times the load or WHEA reported the core in a trial that took it deeper
@@ -222,6 +224,13 @@ namespace RedTune
         // MainForm: PowerService.TrimTuning
         public Func<int, int[]> Trim;
         public const int MaxTrim = 1;
+        // 04.12: Settings.TuneOwn as three limits, or null (as the factory «Макс»); a bad value is null
+        public static int[] OwnLimits(Settings s)
+        {
+            if (s == null || string.IsNullOrEmpty(s.TuneOwn)) return null;
+            try { var v = s.TuneOwn.Split(',').Select(x => int.Parse(x.Trim())).ToArray(); return v.Length == 3 && v.All(x => x > 0) ? v : null; }
+            catch { return null; }
+        }
 
         public Tuner(Settings s)
         {
@@ -317,7 +326,7 @@ namespace RedTune
 
         public void Start(string mode, int[] fromPreset)
         {
-            State = new TuneState { Mode = mode, StartedAt = DateTime.Now.ToString("s"), Order = Load.CoreOrder() };
+            State = new TuneState { Mode = mode, StartedAt = DateTime.Now.ToString("s"), Order = Load.CoreOrder(), Own = OwnLimits(settings) };
             // 18.11: the quick tune has no phase 1 any more: the descent of the common level ends with the last cores alone (BeginUni)
             // 18.11: two modes (Settings.TuneMode, picked on the page). Six runs on the 8945HX that day came to this: under
             // full load the cores hold one common level (about −21), and deeper values of their own hold only while
