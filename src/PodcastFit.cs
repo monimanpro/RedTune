@@ -37,8 +37,9 @@ namespace RedTune
         // Measured through it: -15.7 / -15.4 LUFS, peaks -4.3 dB, the microphone 8 dB quieter / louder -17.0 / -14.5;
         // 30 other voices -15.9 on average, 0.5 apart.
         const string LowCut = "lc=1 lchz=100 lcs=3";       // while measuring: the hum out before the meters
-        const string PresetCut = "lc=1 lchz=70 lcs=3";     // in the preset: lower, the voice keeps its body
-        const string Reso = "rs=1 rsdp=3 rssp=4.6 rssel=3.6 rsa=10 rsr=120";   // 03.12: Soothe's factory values
+        const string PresetCut = "lc=1 lchz=75 lcs=3";     // in the preset: lower, the voice keeps its body (05.12: 75 as in «текст»)
+        // 03.12: Soothe's factory values; 05.12: selectivity 0 and the curve of «текст» (+12 at 5 and 8 kHz)
+        const string Reso = "rs=1 rsdp=3 rssp=4.6 rssel=0 rsa=10 rsr=120 rsp=4,450,0,0.7,2 rsp=1,1000,0,1,1 rsp=1,2500,0,1,1 rsp=1,5000,12,1,1 rsp=1,8000,12,1,1 rsp=5,12000,0,0.7,2";
         // the built-in preset: the user's laptop at arm's length (the main compressor reads -53 / -52 dB in the speech
         // of the two takes), its microphone's volume in Windows at 0 dB: at 100 % Windows adds +20 dB AFTER the effect,
         // where the limiter cannot hold them («Под мой голос» takes that out of the gain, the page offers «0 дБ»)
@@ -77,8 +78,8 @@ namespace RedTune
             double n = s2 - gr + c2mk;                        // the typical speech after it: After2 when nothing ran into its limits
             double thr = Clamp(n - 3, -60, 0);
             double mk = Clamp(18 + (After2 - n) - after, -12, 24);
-            return "eq=1 comp=1 lim=1 ceil=-1.5 pre=" + R(pre) + " thr=" + R0(thr) + " ratio=3.5 att=5 rel=80 knee=6 mk=" + R0(mk) + " cch=0 cauto=0 ctype=1 camt=40 "
-                + "gate=1 gthr=" + R0(gthr) + " grange=" + grange + " grel=250 " + Net + " ds=1 dshz=5500 dsthr=-7 dsrange=-8 dshz2=11000 "
+            return "eq=1 comp=1 lim=1 ceil=-1.5 pre=" + R(pre) + " thr=" + R0(thr) + " ratio=3.5 att=5 rel=80 knee=6 mk=" + R0(mk) + " cch=0 cauto=0 ctype=0 camt=40 "   // 05.12: no colour, as «текст»
+                + "gate=1 gthr=" + R0(gthr) + " grange=" + grange + " grel=250 " + Net + " ds=0 dshz=4500 dsthr=-6 dsrange=-10 dshz2=11000 "   // 05.12: the de-esser as «текст» keeps it (off)
                 + "c2=1 c2thr=" + R(c2thr) + " c2ratio=3 c2att=10 c2rel=150 c2knee=10 c2mk=" + R(c2mk) + " c2mix=100 c2ch=2 " + PresetCut + " " + Reso + " "
                 + EqText(eq ?? DefaultEq);
         }
@@ -93,7 +94,12 @@ namespace RedTune
         // 2.8 → 0.5 dB off the target (it gives back the liked equalizer within ~1 dB), the laptop 3.0 → 1.2, the laptop
         // with the fans' hum 3.5 → 0.8 (rms 125 Hz..10 kHz, smoothed); badly coloured bench microphones 11 → 7, held by the limits.
         public static readonly double[] Thirds = { 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000 };
-        static readonly double[] Target = { -21.80, -7.76, -1.55, 0.65, 5.90, 5.24, 5.63, 7.19, 6.73, 2.81, -3.17, -4.57, -3.16, -3.61, -4.96, -4.26, -2.75, -2.33, 1.12, 1.64, 1.10, -0.28, -1.13, -2.75 };
+        // 05.12 (the user: «пресет текст вроде бы норм, можно ли сделать, чтобы при записи через измеритель получить такой
+        // же звук»): the taste is now his «Подкаст Volt (текст)» — what its equalizer makes of his read take
+        // (D:\RedTune-denoiser\own\read-0312) over the studio voices, smoothed over about an octave twice. On that take
+        // the fit gives back «текст»'s tone within 0.9 dB rms (2.7 at worst: its narrow 350 Hz cut is a formant, not
+        // taste); less boom and body, +6..+8.5 dB from 3 kHz up against the 30.11 target
+        static readonly double[] Target = { -27.92, -13.72, -7.08, -4.15, 1.99, 2.10, 3.08, 5.14, 5.31, 2.07, -3.26, -4.13, -2.12, -1.75, -1.88, 0.26, 3.22, 4.81, 9.09, 10.05, 9.56, 7.81, 6.40, 4.25 };
         static readonly double[] Weight = { 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.6, 0.4, 0.2 };
         // one broad band at the bottom: two narrow ones there fought each other on 8 s of speech and flipped sign; held
         // harder at the bottom too. On 8 s pieces of the takes (the page's way: 4096-sample windows at its ticks) the
@@ -103,7 +109,7 @@ namespace RedTune
         static readonly int[] EqKind = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 3 };
         static readonly double[] EqQ = { 1.2, 2.0, 2.5, 2.0, 1.6, 1.6, 1.5, 1.4, 1.5, 0.7 };
         static readonly double[] EqLo = { -10, -10, -10, -10, -10, -10, -10, -10, -10, -6 };
-        static readonly double[] EqHi = { 5, 5, 5, 5, 5, 5, 5, 5, 5, 10 };
+        static readonly double[] EqHi = { 5, 5, 5, 5, 5, 5, 5, 5, 5, 14 };   // 05.12: the shelf up to +14, as «текст» has it
         static readonly double[] Ridge = { 0.25, 0.15, 0.1, 0.08, 0.06, 0.06, 0.06, 0.06, 0.08, 0.1 };
         // the built-in preset (no take): the taste on an average microphone, mild
         static readonly double[] DefaultEq = { -3, 0, -1, 0, 0, 0, 0, 0, 1.5, 5 };
@@ -210,9 +216,10 @@ namespace RedTune
             Action<bool, string> line = (ok, t) => sb.AppendLine((ok ? "ok    " : "FAIL  ") + t);
             var takes = new[]
             {
-                Tuple.Create("Volt", new[] { -30.50, -10.12, 9.17, 12.57, 6.89, 3.60, 12.34, 10.08, 7.32, 0.12, -3.96, -5.69, -4.98, -5.89, -6.28, -3.07, -2.06, -4.94, -1.84, -2.48, -1.16, -2.24, -9.05, -10.52 }, new double[] { -5, -1.5, -1.5, -0.5, 1.5, 1.5, 0, 0.5, 2, 6 }),
-                Tuple.Create("laptop", new[] { -20.99, -0.04, 14.33, 2.23, -5.10, -2.90, 5.32, 3.31, 7.32, 7.19, -7.14, -8.25, -0.13, -2.10, -3.99, -1.53, -0.95, -4.69, -1.35, -1.76, -3.20, -5.92, -8.94, -9.93 }, new double[] { -4, 5, 1.5, -1, 1, 0, -2, 0, 3, 7 }),
-                Tuple.Create("laptop + hum", new[] { -20.89, -2.89, 13.77, 5.35, 3.51, -0.79, 8.94, 11.70, 6.32, 3.48, -1.82, -5.66, -3.02, -3.47, -7.98, -8.48, -7.59, -8.75, -4.78, -2.50, -1.32, -5.02, -10.70, -6.85 }, new double[] { -5.5, 2.5, -1, -1.5, 0, -0.5, 1.5, 4.5, 3, 5.5 }),
+                // 05.12: the prototype's gains on the «текст» target
+                Tuple.Create("Volt", new[] { -30.50, -10.12, 9.17, 12.57, 6.89, 3.60, 12.34, 10.08, 7.32, 0.12, -3.96, -5.69, -4.98, -5.89, -6.28, -3.07, -2.06, -4.94, -1.84, -2.48, -1.16, -2.24, -9.05, -10.52 }, new double[] { -9.5, -3, -2.5, -1.5, 1, 2, 2, 4.5, 5, 13 }),
+                Tuple.Create("laptop", new[] { -20.99, -0.04, 14.33, 2.23, -5.10, -2.90, 5.32, 3.31, 7.32, 7.19, -7.14, -8.25, -0.13, -2.10, -3.99, -1.53, -0.95, -4.69, -1.35, -1.76, -3.20, -5.92, -8.94, -9.93 }, new double[] { -9, 5, 0.5, -1.5, 0.5, 0.5, -0.5, 4.5, 5, 13 }),
+                Tuple.Create("laptop + hum", new[] { -20.89, -2.89, 13.77, 5.35, 3.51, -0.79, 8.94, 11.70, 6.32, 3.48, -1.82, -5.66, -3.02, -3.47, -7.98, -8.48, -7.59, -8.75, -4.78, -2.50, -1.32, -5.02, -10.70, -6.85 }, new double[] { -10, 1, -1.5, -2, -0.5, 0, 3.5, 5, 5, 12.5 }),
             };
             foreach (var t in takes)
             {
@@ -224,7 +231,7 @@ namespace RedTune
             var flat = Enumerable.Range(0, Thirds.Length).Select(k => Target[k]).ToArray();
             var gf = FitEq(flat);
             line(gf != null && gf.All(v => Math.Abs(v) <= 1.5), "a voice already at the target gets an almost flat equalizer: " + (gf == null ? "-" : string.Join(" ", gf)));
-            line(Nominal.Contains("drs=70") && Nominal.Contains("tn=0") && Nominal.Contains("ctype=1 camt=40") && Nominal.Contains("ceil=-1.5") && Nominal.Contains("lchz=70"), "the built-in «Подкаст» has the new fixed part");
+            line(Nominal.Contains("drs=70") && Nominal.Contains("tn=0") && Nominal.Contains("ctype=0 camt=40") && Nominal.Contains("ceil=-1.5") && Nominal.Contains("lchz=75") && Nominal.Contains(" ds=0 ") && Nominal.Contains("rssel=0") && Nominal.Contains("rsp=1,8000,12,1,1"), "the built-in «Подкаст» has the fixed part of «текст»");
             return sb.ToString();
         }
 
