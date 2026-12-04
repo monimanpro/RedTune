@@ -49,6 +49,12 @@
 //     or a crest that lasts over 3 ms (a loud high tone) is held, the gain standing still across it and let go over
 //     four of its periods, so a held note comes out unbent instead of clipped. On the user's track: as loud as AOM
 //     (−13.83 LUFS against −13.60, AOM's true peak 0.2 dB over its ceiling), as clean overall, 3 dB cleaner above 2 kHz.
+//   - 04.12 (the user: the speakers rasp with the limiter on, and only the bass part rasps when listened to alone):
+//     the look-ahead is 5 ms again instead of AOM's 0.5 ms. A gain that dives in 0.5 ms is quicker than half a bass
+//     wave and bends the wave itself when it cuts deep. Measured on his speaker settings, the bass part alone (whatever
+//     comes out of it above 1.5 kHz is made by the processing), worst 1 % of 100 ms moments: compressor alone -57 / -66
+//     dB on two tracks, + the 0.5 ms limiter -43 / -54, + the 5 ms limiter -57 / -66 (nothing added). A slower release
+//     or a hold did not help (the dive is the cause). Cost: 0.1..0.7 dB less loud on the whole sound, 4.5 ms later.
 //   No sample leaves above the ceiling (see the proof in Chunk below).
 // The sound is always late by the two look-aheads (10 ms + 0.8 ms), switched on or off, so switching never jumps in time.
 // 21.11, the compressor's character (the user): how it squeezes, on all its parts —
@@ -117,8 +123,10 @@
 
 #define RTD_MAXCH   8
 #define RTD_CHUNK   32          /* the settings glide in steps of this many samples */
-#define RTD_LOOK    24          /* limiter look-ahead window, samples at 48 kHz (scaled with the rate): 0.5 ms (30.11) */
-#define RTD_MAXLOOK 256
+#define RTD_LOOK    240         /* limiter look-ahead window, samples at 48 kHz (scaled with the rate): 5 ms (04.12; 0.5 ms
+                                   from 30.11 bent the bass, see the head of the file) */
+#define RTD_MAXLOOK 1024        /* 04.12: 5 ms at up to 192 kHz with room (the queue holds look + 1 for a moment; at 256 a
+                                   5 ms look-ahead at 96 / 192 kHz was cut to 256 and filled it to the brim) */
 #define RTD_TPTAPS  32          /* the wave between the samples: taps per point of the 4x interpolation */
 #define RTD_TPLATE  16          /* ...and how many samples late its points come */
 #define RTD_LHOLD   0.025       /* 30.11, the limiter: the longest gap (s) between two crests of a wave it holds the gain across */

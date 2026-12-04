@@ -20,7 +20,7 @@
 /* 27.11: 9 = the own network is in this build (RTD_OWN, see rtdsp.h); a build without its weights stays 8;
    10 = its weights have the room's answer too (RTD_ROOMNET: the reverb remover by the network, RTA_ROOMNET) */
 #if defined(RTD_TONE)
-#define RTA_VERSION 33u     /* 28.11: the microphone's tone mended by the own network's third answer (RTA_TONE), meters toneLo / toneHi (11);
+#define RTA_VERSION 34u     /* 28.11: the microphone's tone mended by the own network's third answer (RTA_TONE), meters toneLo / toneHi (11);
                                12: the resonance suppressor (RTA_RESO, layout 6);
                                13 (29.11): the low cut (RTA_LOWCUT) and the microphone's order (RTA_MICCHAIN);
                                14 (29.11): RNNoise, DeepFilterNet and the plain reverb remover gone: the own network does both;
@@ -45,7 +45,8 @@
                                30 (03.12): Soothe's scales: depth -18..+18, sharpness 0..10, selectivity 0..10 (in rsLearn), fitted on its renders;
                                31 (03.12): nothing is cut in silence (30 dB under the loudest of late, or under -80 dBFS);
                                32 (03.12): the device's rate to 48 kHz and back by a windowed sinc, not linear (44.1 kHz lost the top);
-                               33 (03.12): «Резонансы» take broad humps too (a third .. a whole octave), by 1 - selectivity / 10 and the curve */
+                               33 (03.12): «Резонансы» take broad humps too (a third .. a whole octave), by 1 - selectivity / 10 and the curve;
+                               34 (04.12): the limiter looks 5 ms ahead again (0.5 ms bent the bass when it cut deep) */
 #elif defined(RTD_ROOMNET)
 #define RTA_VERSION 10u
 #elif defined(RTD_OWN)

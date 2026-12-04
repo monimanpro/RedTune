@@ -667,7 +667,7 @@ static void TestApo(const wchar_t* dll, const wchar_t* dir)
     IAudioMediaType* mt16 = NULL; CreateAudioMediaTypeFromUncompressedAudioFormat(&pcm, &mt16);
     if (mt16) { hr = apo->IsInputFormatSupported(NULL, mt16, &sup); Check(hr == S_FALSE && sup, "16-bit integer is refused with a float offer", "(0x%08lX)", hr); if (sup) sup->Release(); sup = NULL; mt16->Release(); }
     HNSTIME lat = 0; apo->GetLatency(&lat);
-    Check(lat > 12000 && lat < 16000, "latency", "(%.2f ms; 02.12: the compressors without a look-ahead line)", lat / 10000.0);
+    Check(lat > 55000 && lat < 63000, "latency", "(%.2f ms; 02.12: the compressors without a look-ahead line; 04.12: the limiter looks 5 ms ahead)", lat / 10000.0);
 
     const int N = 480;
     float* inBuf = (float*)_aligned_malloc(sizeof(float) * 2 * N, 32); float* outBuf = (float*)_aligned_malloc(sizeof(float) * 2 * N, 32);
