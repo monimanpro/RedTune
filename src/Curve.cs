@@ -18,6 +18,9 @@ namespace RedTune
         int busy;
 
         public event Action StateChanged; // Live / LastError changed
+        // 04.12: a curve preset renamed (old, new): the power presets and the modes that bind it by name follow (MainForm)
+        public event Action<string, string> Renamed;
+        public void TellRenamed(string old, string name) { var h = Renamed; if (h != null) h(old, name); }
 
         public CurveService(Settings settings)
         {

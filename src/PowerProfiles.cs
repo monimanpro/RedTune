@@ -347,6 +347,24 @@ namespace RedTune
         }
 
         public void Save() { Save(Data); }
+        // 04.12: a preset renamed or deleted on «Питание»: the main page and the mini panel fill their lists again (they kept
+        // the old name — they listen to Changed, which only a write to the firmware raised)
+        public void ListChanged() { var h = Changed; if (h != null) h(); }
+
+        // 04.12: a curve preset was renamed: every power preset and mode bound to it takes the new name (they looked for the
+        // old one, found nothing and set the factory curve)
+        public void RenameCurve(string old, string name)
+        {
+            int n = 0;
+            foreach (var p in Data.Presets) if (p.Curve == old) { p.Curve = name; n++; }
+            if (Data.CurveQuiet == old) { Data.CurveQuiet = name; n++; }
+            if (Data.CurveBalance == old) { Data.CurveBalance = name; n++; }
+            if (Data.CurvePerformance == old) { Data.CurvePerformance = name; n++; }
+            if (n == 0) return;
+            Save();
+            Store.Log("питание: кривая «" + old + "» переименована в «" + name + "», ссылок обновлено: " + n);
+            ListChanged();
+        }
 
         static void Save(PowerStore s)
         {

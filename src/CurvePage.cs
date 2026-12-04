@@ -339,8 +339,10 @@ namespace RedTune
             if (name == null || name == selected.Name) return;
             if (name == Store.FactoryName || curve.Presets.Any(p => p.Name == name)) { Msg.Show(FindForm(), "Такое название уже есть", "Red Tune"); return; }
             if (curve.Settings.ActivePreset == selected.Name) { curve.Settings.ActivePreset = name; Store.SaveSettings(curve.Settings); }
+            string old = selected.Name;
             selected.Name = name;
             curve.SavePresets();
+            curve.TellRenamed(old, name); // 04.12: the power presets bound to it by name kept the old one and got the factory curve
             Select(selected);
         }
 

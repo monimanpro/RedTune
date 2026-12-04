@@ -46,6 +46,11 @@ namespace RedTune
             tuner.Trim = power.TrimTuning; // 04.12: the power peak down once when the curve 0 fails the all-core load (Tuner, «base»)
             watch = new Watchdog(settings, curve, () => tuner.Running || CoreCurve.Measuring);
             watch.Notify = Warn;
+            curve.Renamed += (old, name) =>
+            {
+                try { power.RenameCurve(old, name); } catch (Exception ex) { Store.Log("кривая: ссылки на «" + old + "» не обновлены: " + ex.Message); }
+                if (TunePage.LastResultName == old) TunePage.LastResultName = name;
+            };
             tuner.Finished = v =>
             {
                 var name = "Автотюн " + DateTime.Now.ToString("dd.MM HH:mm");

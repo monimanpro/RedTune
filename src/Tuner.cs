@@ -1123,7 +1123,10 @@ namespace RedTune
                 var next = (int[])State.Cur.Clone(); bool any = false;
                 foreach (int c in g.Cores)
                 {
-                    if (c < 0 || c >= next.Length || State.Fixed.Contains(c) || State.Cur[c] >= 0) continue;
+                    // 04.12: only a core that erred at 0 (ZeroList) stays out, not every core at 0: a core whose edge was −21
+                    // started the set at 0 («edge +22», never above 0) and was never tried deeper (the user's run of 04.12);
+                    // a core with the edge 0 is kept out by MinLift below
+                    if (c < 0 || c >= next.Length || State.Fixed.Contains(c) || ZeroList().Contains(c)) continue;
                     int v = State.Cur[c] - DeepStep; // a whole step or none: a last step of one or two would risk a reset for next to nothing
                     if (v >= State.Edge[c] + MinLift) { next[c] = v; any = true; }
                 }

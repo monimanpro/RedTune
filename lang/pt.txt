@@ -112,8 +112,8 @@ w	c33b334d	TGP configurável
 w	926cef2e	Potência da GPU acima da base
 w	65a462b6	Limite de temperatura da GPU
 w	aecc699a	Acima dele, a GPU reduz a frequência
-w	aed63ba5	Meta de potência total da CPU na tomada
-w	5964e6ab	Limiar em que a potência passa para a GPU
+w	beb044b7	Orçamento CPU + GPU (Dynamic Boost)
+w	806ce2d1	Acima da base: dentro desta margem a potência passa do processador para a placa de vídeo
 w	fb4718bd	Dynamic Boost da GPU para a CPU
 w	1e51e386	Quanto a GPU pode tirar da CPU
 w	5a6b7b2e	Ventoinhas
@@ -1642,6 +1642,14 @@ w	c801e9e5	Primeiro a curva de fábrica em todos os núcleos, depois a partir de
 w	b40c31d5	melhor corrigir
 w	ba054e4e	impede o início
 w	eea09287	O que é isto. A busca do valor de Curve Optimizer de cada núcleo: quanto a tensão dele pode ser reduzida com o núcleo ainda estável. Quanto mais negativo o valor, menores a tensão e o calor e maiores as frequências dentro dos mesmos limites, mas um valor negativo demais derruba o sistema.\n\nDois modos. Diário: uma curva profunda, própria para cada núcleo. Primeiro encontra-se a borda de cada núcleo, um por vez: o valor a partir do qual ele cede sozinho, por bisseção a partir de −24 em passos de 12, 6, 3, com os outros núcleos em 0. Depois todo o conjunto começa em “borda +22”, mas não mais fundo que −12, e desce de 3 em 3 sob carga em todos os núcleos, cada núcleo até o seu próprio limite. Um núcleo que erra recua e continua na carga; depois de um segundo erro ele não desce mais. Se uma falha não aponta ninguém, o conjunto recua e os chiplets seguem separados, depois os núcleos um a um. Nenhum núcleo chega a menos de 6 passos da sua borda. Uma curva assim conta com que uma carga pesada ocupe todos os núcleos ao mesmo tempo: os núcleos profundos aguentam enquanto outros mais rasos trabalham ao lado. Se quase todos os núcleos estiverem ocupados e justamente os rasos estiverem ociosos, erros são possíveis; por si só isso é raro, mas prender um programa a uma parte dos núcleos pode provocar. Rigoroso: aguenta com qualquer conjunto de núcleos ocupados, mas é claramente mais raso; como funciona está descrito abaixo.\n\nA verificação da curva de fábrica. Antes de ajustar o conjunto inteiro (no modo diário depois das bordas, no rigoroso logo no início) todos os núcleos vão para 0 e recebem carga ao mesmo tempo: ociosidade, carga que começa em trancos e carga contínua, cerca de um minuto e meio. Se passar, o ajuste continua. Se não, com a curva de fábrica o notebook não aguenta essa carga na potência máxima, e a curva não tem nada a ver com isso. Então o pico de potência é reduzido durante o ajuste até o limite de curto prazo + 10 W e a verificação se repete. Se passar, a curva é ajustada nesse pico, e o nome do resultado e o registro do ajuste dizem isso: no “Desempenho” com o pico completo essa curva não foi testada, então ali é melhor a curva de fábrica ou “Personalizado” com o mesmo pico. Se não passar de novo, o ajuste para: neste notebook não dá para encontrar uma curva segura; atualizar a BIOS ou ajustar à mão pode ajudar.\n\nO modo rigoroso. Os núcleos de um processador compartilham uma só tensão e sob carga influenciam uns aos outros: um núcleo raso carregado eleva a tensão para os demais, e um profundo se apoia nela, mas não de graça. Por isso cada passo é verificado por uma cadeia de cargas. Todos os núcleos começam em −6 e descem juntos, de 3 em 3. Em cada passo primeiro são carregados todos os núcleos: ocioso, inícios de carga em rajadas, 40 segundos de carga contínua. Um núcleo em que a carga ou o WHEA mostrou um erro volta ao último valor aprovado e não desce mais, mas continua participando da carga em todos os núcleos. Depois os mesmos valores são verificados sem os núcleos parados: sem o mais raso, sem dois, sem quatro e, por fim, só naqueles que ainda descem. Isso mostra se os núcleos profundos aguentam sozinhos, sem apoio. Um passo só conta quando toda a cadeia passou. Se uma falha não aponta ninguém (uma reinicialização), todos os núcleos que ainda desciam assumem o último valor aprovado e a descida termina. O ajuste não desce além de −45.\n\nA verificação final. Todo o conjunto: ocioso, início de carga, tempestade de rajadas, um segundo plano leve como um vídeo no navegador em cada chiplet, carga em todos os núcleos, no modo rigoroso também carga sem os núcleos mais rasos (sem 1, 2, 4, 8 e 12 de 16) e cada núcleo por vez (carga, degraus de frequência, despertares). Um núcleo apontado recebe +3. Depois de uma falha sob carga que não aponta ninguém, recebem +3 os núcleos do nível mais fundo. A parte é repetida. Ao conjunto que passou é somada uma margem de +3.\n\nA verificação completa é opcional, pelo botão “Verificar a curva atual”: rodadas longas na predefinição ativa (um chiplet ocioso e o outro sob carga, 25 minutos cada; todos os núcleos 25 minutos; tempestade 20 minutos; o segundo plano 12 minutos cada; degraus de frequência em todos os núcleos 10 minutos). Ela não ajusta nada e, se encontrar um núcleo fraco, sobe-o em +3. Pode ser executada a qualquer momento, por exemplo à noite.\n\nA carga pesada é o Prime95 ou o Red Tune Test, escolhida na página Componentes. O Red Tune Test vem embutido no programa: cada núcleo executa cálculos que se verificam sozinhos: elevar números grandes ao quadrado por meio de uma transformada de Fourier no limite da precisão, somas pelas unidades FMA, passagens pelo cache do núcleo e mudanças bruscas de trabalho leve para pesado. Qualquer resultado errado é um erro do núcleo, e fica visível qual.\n\nUma falha é um erro WHEA (um erro de hardware do processador no log do Windows), um erro da carga ou uma reinicialização. Os erros WHEA 47 dos blocos próprios de um núcleo também contam, embora o Windows os rotule como “memória”. Depois de uma reinicialização o ajuste continua sozinho 45 segundos após o login, e por isso o programa ativa a própria inicialização automática; a janela dele então abre direto nesta aba.\n\nSe o notebook travar. De vez em quando um valor fundo demais não reinicia o notebook, e sim o deixa parado: a tela fica congelada e nada acontece por mais de alguns minutos. Ele não sai disso sozinho: desligue-o segurando o botão liga/desliga e ligue-o de novo; o ajuste continuará.\n\nO teto de frequência. Durante todo o ajuste o programa retira o teto de frequência do Windows (“Frequência máxima do processador” do esquema de energia em vigor), para que os núcleos sejam verificados até o boost completo; nos degraus de frequência e sob a carga de segundo plano ele mesmo move o teto. O valor anterior é gravado em disco e restaurado quando o ajuste é interrompido, e, após uma reinicialização, na próxima abertura do programa.\n\nA caixa-preta. A cada 2 segundos o programa grava em disco o quanto cada núcleo está ocupado, sua frequência e sua tensão. Depois de uma reinicialização sem desligamento ela mostra quais núcleos estavam trabalhando no último momento, e o autoajuste registra isso no seu log.\n\nCondições. Ajuste nas condições mais amplas em que o notebook trabalha: a predefinição de energia “00 Ajuste” serve para isso: tudo como no modo “Desempenho” de fábrica deste notebook, temperaturas de no máximo 90 °C, ventoinhas do firmware, curva de fábrica e gráficos de fábrica, e um plano do Windows em que os núcleos podem dormir. Os valores são definidos pelo Red Tune e não podem ser alterados: assim cada ajuste acontece nas mesmas condições. Durante o ajuste, o programa ativa sozinho o modo Personalizado com esta predefinição e depois volta ao modo anterior.\n\nDurante o ajuste. O modo de energia, os limites, a curva e os gráficos não mudam no Red Tune: as páginas “Energia”, “Curva” e “Gráficos” ficam cinza, e no Início e no minipainel não dá para escolher o modo. O Fn+Q é tratado pelo próprio firmware e não pode ser bloqueado, por isso uma troca de modo interrompe o ajuste: ele funciona em um só modo de energia, senão os valores sairiam errados. O último teste não conta, e uma janela pergunta se deve continuar do mesmo ponto; depois do ajuste volta o modo escolhido pela tecla.\n\nO resultado é salvo como uma nova predefinição de curva; aplicá-la fica por sua conta.
+w	8cbc56c7	Para a placa: só “Aplicar”
+w	080f176b	Criado pelo autoajuste: a curva só é usada com estes limites. Para mais potência, escolha outra predefinição
+w	f3506432	Como em Desempenho
+w	93bbc6dc	Próprios
+w	75e5e685	Como em um modo  ▾
+w	03805df0	Potência para o ajuste
+w	66a9c02f	A curva é só para estes limites
+w	23e81fea	A curva serve para qualquer potência
 f	7cb355d8	Sua pasta Temp: arquivos com mais de 
 f	c911db3c	 : arquivos com mais de 
 f	4f398e09	NVAPI: função inexistente 
@@ -2554,7 +2562,7 @@ f	88812145	graves
 f	ce69b975	médios
 f	2bdce97f	agudos
 f	ec89ecf0	“00 Ajuste” só é ativado durante o autoajuste
-f	be6264a8	Verificação completa da predefinição ativa, não ajusta nada
+f	2a7168e3	Testa o preset ativo; o núcleo que falha sobe 3
 f	a8a0335d	Autoajuste em andamento: o modo, os limites, a curva e os gráficos não mudam até terminar ou ser pausado
 f	0d85d456	O modo de energia mudou para “
 f	8860b38e	”. O autoajuste funciona em um só modo de energia, “Personalizado” com “00 Ajuste”; senão os valores sairiam errados. Por isso o ajuste foi interrompido e o último teste não conta.\n\nContinuar do mesmo ponto? O Red Tune vai ativar de novo “Personalizado” com “00 Ajuste”, e o modo “
@@ -2578,3 +2586,16 @@ f	570aca4d	A curva de fábrica não aguenta a carga em todos os núcleos (
 f	6834b53f	), aqui não dá para reduzir o pico de potência: o ajuste segue como antes
 f	e70a7ec4	curva de fábrica, carga em todos os núcleos, pico de 
 f	261e5be7	curva de fábrica, carga em todos os núcleos, pico completo
+f	a614d264	» aplicada e salva
+f	e5efe5b7	 · para a placa: “Aplicar”
+f	6617610a	» excluída
+f	cda3434b	Autoajuste concluído: predefinição de energia “
+f	f49c8f93	” com a curva “
+f	095e8952	” (Energia → Personalizado)
+f	f0821dc8	A curva foi ajustada para “
+f	1ac96a8f	”, aqui fica a de fábrica
+f	c376d88f	Com seus próprios limites 
+f	f6cd31e5	a curva será só para eles; o resultado é uma predefinição de energia com estes limites.
+f	b222894f	Personalizado ativado com “
+f	c5dcd74d	” e sua curva
+f	12f81982	 · predefinição de energia «

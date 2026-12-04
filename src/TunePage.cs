@@ -80,7 +80,7 @@ namespace RedTune
             controlRow = Row("Запуск", "Подбор с нуля: фаза 1, потом фаза 2", startBtn);
             // 16.11: phases 2-3 again from the set phase 1 found, without the 15 hours of phase 1
             redoRow = Row("Повтор фаз 2–3", "", redoBtn); redoRow.Visible = false;
-            Row("Полная проверка", "Полная проверка активного пресета, ничего не подбирает" + " (" + Hours(p3) + ")", checkBtn);
+            Row("Полная проверка", "Проверяет активный пресет; ядро, которое не держит, поднимает на 3" + " (" + Hours(p3) + ")", checkBtn);
             progress = Add(new TextCard("")); progress.Mono = true; progress.Visible = false;
             Add(new Row("Ход тюнинга", null, pauseBtn, resetBtn) { Visible = false }, 8).Name = "runRow";
             resultRow = Row("Результат", "", applyBtn); resultRow.Visible = false;

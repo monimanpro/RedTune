@@ -354,6 +354,7 @@ namespace RedTune
                 apply.Enabled = s.Expert; undo.Enabled = true;
                 if (s.Expert) bar.SetStatus("Пресет «" + p.Name + "» открыт, не применён");
             }
+            ShowSave();
         }
 
         void StepBack() { if (back.Count == 0 || curve == null) return; forward.Add(Take()); var p = back[back.Count - 1]; back.RemoveAt(back.Count - 1); Put(p); ShowHistory(); }
@@ -378,7 +379,7 @@ namespace RedTune
         readonly Slider memory = new Slider(-1000, 3000, 0, "МГц") { ResetTo = 0, Width = Theme.S(330), WarpToKnob = true };
         readonly FlatButton cut = new FlatButton("Срезать выше"), minus = new FlatButton("−15"), plus = new FlatButton("+15");
         readonly DropButton presetBtn = new DropButton();
-        readonly FlatButton saveBtn = new FlatButton("Сохранить как…"), delBtn = new FlatButton("Удалить");
+        readonly FlatButton saveBtn = new FlatButton("Сохранить"), saveAsBtn = new FlatButton("Сохранить как…"), delBtn = new FlatButton("Удалить");
         readonly Toggle onStart = new Toggle();
         // 23.11: «Держать частоты под нагрузкой» (GpuDrs), a part of the preset like the memory clock; holdOnCard = what the
         // driver has (null: its profiles cannot be read, the row is hidden), holdShown = the value before the change in hand
@@ -440,7 +441,7 @@ namespace RedTune
             GpuStore.Load();
             if (GpuModeRow.Available) GpuModeRow.Add(this);
             // 23.11 (the user): the presets right after the graphics mode, above the overclocking; still an expert part (added to oc below)
-            var presetBlock = new Control[] { Section("Пресеты"), presetRow = Row("Пресет", "", presetBtn, saveBtn, delBtn),
+            var presetBlock = new Control[] { Section("Пресеты"), presetRow = Row("Пресет", "", presetBtn, saveAsBtn, delBtn),
                 Row("Применять автоматически", "При запуске и после сна: если драйвер забыл пресет, Red Tune поставит его снова", onStart) };
             Section("Разгон");
             expertHint = Row("Разгон видеокарты", "Кривая частоты и пресеты — в экспертных функциях: Настройки → Основное");
@@ -512,11 +513,13 @@ namespace RedTune
             };
             memory.Changed += (o, e) => { if (!loading) { Remember("memory"); memShown = memory.Value; } ShowMemory(); if (!loading) Edited(); };
             presetBtn.Changed += (o, e) => LoadPreset(presetBtn.Index);
-            saveBtn.Click += (o, e) => SaveAs();
+            saveBtn.Click += (o, e) => Save();
+            saveAsBtn.Click += (o, e) => SaveAs();
             delBtn.Click += (o, e) => Delete();
             onStart.Set(GpuStore.ApplyOnStart);
             onStart.CheckedChanged += (o, e) => { GpuStore.ApplyOnStart = onStart.Checked; GpuStore.Save(); };
-            Footer = bar = new FooterBar(undo, reset, apply);
+            // 04.12 (the user): «Сохранить» stands by «Применить» — grey writes the preset, red writes the preset and the card
+            Footer = bar = new FooterBar(undo, reset, saveBtn, apply);
             apply.Click += (o, e) => Apply();
             reset.Click += (o, e) => Factory();
             undo.Click += (o, e) => { if (curve != null) Show(curve, lastMem); };
@@ -570,7 +573,7 @@ namespace RedTune
             if (c == null)
             {
                 head.SetSub("Нет доступа к кривой: " + (Gpu.Error ?? "драйвер не ответил"));
-                graph.Enabled = false; apply.Enabled = reset.Enabled = false;
+                graph.Enabled = false; apply.Enabled = reset.Enabled = saveBtn.Enabled = false;
                 loading = false; Relayout(); return;
             }
             GpuStore.KeepStock(c);
@@ -773,6 +776,7 @@ namespace RedTune
             apply.Enabled = s.Expert && curve != null && !same;
             undo.Enabled = curve != null && !same;
             bar.SetStatus(same && s.Expert ? "Как сейчас на видеокарте" : "Изменено, не применено");
+            ShowSave();
         }
 
         // the editor holds exactly the curve and the memory clock the card reported
@@ -826,8 +830,10 @@ namespace RedTune
             bool? holdWant = holdOnCard != null ? hold.Checked : (bool?)null;
             int? voltWant = voltOnCard != null ? volt.Value : (int?)null;
             int[] dvWant = dvOnCard != null ? DvValues() : null;
-            // an opened preset, unchanged: this is the preset going to the card
-            string name = pickedClean ? picked : null;
+            // 04.12 (the user: «оно должно работать ровно так, как написано» — «запись — «Применить»», «сдвиги пишутся по
+            // «Применить» … и сохраняются в пресет»): an opened preset gets what goes to the card, changed or not;
+            // what could not be read from the card (memory, domains, voltages) keeps the preset's own value
+            string name = picked;
             apply.Enabled = false; bar.SetStatus("Применяю…");
             Task.Run(() =>
             {
@@ -841,8 +847,20 @@ namespace RedTune
                     BeginInvoke((Action)(() =>
                     {
                         if (e != null) { bar.SetStatus("Не удалось: " + e); apply.Enabled = true; return; }
-                        if (name != null) { GpuStore.Active = name; GpuStore.Save(); }
-                        afterReload = done ?? (name != null ? "Пресет «" + name + "» применён" : "Применено"); undo.Enabled = false; Reload();
+                        var p = name != null ? GpuStore.Presets.FirstOrDefault(x => x.Name == name) : null;
+                        if (p != null)
+                        {
+                            p.Delta = (int[])d.Clone();
+                            if (memory.Enabled) p.Memory = mem;
+                            if (dom != null) p.Domain = (int[])dom.Clone();
+                            if (holdWant != null) p.Hold = holdWant.Value;
+                            if (voltWant != null) p.Volt = voltWant.Value;
+                            if (dvWant != null) p.VoltDom = (int[])dvWant.Clone();
+                            GpuStore.Active = name; GpuStore.Save();
+                            pickedClean = true;
+                            Store.Log("видеокарта: пресет «" + name + "» применён и сохранён: память " + p.Memory + ", XBAR/SYS/Video " + string.Join(",", p.Domain) + ", напряжение " + p.Volt);
+                        }
+                        afterReload = done ?? (p != null ? "Пресет «" + name + "» применён и сохранён" : "Применено"); undo.Enabled = false; Reload();
                     }));
                 }
                 catch { }
@@ -873,8 +891,16 @@ namespace RedTune
         {
             var names = GpuStore.Presets.Select(p => p.Name).ToArray();
             presetBtn.Set(names.Length > 0 ? names : new[] { "—" }, names.Length > 0 ? Array.IndexOf(names, picked ?? GpuStore.Active) : 0);
-            presetRow.SetSub(names.Length == 0 ? L.T("Пресетов пока нет: настройте кривую и сохраните") : L.T("Только открывается · запись — «Применить»"));
+            presetRow.SetSub(names.Length == 0 ? L.T("Пресетов пока нет: настройте кривую и сохраните") : L.T("На карту — только «Применить»"));
             delBtn.Enabled = names.Length > 0;
+            ShowSave();
+        }
+
+        // «Сохранить» is lit while the editor differs from the preset shown in the list (with no preset at all it asks a name)
+        void ShowSave()
+        {
+            var p = GpuStore.Presets.FirstOrDefault(x => x.Name == (picked ?? GpuStore.Active));
+            saveBtn.Enabled = curve != null && (p == null || !Holds(p));
         }
 
         void LoadPreset(int i)
@@ -901,6 +927,7 @@ namespace RedTune
             shift.Value = 0; shiftShown = 0; memShown = memory.Enabled ? memory.Value : 0;
             loading = false;
             graph.Invalidate(); Edited(); ShowShift();
+            ShowMemory(); // 04.12: the line under the memory slider follows the opened preset too (it kept the last one)
             AtPreset(p);
         }
 
@@ -915,15 +942,34 @@ namespace RedTune
             name = name.Trim();
             var p = GpuStore.Presets.FirstOrDefault(x => x.Name == name);
             if (p == null) GpuStore.Presets.Add(p = new GpuPreset { Name = name });
-            p.Delta = Deltas(); p.Memory = memory.Enabled ? memory.Value : 0;
-            p.Domain = domOnCard != null ? DomValues() : new int[3];
-            p.Hold = holdOnCard != null && hold.Checked;
-            p.Volt = voltOnCard != null ? volt.Value : 0;
-            p.VoltDom = dvOnCard != null ? DvValues() : new int[3];
-            GpuStore.Active = name; GpuStore.Save();
-            picked = name; pickedClean = true; // the editor holds exactly this preset now
+            WriteInto(p);
+        }
+
+        // 04.12 (the user: «а где сохранить, просто сохранить?»): the editor goes into the preset shown in the list, no
+        // questions; nothing goes to the card
+        void Save()
+        {
+            if (curve == null) return;
+            var p = GpuStore.Presets.FirstOrDefault(x => x.Name == (picked ?? GpuStore.Active));
+            if (p == null) { SaveAs(); return; }
+            WriteInto(p);
+        }
+
+        // 04.12: saving only saves: the card and the active preset (the one applied at start) change with «Применить»
+        // alone (save-as made the saved preset active while the card ran another one)
+        void WriteInto(GpuPreset p)
+        {
+            // 04.12: what could not be read from the card stays as the preset had it (it wrote zeros over it before)
+            p.Delta = Deltas();
+            if (memory.Enabled) p.Memory = memory.Value;
+            if (domOnCard != null) p.Domain = DomValues();
+            if (holdOnCard != null) p.Hold = hold.Checked;
+            if (voltOnCard != null) p.Volt = volt.Value;
+            if (dvOnCard != null) p.VoltDom = DvValues();
+            GpuStore.Save();
+            picked = p.Name; pickedClean = true; // the editor holds exactly this preset now
             FillPresets();
-            bar.SetStatus("Пресет «" + name + "» сохранён");
+            bar.SetStatus("Пресет «" + p.Name + "» сохранён" + (apply.Enabled ? " · на карту — «Применить»" : ""));
         }
 
         void Delete()
@@ -937,6 +983,9 @@ namespace RedTune
             GpuStore.Save();
             picked = null; pickedClean = false;
             FillPresets();
+            // 04.12: the deleted preset's values stayed in the editor (red «Применить», «Пресет «…» открыт») under a list that
+            // shows the active one; what is on the card is on screen again, like after «Применить»
+            afterReload = "Пресет «" + p.Name + "» удалён"; Reload();
         }
     }
 }

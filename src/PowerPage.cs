@@ -188,7 +188,9 @@ namespace RedTune
             Row("Dynamic Boost", "Добавка к видеокарте по загрузке процессора", gpuBoost);
             Row("Настраиваемый TGP", "Мощность видеокарты сверх базовой", gpuTgp);
             gpuTemp = SliderRow("Ограничение температуры ГП", "Выше — видеокарта сбрасывает частоту", Limits.GpuTemp, "°C");
-            gpuTotal = SliderRow("Общая целевая мощность процессора от сети", "Порог, с которого мощность перераспределяется на видеокарту", Limits.GpuTotal, "W");
+            gpuTotal = SliderRow("Общий бюджет ЦП + ГП (Dynamic Boost)", "Сверх базового: в этих пределах мощность уходит с процессора на видеокарту", Limits.GpuTotal, "W");
+            // 04.12: firmware GPUTotalProcessingPowerTargetOnAcOffsetFromBaseline — the CPU + GPU budget of Dynamic Boost above
+            // the baseline, not the processor's power (it was called «Общая целевая мощность процессора от сети»)
             Row("Dynamic Boost ГП на ЦП", "Сколько видеокарта может забрать у процессора", gpuToCpu);
             if (Asus) for (int k = gpuFrom; k < Controls.Count; k++) Want(Controls[k], false); // Lenovo's graphics limits
 
@@ -907,6 +909,9 @@ namespace RedTune
             var items = new[] { "Не менять" }.Concat(curveNames).ToArray();
             for (int i = 0; i < 3; i++)
                 modeCurves[i].Set(items, CurveIndex(i == 0 ? power.Data.CurveQuiet : i == 1 ? power.Data.CurveBalance : power.Data.CurvePerformance));
+            // 04.12: the curve was renamed on «Кривая» while the editor held a copy with its old name: the preset itself has the
+            // new one (PowerService.RenameCurve), the editor takes it instead of losing the curve
+            if (edit != null && selected != null && !string.IsNullOrEmpty(edit.Curve) && !curveNames.Contains(edit.Curve) && curveNames.Contains(selected.Curve)) edit.Curve = selected.Curve;
             if (edit != null) curveBtn.Set(items, CurveIndex(edit.Curve));
         }
 
@@ -1171,6 +1176,9 @@ namespace RedTune
             curveBtn.Set(new[] { "Не менять" }.Concat(curveNames).ToArray(), CurveIndex(edit.Curve));
             if (Hw.Nvidia) ShowGpuPreset(new[] { "Не менять" }.Concat(gpuNames).ToArray());
             presetBtn.Text = p.Name + "  ▾";
+            // 04.12: in a preset of the auto-tune the CPU temperature may only go down from the 90 °C the run allowed
+            cpuTemp.SetRange(Limits.CpuTemp[0], p.Locked ? Math.Min(Limits.CpuTemp[1], PowerService.TuneTempCap) : Limits.CpuTemp[1]);
+            cpuTemp.Value = edit.CpuTemp;
             loading = false;
             FollowCfg();
             ShowTuneRow();
@@ -1186,11 +1194,21 @@ namespace RedTune
         {
             // 04.12: a preset the auto-tune made with the user's own limits is locked too (its curve was tuned with them)
             bool tune = selected != null && (selected.Name == PowerService.TuneName || selected.Locked);
+            // 04.12 (the user: «да, сделай»): in a preset of the auto-tune only what the curve was tuned with is locked; the
+            // Windows plan and the graphics preset stay free (the run's plan «Тюнинг» is the hardest, the card does not
+            // touch the processor's curve), so it can be the user's game preset
+            bool own = tune && selected.Name != PowerService.TuneName;
             foreach (var c in new Control[] { cpuLong, cpuShort, cpuPeak, cpuCross, cpuTemp, gpuTemp, gpuTotal, gpuBoost, gpuTgp, gpuToCpu,
                                               fanOn, fanKind, fanMax, ocOn, pboScalar, pboBoost, planBtn, curveBtn, gpuPresetBtn })
             {
+                // 04.12 (the user): the fans and the CPU temperature free too — louder fans and a lower limit only make it
+                // cooler; the temperature slider ends at 90 °C there (ShowEdit), so it never goes above what the run allowed
+                // 04.12 (the user: «разблокируй»): the graphics power rows too — the processor stays within its locked limits
+                // whatever the card gets, so they do not touch what the curve was tuned with
+                bool gpuRow = c == gpuTemp || c == gpuTotal || c == gpuBoost || c == gpuTgp || c == gpuToCpu;
+                bool lockIt = tune && !(own && (gpuRow || c == planBtn || c == gpuPresetBtn || c == fanOn || c == fanKind || c == fanMax || c == cpuTemp));
                 var r = c.Parent;
-                if (r != null && r != this && r.Enabled == tune) r.Enabled = !tune;
+                if (r != null && r != this && r.Enabled == lockIt) r.Enabled = !lockIt;
             }
             if (resetBtn.Enabled == tune) resetBtn.Enabled = !tune;
         }
@@ -1198,7 +1216,24 @@ namespace RedTune
         void Collect()
         {
             // the tuning preset is not edited: what it holds is what the editor holds
-            if (selected != null && (selected.Name == PowerService.TuneName || selected.Locked)) { edit = selected.Clone(); return; }
+            if (selected != null && selected.Name == PowerService.TuneName) { edit = selected.Clone(); return; }
+            if (selected != null && selected.Locked)
+            {
+                // the plan, the graphics preset and power, the fans and a lower CPU temperature are the user's (LockTune); the limits
+                // the curve was tuned with come back from the preset
+                CollectAll();
+                var t = selected;
+                edit.CpuLong = t.CpuLong; edit.CpuShort = t.CpuShort; edit.CpuPeak = t.CpuPeak; edit.CpuCross = t.CpuCross;
+                edit.CpuTemp = Math.Min(PowerService.TuneTempCap, edit.CpuTemp);
+                edit.OcOn = t.OcOn; edit.PboScalar = t.PboScalar; edit.PboBoost = t.PboBoost; edit.Curve = t.Curve; edit.Locked = true;
+                return;
+            }
+            CollectAll();
+        }
+
+        // every value of the editor into edit
+        void CollectAll()
+        {
             edit.CpuLong = cpuLong.Value; edit.CpuShort = cpuShort.Value; edit.CpuPeak = cpuPeak.Value; edit.CpuCross = cpuCross.Value; edit.CpuTemp = cpuTemp.Value;
             edit.GpuTemp = gpuTemp.Value; edit.GpuTotal = gpuTotal.Value;
             edit.GpuBoost = Limits.GpuBoostSteps[Math.Max(0, gpuBoost.Index)];
@@ -1366,7 +1401,9 @@ namespace RedTune
             if (NameTaken(name)) { Msg.Show(FindForm(), "Такое название уже есть", "Red Tune"); return; }
             if (power.Data.Active == selected.Name) power.Data.Active = name;
             selected.Name = name; power.Save();
+            followed = power.Data.Active; // the same preset under its new name: nothing to follow
             Select(selected);
+            power.ListChanged();
         }
 
         void Delete()
@@ -1377,6 +1414,7 @@ namespace RedTune
             if (power.Data.Active == selected.Name) power.Data.Active = PowerService.FirstOther(power.Data);
             power.Save();
             Select(power.Active);
+            power.ListChanged();
         }
 
         class FanCard : Painted

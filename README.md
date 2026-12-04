@@ -1,4 +1,4 @@
-<h1 align="center">Red Tune</h1>
+﻿<h1 align="center">Red Tune</h1>
 
 <p align="center">
   <b>One control panel for AMD Ryzen laptops.</b><br>
@@ -46,7 +46,7 @@ Presets of your own power mode, each holding everything below, with step back an
 ### Curve
 The Curve Optimizer value of every core, on any number of cores and chiplets: sliders, presets, history, and «Bring the chosen curve back»: at Windows start, after sleep and on a power source change Red Tune reads the cores and writes the curve again only if it was lost.
 
-- **Auto-tune** finds values by itself. It loads the cores (its own load written for this, or Prime95 if you point to it), watches the hardware error records Windows keeps, steps back from the values that fail and leaves a margin. Two modes: *daily* (deeper, a value per core) and *strict* (holds whatever set of cores is busy, noticeably shallower). A run survives restarts: after a crash it goes on from where it stopped. For the run it switches to the «Custom» mode with the preset «00 Tuning» (everything as in the laptop's factory «Performance» mode, temperatures no higher than 90 °C, the firmware's fans, the factory curve and graphics card, and a Windows plan of its own; Red Tune sets these values and they cannot be edited), and puts back what stood before when it stops. Before the whole set is tuned it checks the factory curve under load on all cores; when even that fails at the full power peak, the peak is lowered to the short-term limit + 10 W for the run and the result says at which peak the curve was tested. While a run goes on, the power mode, limits, curve and graphics card cannot be changed in Red Tune; a change of mode with Fn+Q (the firmware's own key) stops the run, and Red Tune asks whether to go on from the same place.
+- **Auto-tune** finds values by itself. It loads the cores (its own load written for this, or Prime95 if you point to it), watches the hardware error records Windows keeps, steps back from the values that fail and leaves a margin. Two modes: *daily* (deeper, a value per core) and *strict* (holds whatever set of cores is busy, noticeably shallower). A run survives restarts: after a crash it goes on from where it stopped. For the run it switches to the «Custom» mode with the preset «00 Tuning» (everything as in the laptop's factory «Performance» mode, temperatures no higher than 90 °C, the firmware's fans, the factory curve and graphics card, and a Windows plan of its own; Red Tune sets these values and they cannot be edited), and puts back what stood before when it stops. Before the whole set is tuned it checks the factory curve under load on all cores; when even that fails at the full power peak, the peak is lowered to the short-term limit + 10 W for the run and the result says at which peak the curve was tested. While a run goes on, the power mode, limits, curve and graphics card cannot be changed in Red Tune; a change of mode with Fn+Q (the firmware's own key) stops the run, and Red Tune asks whether to go on from the same place. «Power for the tune» can also take your own processor limits (no higher than «Performance»): the curve is then found for them, and the result is a locked power preset with these limits and this curve, where only the Windows plan, the graphics preset and power, the fans and a lower processor temperature can be changed.
 - **Watchdog** reads the processor's corrected-error records once a minute and advises which core to raise; it never writes without your button.
 
 <table>
@@ -57,7 +57,7 @@ The Curve Optimizer value of every core, on any number of cores and chiplets: sl
 </table>
 
 ### Graphics card (NVIDIA)
-The card's voltage/clock curve as points you drag, a memory clock offset, presets, step back and forward (Ctrl+Z / Ctrl+Y), and automatic apply with a power preset or, with «Apply automatically», at start and after sleep when the driver forgot it.
+The card's voltage/clock curve as points you drag, a memory clock offset, presets («Save» writes the opened preset, «Apply» writes the card and the preset), step back and forward (Ctrl+Z / Ctrl+Y), and automatic apply with a power preset or, with «Apply automatically», at start and after sleep when the driver forgot it.
 - **Voltage offset** of the core: the graph shows the curve moved by it against the factory line.
 - **Clock domains** — the XBAR, SYS and Video curves with their live clocks, a clock offset and a voltage offset for each.
 - **Hold clocks under load** — the driver's «prefer maximum performance» mode, so the card stays in its top memory state instead of dropping to a lower one mid-game.

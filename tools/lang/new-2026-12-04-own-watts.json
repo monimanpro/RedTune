@@ -1,0 +1,191 @@
+{
+ "w8cbc56c7": {
+  "es": "A la tarjeta: solo “Aplicar”",
+  "pt": "Para a placa: só “Aplicar”",
+  "zh": "写入显卡：仅限“应用”",
+  "ko": "카드에 기록: “적용”만",
+  "th": "เขียนลงการ์ด: เฉพาะ “ใช้”",
+  "vi": "Ghi vào card: chỉ bằng “Áp dụng”",
+  "id": "Ke kartu: hanya “Terapkan”"
+ },
+ "w080f176b": {
+  "es": "Creado por el autoajuste: su curva solo se usa con estos límites. Para más potencia, elige otro preajuste",
+  "pt": "Criado pelo autoajuste: a curva só é usada com estes limites. Para mais potência, escolha outra predefinição",
+  "zh": "由自动调校生成：其曲线只在这些限制下使用。需要更高功率请选择其他预设",
+  "ko": "자동 튜닝이 만든 프리셋: 이 곡선은 이 제한에서만 사용됩니다. 더 높은 전력은 다른 프리셋을 선택하세요",
+  "th": "สร้างโดยการปรับอัตโนมัติ: เคิร์ฟของมันใช้กับขีดจำกัดเหล่านี้เท่านั้น หากต้องการพลังงานมากขึ้นให้เลือกพรีเซ็ตอื่น",
+  "vi": "Do tự tinh chỉnh tạo: đường cong chỉ dùng với các giới hạn này. Muốn công suất cao hơn, hãy chọn preset khác",
+  "id": "Dibuat oleh tala otomatis: kurvanya hanya dipakai dengan batas ini. Untuk daya lebih besar, pilih preset lain"
+ },
+ "wf3506432": {
+  "es": "Como en Rendimiento",
+  "pt": "Como em Desempenho",
+  "zh": "同性能模式",
+  "ko": "성능과 동일",
+  "th": "เหมือนประสิทธิภาพ",
+  "vi": "Như Hiệu năng",
+  "id": "Seperti Performa"
+ },
+ "w93bbc6dc": {
+  "es": "Propios",
+  "pt": "Próprios",
+  "zh": "自定",
+  "ko": "직접",
+  "th": "กำหนดเอง",
+  "vi": "Tự đặt",
+  "id": "Sendiri"
+ },
+ "w75e5e685": {
+  "es": "Como en un modo  ▾",
+  "pt": "Como em um modo  ▾",
+  "zh": "同某个模式  ▾",
+  "ko": "모드와 동일  ▾",
+  "th": "เหมือนโหมด  ▾",
+  "vi": "Như một chế độ  ▾",
+  "id": "Seperti mode  ▾"
+ },
+ "w03805df0": {
+  "es": "Potencia para el ajuste",
+  "pt": "Potência para o ajuste",
+  "zh": "调校时的功率",
+  "ko": "튜닝 전력",
+  "th": "พลังงานสำหรับการปรับ",
+  "vi": "Công suất khi tinh chỉnh",
+  "id": "Daya untuk penalaan"
+ },
+ "w66a9c02f": {
+  "es": "La curva es solo para estos límites",
+  "pt": "A curva é só para estes limites",
+  "zh": "曲线仅适用于这些限制",
+  "ko": "곡선은 이 제한에서만 사용됩니다",
+  "th": "เคิร์ฟใช้กับขีดจำกัดเหล่านี้เท่านั้น",
+  "vi": "Đường cong chỉ dành cho các giới hạn này",
+  "id": "Kurva hanya untuk batas ini"
+ },
+ "w23e81fea": {
+  "es": "La curva sirve para cualquier potencia",
+  "pt": "A curva serve para qualquer potência",
+  "zh": "曲线适用于任何功率",
+  "ko": "곡선은 모든 전력에서 사용됩니다",
+  "th": "เคิร์ฟใช้ได้กับทุกระดับพลังงาน",
+  "vi": "Đường cong dùng được ở mọi công suất",
+  "id": "Kurva berlaku untuk daya berapa pun"
+ },
+ "fa614d264": {
+  "es": "» aplicado y guardado",
+  "pt": "» aplicada e salva",
+  "zh": "»已应用并保存",
+  "ko": "» 적용 및 저장됨",
+  "th": "» ใช้และบันทึกแล้ว",
+  "vi": "» đã áp dụng và lưu",
+  "id": "» diterapkan dan disimpan"
+ },
+ "fe5efe5b7": {
+  "es": " · a la tarjeta: “Aplicar”",
+  "pt": " · para a placa: “Aplicar”",
+  "zh": " · 写入显卡：“应用”",
+  "ko": " · 카드에 기록: “적용”",
+  "th": " · เขียนลงการ์ด: “ใช้”",
+  "vi": " · ghi vào card: “Áp dụng”",
+  "id": " · ke kartu: “Terapkan”"
+ },
+ "f6617610a": {
+  "es": "» eliminado",
+  "pt": "» excluída",
+  "zh": "»已删除",
+  "ko": "» 삭제됨",
+  "th": "» ลบแล้ว",
+  "vi": "» đã xóa",
+  "id": "» dihapus"
+ },
+ "fcda3434b": {
+  "es": "Autoajuste terminado: preajuste de energía “",
+  "pt": "Autoajuste concluído: predefinição de energia “",
+  "zh": "自动调校完成：电源预设“",
+  "ko": "자동 튜닝 완료: 전원 프리셋 “",
+  "th": "ปรับอัตโนมัติเสร็จแล้ว: พรีเซ็ตพลังงาน “",
+  "vi": "Tự tinh chỉnh xong: preset nguồn “",
+  "id": "Tala otomatis selesai: preset daya “"
+ },
+ "ff49c8f93": {
+  "es": "” con la curva “",
+  "pt": "” com a curva “",
+  "zh": "”，曲线“",
+  "ko": "”, 곡선 “",
+  "th": "” พร้อมเคิร์ฟ “",
+  "vi": "” với đường cong “",
+  "id": "” dengan kurva “"
+ },
+ "f095e8952": {
+  "es": "” (Energía → Personalizado)",
+  "pt": "” (Energia → Personalizado)",
+  "zh": "”（电源 → 自定义）",
+  "ko": "” (전원 → 사용자)",
+  "th": "” (พลังงาน → กำหนดเอง)",
+  "vi": "” (Nguồn → Tùy chỉnh)",
+  "id": "” (Daya → Kustom)"
+ },
+ "ff0821dc8": {
+  "es": "La curva se ajustó para “",
+  "pt": "A curva foi ajustada para “",
+  "zh": "该曲线是为“",
+  "ko": "이 곡선은 “",
+  "th": "เคิร์ฟนี้ปรับไว้สำหรับ “",
+  "vi": "Đường cong được tinh chỉnh cho “",
+  "id": "Kurva ini ditala untuk “"
+ },
+ "f1ac96a8f": {
+  "es": "”, aquí se usa la de fábrica",
+  "pt": "”, aqui fica a de fábrica",
+  "zh": "”调校的，这里使用出厂曲线",
+  "ko": "”용으로 튜닝되었습니다. 여기서는 공장 기본값을 씁니다",
+  "th": "” ที่นี่ใช้ค่าจากโรงงาน",
+  "vi": "”, ở đây dùng mặc định nhà máy",
+  "id": "”, di sini dipakai bawaan pabrik"
+ },
+ "fc376d88f": {
+  "es": "Con tus propios límites ",
+  "pt": "Com seus próprios limites ",
+  "zh": "使用自己的限制 ",
+  "ko": "직접 정한 제한 ",
+  "th": "ด้วยขีดจำกัดของคุณเอง ",
+  "vi": "Với giới hạn tự đặt ",
+  "id": "Dengan batas sendiri "
+ },
+ "ff6cd31e5": {
+  "es": "la curva será solo para ellos; el resultado es un preajuste de energía con estos límites.",
+  "pt": "a curva será só para eles; o resultado é uma predefinição de energia com estes limites.",
+  "zh": "曲线只适用于这些限制，结果是带这些限制的电源预设。",
+  "ko": "곡선은 이 제한에서만 쓰이며, 결과는 이 제한을 가진 전원 프리셋입니다.",
+  "th": "เคิร์ฟจะใช้กับขีดจำกัดเหล่านี้เท่านั้น ผลลัพธ์คือพรีเซ็ตพลังงานที่มีขีดจำกัดเหล่านี้",
+  "vi": "đường cong chỉ dành cho chúng, kết quả là một preset nguồn với các giới hạn này.",
+  "id": "kurva hanya untuk batas tersebut, hasilnya preset daya dengan batas ini."
+ },
+ "fb222894f": {
+  "es": "Activado Personalizado con “",
+  "pt": "Personalizado ativado com “",
+  "zh": "已启用自定义模式，预设“",
+  "ko": "사용자 모드 켜짐: “",
+  "th": "เปิดกำหนดเองด้วย “",
+  "vi": "Đã bật Tùy chỉnh với “",
+  "id": "Kustom aktif dengan “"
+ },
+ "fc5dcd74d": {
+  "es": "” y su curva",
+  "pt": "” e sua curva",
+  "zh": "”及其曲线",
+  "ko": "”와 해당 곡선",
+  "th": "” และเคิร์ฟของมัน",
+  "vi": "” và đường cong của nó",
+  "id": "” dan kurvanya"
+ },
+ "f12f81982": {
+  "es": " · preajuste de energía «",
+  "pt": " · predefinição de energia «",
+  "zh": " · 电源预设«",
+  "ko": " · 전원 프리셋 «",
+  "th": " · พรีเซ็ตพลังงาน «",
+  "vi": " · preset nguồn «",
+  "id": " · preset daya «"
+ }
+}
