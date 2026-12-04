@@ -55,7 +55,12 @@ namespace RedTune
         public int Drops { get; set; }                  // uni: failures in a row at this level that named nobody
         public string Kind { get; set; } = "strict";    // 18.11: daily (edges, then the set down with all cores loaded) or strict (the common level with a chain of loads)
         public List<int> Fixed { get; set; } = new List<int>(); // cores that erred at a value of their own: not deepened any more
-        public List<int> Zero { get; set; } = new List<int>();  // 30.11: cores that erred at 0: they stay at 0, keep their load, and their errors count no more
+        public List<int> Zero { get; set; } = new List<int>();
+        // 04.12 (the user: «давай ебанем»): the power peak of «00 Тюнинг» for this run. 0: as «Макс» has it; 1: the curve 0 failed
+        // the all-core load at the full peak, so the peak is down to the short limit + 10 W (TrimPeak, the full one in FullPeak)
+        public int Trim { get; set; }
+        public int TrimPeak { get; set; }
+        public int FullPeak { get; set; }  // 30.11: cores that erred at 0: they stay at 0, keep their load, and their errors count no more
         public int[] Strikes { get; set; }              // deep: how many times the load or WHEA reported the core in a trial that took it deeper
         public List<TryGroup> Queue { get; set; } = new List<TryGroup>(); // deep: the groups of cores still to be tried deeper
     }
@@ -212,6 +217,11 @@ namespace RedTune
         // 29.11: «Свой» + «00 Тюнинг» on for the run and what stood before back after it (MainForm: PowerService.EnterTuning /
         // LeaveTuning); called on this thread, never in a simulation
         public Action Enter, Leave;
+        // 04.12: the power peak of «00 Тюнинг» for the run: level 0 as the preset has it, 1 the short limit + 10 W. Returns
+        // { the peak written, the preset's own peak }; throws when it cannot (not a Lenovo in «Свой» + «00 Тюнинг»).
+        // MainForm: PowerService.TrimTuning
+        public Func<int, int[]> Trim;
+        public const int MaxTrim = 1;
 
         public Tuner(Settings s)
         {
@@ -357,6 +367,19 @@ namespace RedTune
             Post();
         }
 
+        // 04.12 (the user: «после нажатия на fn+q не возвращать тюнинг а останавливать автотюн, и сообщить … а то будут баловаться,
+        // нажимая миллион раз, и значения выйдут неправильными»): the mode changed under the run (Fn+Q: the firmware switches
+        // it itself, nothing can forbid the key). Paused, with the reason in its log; the round under way counts for nothing.
+        volatile bool modeStop;
+        public volatile bool Ending; // the run is ending: its values are off the CPU, Leave is putting back what stood
+        public void StopForMode(string text)
+        {
+            if (!Running) return;
+            modeStop = true;
+            if (State != null) lock (State) { Note(text); }
+            Pause();
+        }
+
         public void Pause()
         {
             if (State != null) { State.Paused = true; Save(); }
@@ -367,7 +390,9 @@ namespace RedTune
         {
             Pause();
             if (thread != null) thread.Join(30000);
-            try { File.Delete(FilePath); } catch { }
+            // 04.12: the copies too (Save keeps the old one as .bak, a write in progress as .new): with the .bak left the reset
+            // run came back «на паузе» at the next start, read from it
+            foreach (var f in new[] { FilePath, FilePath + ".new", FilePath + ".bak" }) try { File.Delete(f); } catch { }
             State = null;
             Post();
         }
@@ -377,7 +402,10 @@ namespace RedTune
         void Loop(CancellationToken stop, bool afterBoot)
         {
             SetThreadExecutionState(0x80000001); // keep the PC awake
+            modeStop = false; Ending = false;
+            if (Simulate == null) TuneLock.Set(true); // 04.12: nothing else in Red Tune changes the mode, limits, curve or card now
             if (Simulate == null && Enter != null) try { Enter(); } catch (Exception ex) { Store.Log("автотюн: «" + PowerService.TuneName + "» не включился: " + ex.Message); }
+            if (State != null && State.Trim > 0) ApplyTrim(State.Trim, true); // after a reset or a pause «00 Тюнинг» was written whole again
             // 14.11: for the whole tune Windows' clock cap is lifted («maximum processor frequency» of the scheme in effect:
             // on the first tune a 4500 MHz cap kept every core out of 4.5–5.45 GHz, so that part of the curve was never
             // tested). Put back when the tune stops; after a reset, at the app's next start (CoreCurve.RestoreIfLeft).
@@ -433,6 +461,7 @@ namespace RedTune
                             // WHEA from before this write belongs to the set that stood before it (18.11: two events a second apart,
                             // the second came into the log after the core had been raised for the first, and raised it again)
                             if (!same) { Smu.Write(values); written = (int[])values.Clone(); wheaFrom = DateTime.Now; Thread.Sleep(3000); }
+                            if (State.Trim > 0) ApplyTrim(State.Trim, true); // the app may have written «00 Тюнинг» whole meanwhile (a mode change, a wake-up)
                             why = body(stop);
                             if (why == null && !stop.IsCancellationRequested) why = LoadFault(); // an error after the part's last look
                         }
@@ -457,7 +486,7 @@ namespace RedTune
                         continue;
                     }
                     progErrRound = null;
-                    if (stop.IsCancellationRequested && why == null) { State.Round = null; Save(); break; } // paused mid-round: the round doesn't count
+                    if (stop.IsCancellationRequested && (why == null || modeStop)) { State.Round = null; Save(); break; } // paused mid-round: the round doesn't count (04.12: after a change of the mode not even a failure: its conditions were others)
                     if (why != null && why.StartsWith("WHEA")) State.Wheas++;
                     bool held = SetPhase;
                     Record(why == null, why);
@@ -476,6 +505,10 @@ namespace RedTune
                 if (Simulate == null)
                 {
                     try { Smu.Write(ActiveValues()); } catch (Exception ex) { Store.Quiet("автотюн: возврат активной кривой", ex); }
+                    // the peak back as «00 Тюнинг» has it (Leave writes what stood before; this is for when that cannot be written)
+                    if (State != null && State.Trim > 0 && Trim != null) try { Trim(0); } catch (Exception ex) { Store.Quiet("автотюн: пик мощности назад", ex); }
+                    Ending = true; // 04.12: the run's own values are gone, the curve of what comes back may be written (MainForm.ApplyCurveNamed)
+                    TuneLock.Set(false); // before Leave: what stood comes back through the ordinary applies
                     if (Leave != null) try { Leave(); } catch (Exception ex) { Store.Log("автотюн: прежний режим не вернулся: " + ex.Message); }
                     SetThreadExecutionState(0x80000000);
                     CoreCurve.CapEnd();
@@ -512,6 +545,7 @@ namespace RedTune
         void Finish()
         {
             var zero = ZeroList();
+            if (State.Failed == null && State.Trim > 0) Note("Кривая проверена при пике " + State.TrimPeak + " W. В «Максе» у этого ноутбука пик " + State.FullPeak + " W, на нём он падал даже на заводской кривой. Для «Макса» ставь заводскую кривую или «Свой» с пиком " + State.TrimPeak + " W");
             if (State.Failed == null && zero.Count > 0) Note(string.Join(", ", zero.Select(CoreName)) + ": на 0, ошибаются даже на заводской кривой — это не кривая, а сами ядра");
             Note(State.Failed != null ? "Остановлено: " + State.Failed : "Готово. Итог: " + Hw.Describe(State.Cur));
             State.EndedAt = DateTime.Now.ToString("s");
@@ -583,9 +617,53 @@ namespace RedTune
 
         // ---------- recording a result ----------
 
+        // ---------- 04.12: the all-core load the curve 0 holds (the «base» step, State.Trim) ----------
+        // Denisjx's R9000P 83RV («Макс» 130 / 145 / 174 W), 0.5.9: every one-core part passed at every value, every failure came
+        // in the all-core parts, 2–9 s after the load began, with the cores at 0 too; the resets in the first second of a start.
+        // The 83LV (155 W peak) and our 83LT (145 W) hold the same load at the curve 0. So the set phase begins with the curve 0
+        // under the all-core load at the full peak; when that fails, the peak comes down once, to the short limit + 10 W (the
+        // user: «145+10=155», only when the full peak does not pass), and the curve 0 is tried again: passed — the curve is tuned
+        // at that peak and the result says so; failed again — the run stops (it is the laptop, not the curve). Where the curve 0
+        // holds at the full peak, nothing changes. The one-core parts are not touched (one core never comes near those limits).
+        bool ApplyTrim(int level, bool quiet)
+        {
+            if (Simulate != null) { State.TrimPeak = 155; State.FullPeak = 174; return true; }
+            if (Trim == null) { if (!quiet) Note("Пик мощности здесь не снизить: нет пресета «" + PowerService.TuneName + "»"); return false; }
+            try { var r = Trim(level); State.TrimPeak = r[0]; State.FullPeak = r[1]; return true; }
+            catch (Exception ex) { if (quiet) Store.Quiet("автотюн: пик мощности", ex); else Note("Пик мощности не снизился: " + ex.Message); return false; }
+        }
+
+        void RecordBase(bool ok, string why, Sub sub, int parts)
+        {
+            if (ok)
+            {
+                State.Sub++;
+                if (State.Sub < parts) return;
+                Note("Заводская кривая держит нагрузку на всех ядрах " + (State.Trim > 0 ? "при пике " + State.TrimPeak + " W" : "на полном пике") + ": дальше подбор, ошибки теперь от кривой");
+                State.Step = State.Kind == "strict" ? "uni" : "set"; State.Sub = 0;
+                return;
+            }
+            string where = "«" + sub.What + "»";
+            if (State.Trim >= MaxTrim)
+            {
+                State.Failed = "на заводской кривой ноутбук ошибается, когда все ядра разом получают полную нагрузку (" + why + ", " + where + ", даже при пике " + State.TrimPeak + " W). Это не кривая, а сам ноутбук на таких мощностях, поэтому подобрать безопасную кривую тут нельзя. Можно обновить BIOS и запустить автотюн снова или подбирать кривую вручную, проверяя её своим тестом в том режиме, в котором ноутбук работает";
+                State.Done = true; return;
+            }
+            if (ApplyTrim(MaxTrim, false))
+            {
+                State.Trim = MaxTrim; State.Sub = 0;
+                Note("Заводская кривая (все ядра на 0) не держит нагрузку на всех ядрах на полном пике " + State.FullPeak + " W (" + why + ", " + where + ") → на время подбора пик " + State.TrimPeak + " W, проверка заводской кривой ещё раз");
+                return;
+            }
+            // the peak cannot come down here: the run goes on as before
+            Note("Заводская кривая не держит нагрузку на всех ядрах (" + why + "), пик мощности здесь не снизить: подбор идёт как раньше");
+            State.Step = State.Kind == "strict" ? "uni" : "set"; State.Sub = 0;
+        }
+
         void Record(bool ok, string why)
         {
             if (State.Phase == 1) { RecordCore(ok); return; }
+            if (SetPhase && State.Step == "base") { var bs = Subs(); RecordBase(ok, why, bs[Math.Min(State.Sub, bs.Count - 1)], bs.Count); return; }
             if (!ok && ZeroCores(why)) return;
             if (SetPhase) { RecordSet(ok, why); return; }
             var st = CurStage;
@@ -771,6 +849,8 @@ namespace RedTune
             Action<int> heavy = sec => l.Add(new Sub { Kind = "heavy", Sec = sec, What = "нагрузка на всех ядрах " + sec + " с" });
             Action<int> core = c => l.Add(new Sub { Kind = "core", Core = c, Sec = CoreSubSec, What = Hw.CoreName(c) + ": нагрузка, ступени частоты, пробуждения" });
             int chips = Hw.CurveChips;
+            // 04.12: the curve 0 under the all-core load, before anything is tuned (RecordBase)
+            if (step == "base") { idle(5); bursts(30); heavy(40); return l; }
             if (step == "uni")
             {
                 // changed: here the cores that still go down. The stopped ones (the rest) stand at their own, shallower values.
@@ -870,6 +950,7 @@ namespace RedTune
         {
             get
             {
+                if (State.Step == "base") return State.Trim > 0 ? "заводская кривая, нагрузка на всех ядрах, пик " + State.TrimPeak + " W" : "заводская кривая, нагрузка на всех ядрах, полный пик";
                 if (State.Step == "deep") return "проба глубже на " + DeepStep + ": " + GroupLabel(Deepened());
                 if (State.Step == "uni") return "уровень " + State.Uni + " · спускаются " + Active().Count + " из " + State.Cur.Length;
                 return State.Step == "final" ? "итоговая проверка" : "весь набор";
@@ -881,7 +962,7 @@ namespace RedTune
             var subs = Subs();
             if (State.Sub >= subs.Count) State.Sub = subs.Count - 1;
             var sub = subs[State.Sub];
-            values = (int[])State.Cur.Clone();
+            values = State.Step == "base" ? new int[State.Cur.Length] : (int[])State.Cur.Clone();
             desc = "подбор · " + StepName + " · " + (State.Sub + 1) + " из " + subs.Count + ": " + sub.What;
             body = t => RunSub(sub, t);
         }
@@ -932,7 +1013,7 @@ namespace RedTune
         // «set» and «deep» steps below; the edges are in State.Edge, the start set in State.Cur)
         void BeginDaily(string how)
         {
-            State.Phase = 3; State.Step = "set"; State.Sub = 0;
+            State.Phase = 3; State.Step = "base"; State.Sub = 0; State.Trim = 0; State.TrimPeak = 0; State.FullPeak = 0; // «set» after the curve 0 (RecordBase)
             State.Fixed = new List<int>(); State.Zero = new List<int>(); State.Queue = new List<TryGroup>(); State.Base = null; State.Level = null; State.Strikes = null;
             Note(how + ". Края: " + Store.Join(State.Edge) + " · старт «край +" + Level0 + "», не глубже " + StartCap + ": " + Store.Join(State.Cur));
         }
@@ -940,7 +1021,7 @@ namespace RedTune
         void BeginUni(string how)
         {
             int n = Hw.CurveCores;
-            State.Phase = 3; State.Step = "uni"; State.Sub = 0; State.Uni = UniStart; State.Passed = 1;
+            State.Phase = 3; State.Step = "base"; State.Sub = 0; State.Uni = UniStart; State.Passed = 1; State.Trim = 0; State.TrimPeak = 0; State.FullPeak = 0; // «uni» after the curve 0 (RecordBase)
             State.Fixed = new List<int>(); State.Zero = new List<int>(); State.Queue = new List<TryGroup>(); State.Base = null; State.Level = null;
             if (State.Gain == null || State.Gain.Length != n) State.Gain = new int[n];
             if (State.Edge == null || State.Edge.Length != n) State.Edge = new int[n];
@@ -1612,7 +1693,7 @@ namespace RedTune
             var order = Enumerable.Range(0, Hw.CurveCores).ToArray();
             Func<string, List<int>, double> len = (step, ch) => SubsFor(step, ch, order).Sum(s => s.Sec + 3) / 60.0;
             double deep = 9 * len("deep", order.ToList()) + 2 + (Hw.CurveChips >= 2 ? Hw.CurveChips * (len("deep", Hw.ChipCores(0).ToList()) + 1) : 0) + Hw.CurveCores * 0.5 * (len("deep", new List<int> { 0 }) + 1.2);
-            return len("set", null) + 1 + deep + len("final", null) + 3;
+            return len("base", null) + len("set", null) + 1 + deep + len("final", null) + 3;
         }
 
         public static double FinalMinutes()
@@ -1652,6 +1733,9 @@ namespace RedTune
             int weak = part.ContainsKey("W") ? int.Parse(part["W"]) : 0, soft = part.ContainsKey("S") ? int.Parse(part["S"]) : 0;
             int[] U = ints("U"); bool shared = U.Length == n;
             bool daily = part.ContainsKey("K") && part["K"] == "daily";
+            // Z (optional, 04.12): the curve 0 fails the all-core parts until the power peak is down Z levels (Denisjx's R9000P);
+            // Z above MaxTrim: it never holds
+            int zt = part.ContainsKey("Z") ? int.Parse(part["Z"]) : 0;
             // R (optional, percent, 100 by default): how much of the gap to the shallowest loaded core a deeper core gets (18:05: about 60)
             double ride = part.ContainsKey("R") ? int.Parse(part["R"]) / 100.0 : 1.0;
             Func<int, int, int> holds = (i, cnt) => !shared || n < 2 ? T[i] : (int)Math.Round(U[i] + (T[i] - U[i]) * (cnt - 1) / (double)(n - 1));
@@ -1700,6 +1784,7 @@ namespace RedTune
                         if (bad.All(N.Contains)) named = bad;
                         else reset = true;
                     }
+                    if (zt > 0 && t.State.Trim < zt && (sub.Kind == "bursts" || sub.Kind == "heavy")) { ok = false; reset = false; named = new List<int> { scope[rounds % scope.Length] }; }
                     took = ok ? sub.Sec + 3 : reset ? 100 : 20;
                 }
                 if (reset) resets++; else if (!ok) errors++;

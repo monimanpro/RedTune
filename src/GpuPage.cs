@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -819,6 +819,7 @@ namespace RedTune
         // done = the status line once it is on the card (else the header says what is there)
         void Apply(string done)
         {
+            if (TuneLock.Refuse("видеокарта со страницы")) { bar.SetStatus(TuneLock.Text); return; } // 04.12
             if (!s.Expert || curve == null || !Confirmed()) return;
             var d = Deltas(); int mem = memory.Enabled ? memory.Value : 0;
             var dom = domOnCard != null ? DomValues() : null;
@@ -851,6 +852,7 @@ namespace RedTune
         // back to the factory curve and memory clock on the card at once, like Afterburner's reset; presets stay
         void Factory()
         {
+            if (TuneLock.Refuse("сброс видеокарты со страницы")) { bar.SetStatus(TuneLock.Text); return; } // 04.12
             if (!s.Expert || curve == null) return;
             if (!ConfirmDialog.Ask(FindForm(), "Сбросить видеокарту", "Вернуть заводскую кривую и частоту памяти? Сдвиги снимаются с видеокарты сразу, сохранённые пресеты остаются." +
                 (GpuStore.ApplyOnStart ? "\n\nВключено «Применять автоматически»: после перезагрузки снова применится пресет «" + GpuStore.Active + "»." : ""), "Сбросить", "Отмена")) return;

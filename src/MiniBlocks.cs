@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -401,9 +401,11 @@ namespace RedTune
             };
             powerDrop.Changed += (o, e) =>
             {
-                if (filling || powerDrop.Index < 0 || powerDrop.Index >= power.Data.Presets.Count) return;
+                if (filling || powerDrop.Index < 0 || powerDrop.Index >= powerDrop.Items.Length) return;
+                var pr = power.Data.Presets.FirstOrDefault(p => p.Name == powerDrop.Items[powerDrop.Index]);
+                if (pr == null || pr.Name == PowerService.TuneName) return;
                 Expect(900);
-                power.Apply(power.Data.Presets[powerDrop.Index], ok => { if (up) Fill(); });
+                power.Apply(pr, ok => { if (up) Fill(); });
             };
             curveDrop.Changed += (o, e) => { if (!filling && curveDrop.Index >= 0 && curveDrop.Index < curveDrop.Items.Length) { applyCurve(curveDrop.Items[curveDrop.Index]); Expect(300); } };
             gpuDrop.Changed += (o, e) => { if (!filling && gpuDrop.Index >= 0 && gpuDrop.Index < gpuDrop.Items.Length) { applyGpu(gpuDrop.Items[gpuDrop.Index]); Expect(300); } };
@@ -456,6 +458,12 @@ namespace RedTune
         }
 
         // what is on now, read afresh every time the panel opens
+        // 04.12: while the auto-tune runs the mode, the preset of «Свой», the curve and the card are not picked here
+        public void SetLocked(bool on)
+        {
+            Fill(); // it greys the four while TuneLock is on
+        }
+
         void Fill()
         {
             filling = true;
@@ -467,7 +475,9 @@ namespace RedTune
                 if (lenovo)
                 {
                     mode.Selected = Array.IndexOf(Modes, power.Mode);
-                    var names = power.Data.Presets.Select(p => p.Name).ToArray();
+                    // 04.12: «00 Тюнинг» is not offered (only the auto-tune switches it on); shown while a run has it on
+                    string act = power.Active != null ? power.Active.Name : "";
+                    var names = power.Data.Presets.Where(p => p.Name != PowerService.TuneName || p.Name == act).Select(p => p.Name).ToArray();
                     powerDrop.Set(names.Length > 0 ? names : new[] { "—" }, power.Active != null ? Array.IndexOf(names, power.Active.Name) : -1);
                     powerDrop.Enabled = names.Length > 0;
                 }
@@ -497,6 +507,7 @@ namespace RedTune
             filling = false;
             // a write still going on (the panel reads its state while a mode's preset is on its way): the lists stay held
             try { bool ex = DateTime.Now < expectUntil; Loading(gpuB, gpuDrop, gpuBusy(), ex); Loading(curveB, curveDrop, curveBusy(), ex); } catch { }
+            if (TuneLock.On) foreach (Control c in new Control[] { mode, powerDrop, curveDrop, gpuDrop }) c.Enabled = false; // 04.12
             Arrange();
         }
 

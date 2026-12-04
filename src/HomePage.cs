@@ -66,7 +66,9 @@ namespace RedTune
             presetDrop.Visible = false;
             presetDrop.Changed += (s, e) =>
             {
-                var pr = power.Data.Presets[presetDrop.Index];
+                if (presetDrop.Index < 0 || presetDrop.Index >= presetNames.Length) return;
+                var pr = power.Data.Presets.FirstOrDefault(x => x.Name == presetNames[presetDrop.Index]);
+                if (pr == null || pr.Name == PowerService.TuneName) return;
                 modeRow.SetSub("Применяю «" + pr.Name + "»…");
                 power.Apply(pr, ok => { shownMode = -1; limitKick = DateTime.Now; Tick(); if (!ok) modeRow.SetSub("Не удалось: " + power.LastError); });
             };
@@ -110,8 +112,19 @@ namespace RedTune
             });
         }
 
+        // 04.12: while the auto-tune runs the mode and the preset of «Свой» are not picked here
+        const string LockSub = "Идёт автотюн: режим не меняется";
+        public void SetLocked(bool on)
+        {
+            if (modeRow.Enabled == !on) return;
+            modeRow.Enabled = !on;
+            modeRow.SetSub(on ? LockSub : FwMode.KeyHint);
+            if (!on) { shownMode = -1; Tick(); }
+        }
+
         void SetMode(int m)
         {
+            if (TuneLock.Refuse("режим питания с главной")) { modeRow.SetSub(LockSub); return; }
             Task.Run(() =>
             {
                 string err = null;
@@ -155,13 +168,17 @@ namespace RedTune
             presetDrop.Visible = m == Lenovo.Custom;
             FillPresets();
             var p = power.Active;
+            if (TuneLock.On) { modeRow.SetSub(LockSub); return; } // 04.12: the line stays while the run holds the mode
             modeRow.SetSub(m == Lenovo.Extreme ? "Сейчас: Экстремальный · Fn+Q переключает по кругу" : m < 0 ? "Не удалось прочитать режим" : FwMode.KeyHint);
         }
 
+        // 04.12: «00 Тюнинг» is not offered (only the auto-tune switches it on); while a run has it on it is shown, not picked
+        string[] presetNames = new string[0];
         void FillPresets()
         {
-            var names = power.Data.Presets.Select(x => x.Name).ToArray();
-            presetDrop.Set(names, Array.IndexOf(names, power.Active != null ? power.Active.Name : ""));
+            string act = power.Active != null ? power.Active.Name : "";
+            presetNames = power.Data.Presets.Where(x => x.Name != PowerService.TuneName || x.Name == act).Select(x => x.Name).ToArray();
+            presetDrop.Set(presetNames, Array.IndexOf(presetNames, act));
         }
 
         static bool Nvidia { get { return Hw.Gpus.Any(n => n.IndexOf("NVIDIA", StringComparison.OrdinalIgnoreCase) >= 0); } }

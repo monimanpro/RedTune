@@ -249,6 +249,7 @@ namespace RedTune
         }
 
         public bool ReadOnly { set { readOnly = value; ApplyReadOnly(); } }
+        protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); } // 04.12: grey while locked
 
         void Recolor(int i)
         {
@@ -439,9 +440,10 @@ namespace RedTune
                 int v;
                 bool ok = TryGet(i, out v);
                 if (!ok) continue;
-                if (mode != 0)
+                if (mode != 0 || !Enabled)
                 {
-                    // a group mode: the cores are grey and only show what each of them gets
+                    // a group mode: the cores are grey and only show what each of them gets (04.12: also while the grid is
+                    // locked, the auto-tune running)
                     float gy0 = Y(0), gy1 = Y(v);
                     Theme.Fill(g, new RectangleF(cx - Theme.S(3), Math.Min(gy0, gy1), Theme.S(6), Math.Abs(gy1 - gy0)), Theme.S(3), Color.FromArgb(0x5c, 0x58, 0x56));
                     Theme.GlassKnob(g, cx, gy1, Theme.KnobSize, v == 0 ? 0f : 1f, Theme.Muted, Theme.S(6), true, v == 0 ? 180f : v < 0 ? 270f : 90f, null, Math.Abs(gy1 - gy0));

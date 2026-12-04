@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Drawing;
 using System.Windows.Forms;
@@ -720,6 +720,12 @@ namespace RedTune
                 }
                 var host = page as Page;
                 if (host != null && host.Footer != null) { host.Footer.Dock = DockStyle.Bottom; host.Footer.Height = Theme.S(64); f.Controls.Add(host.Footer); }
+                // 04.12: RT_LOCKED=1: the page as it is while the auto-tune runs (Page.SetLocked; TuneLock itself is not touched)
+                if (Environment.GetEnvironmentVariable("RT_LOCKED") == "1")
+                {
+                    var before2 = late;
+                    late = () => { if (before2 != null) before2(); var hp = page as HomePage; if (hp != null) hp.SetLocked(true); else { var lp = page as Page; if (lp != null) lp.SetLocked(true); } };
+                }
                 f.Show();
                 if (late != null) { var t0 = DateTime.Now.AddMilliseconds(700); while (DateTime.Now < t0) { Application.DoEvents(); System.Threading.Thread.Sleep(30); } late(); }
                 var until = DateTime.Now.AddSeconds(what == "amdpower" ? 8 : what == "home" || what == "gpu" || what == "ram" ? 5 : what == "tune" || what == "power" ? 3 : 1);

@@ -244,6 +244,9 @@ namespace RedTune
 
         public static List<GpuPreset> Presets = new List<GpuPreset>();
         public static string Active = "";
+        // 04.12: the factory card as a preset name (the tuning preset asks for it): no clock or voltage offsets, memory at 0,
+        // the driver's own power mode; not a line of the file, MainForm.OnGpuWanted makes it from the card's curve
+        public const string FactoryName = "Заводской";
         public static bool ApplyOnStart;
 
         public static void Load()

@@ -442,6 +442,54 @@ namespace RedTune
         // a bar under the page that doesn't scroll away (the window shows it at the bottom); null = none
         public Control Footer;
 
+        // 04.12 (the user: «давай блокировать редтюн во время автотюна»): a page that changes the mode, limits, curve or card
+        // greys every row and its bar while the auto-tune runs (TuneLock) and shows one line at the top; its tabs stay, to look
+        // around and to reach the auto-tune. A row the page's own code switches on meanwhile is switched off again and
+        // remembered as on, so the page gets back what it wants when the run ends.
+        Row lockRow;
+        readonly Dictionary<Control, bool> lockWas = new Dictionary<Control, bool>();
+        public bool Locked { get { return lockRow != null; } }
+        public void SetLocked(bool on)
+        {
+            if (on == Locked) return;
+            if (on)
+            {
+                lockWas.Clear();
+                foreach (Control c in Controls)
+                {
+                    if (c is PageTabs) continue;
+                    lockWas[c] = c.Enabled;
+                    c.Enabled = false;
+                    c.EnabledChanged += KeepLocked;
+                }
+                lockRow = new Row("Идёт автотюн", "Режим, лимиты, кривая и видеокарта не меняются до конца прогона или паузы") { WarnStyle = true };
+                Control first = null;
+                foreach (var kv in items) if (!(kv.Key is PageTabs)) { first = kv.Key; break; }
+                if (first != null) InsertBefore(first, lockRow); else Add(lockRow);
+            }
+            else
+            {
+                foreach (var kv in lockWas)
+                {
+                    kv.Key.EnabledChanged -= KeepLocked;
+                    if (!kv.Key.IsDisposed) kv.Key.Enabled = kv.Value;
+                }
+                lockWas.Clear();
+                var r = lockRow; lockRow = null;
+                Remove(r);
+            }
+            if (Footer != null) Footer.Enabled = !on;
+            Relayout();
+        }
+
+        void KeepLocked(object sender, EventArgs e)
+        {
+            var c = (Control)sender;
+            if (!Locked || !c.Enabled) return;
+            lockWas[c] = true;
+            c.Enabled = false;
+        }
+
         // while a drop-down menu is open the pages don't scroll: the menu would stay put and the page slide away under it
         public static int MenusOpen;
 

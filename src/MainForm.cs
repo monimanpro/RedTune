@@ -43,11 +43,14 @@ namespace RedTune
             tuner.ActiveValues = () => curve.Active.Values;
             tuner.Enter = () => { if (Hw.ModePower) power.EnsureTuningPlan(settings); power.EnterTuning(); }; // 29.11: the run makes the plan «Тюнинг» and switches to «Свой» + «00 Тюнинг» itself
             tuner.Leave = power.LeaveTuning;
+            tuner.Trim = power.TrimTuning; // 04.12: the power peak down once when the curve 0 fails the all-core load (Tuner, «base»)
             watch = new Watchdog(settings, curve, () => tuner.Running || CoreCurve.Measuring);
             watch.Notify = Warn;
             tuner.Finished = v =>
             {
                 var name = "Автотюн " + DateTime.Now.ToString("dd.MM HH:mm");
+                // 04.12: tuned at a lowered power peak — the name says so, wherever the preset is seen
+                if (tuner.State != null && tuner.State.Trim > 0) name += " · пик " + tuner.State.TrimPeak + " W";
                 curve.Presets.Insert(0, new CurvePreset { Name = name, Values = v });
                 curve.SavePresets();
                 TunePage.LastResultName = name;
@@ -126,8 +129,20 @@ namespace RedTune
             power.CurveWanted += (n, atStart) => { if (atStart && !settings.ApplyOnStart) { Store.Log("запуск: кривая режима «" + n + "» не применяется сама (выключено «Применять автоматически»)"); return; } OnCurveWanted(n); };
             power.GpuWanted += (n, atStart) => { if (atStart && !GpuStore.ApplyOnStart) { Store.Log("запуск: пресет видеокарты режима «" + n + "» не применяется сам (выключено «Применять автоматически»)"); return; } OnGpuWanted(n, atStart ? "запуск" : "режим питания"); };
             PowerService.FnQCustom = () => settings.FnQCustom;
+            TuneLock.Changed += () => { try { BeginInvoke((Action)ApplyTuneLock); } catch { } };
             power.ModeChanged += m =>
             {
+                // 04.12 (the user): the mode changed under a run (Fn+Q: the firmware switches it itself, the key cannot be
+                // forbidden) — the run stops instead of fighting the key, and says why; the mode picked stays
+                if (TuneLock.On && tuner.Running)
+                {
+                    power.TuneModeTaken = true;
+                    var modeName = L.T(FwMode.Name(m));
+                    tuner.StopForMode("Режим питания изменён на «" + modeName + "» — подбор остановлен, раунд не засчитан. Автотюн работает только в одном режиме питания: «Свой» с «00 Тюнинг». Продолжить можно кнопкой на этой странице");
+                    Osd.Show("power", "Автотюн остановлен: режим питания изменён");
+                    AskContinueAfterMode(modeName);
+                    return;
+                }
                 if (PowerService.LltRunning) return; // LLT shows its own
                 var name = FwMode.Name(m);
                 var p = power.Active;
@@ -249,6 +264,7 @@ namespace RedTune
                 }
                 p.Visible = false;
                 pages[key] = p;
+                LockPage(key, p);
                 host.Controls.Add(p);
             }
             foreach (var other in pages.Values) if (other != p) other.Visible = false;
@@ -257,6 +273,51 @@ namespace RedTune
             footerHost.SendToBack(); // docks first, the page fills what is left
             p.Visible = true;
             nav.Current = PageGroups.Parent(key); // the auto-tune and the watchdog live under «Кривая», the device and the components under «Настройки», …
+        }
+
+        // 04.12 (the user: «да, сделай»): after a stop by Fn+Q the window opens on the auto-tune and asks whether to go on.
+        // Asked only once the run has really stopped (a Resume while its thread still ends would start nothing); one
+        // question at a time, however many presses
+        bool modeAskOpen;
+        void AskContinueAfterMode(string modeName)
+        {
+            if (modeAskOpen) return;
+            modeAskOpen = true;
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                for (int i = 0; i < 300 && tuner.Running; i++) System.Threading.Thread.Sleep(100);
+                try
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        try
+                        {
+                            if (tuner.Running || tuner.State == null || tuner.State.Done) return;
+                            ShowTune();
+                            bool go = ConfirmDialog.Ask(this, "Автотюн остановлен",
+                                "Режим питания изменён на «" + modeName + "». Автотюн работает только в одном режиме питания — «Свой» с «00 Тюнинг», иначе значения выйдут неправильными. Поэтому подбор остановлен, а последняя проба не засчитана.\n\nПродолжить с того же места? Red Tune снова включит «Свой» с «00 Тюнинг», а режим «" + modeName + "» вернётся после подбора.",
+                                "Продолжить", "Позже");
+                            if (go && !tuner.Running) { Store.Log("автотюн: продолжен после смены режима (вопрос в окне)"); tuner.Resume(false); }
+                        }
+                        finally { modeAskOpen = false; }
+                    }));
+                }
+                catch { modeAskOpen = false; }
+            });
+        }
+
+        // 04.12 (the user: «давай блокировать редтюн во время автотюна»): the pages that change the mode, limits, curve or
+        // card are grey while it runs; the home page's mode row and the mini panel's lists too (TuneLock)
+        static readonly string[] LockedPages = { "power", "curve", "gpu" };
+        void LockPage(string key, Page p)
+        {
+            if (Array.IndexOf(LockedPages, key) >= 0) p.SetLocked(TuneLock.On);
+            var h = p as HomePage; if (h != null) h.SetLocked(TuneLock.On);
+        }
+        void ApplyTuneLock()
+        {
+            foreach (var kv in pages) LockPage(kv.Key, kv.Value);
+            if (mini != null) mini.SetLocked(TuneLock.On);
         }
 
         // ---------- automatic curve ----------
@@ -312,8 +373,13 @@ namespace RedTune
         void OnGpuWanted(string name, string why)
         {
             if (!Hw.Nvidia || !settings.Expert || Safety.SafeStart || gpuApplying == name) return;
+            if (name != GpuStore.FactoryName && TuneLock.Refuse("пресет видеокарты «" + name + "»")) return; // 04.12: the run asks only for the factory card
+
             GpuStore.Load();
             var p = GpuStore.Presets.FirstOrDefault(x => x.Name == name);
+            // 04.12: the factory card (the tuning preset asks for it): no offsets, its curve's length taken from the card below
+            bool factory = name == GpuStore.FactoryName && p == null;
+            if (factory) p = new GpuPreset { Name = name };
             if (p == null) { Store.Log("режим питания: нет пресета видеокарты «" + name + "»"); return; }
             gpuApplying = name;
             int my = System.Threading.Interlocked.Increment(ref gpuSeq);
@@ -327,6 +393,7 @@ namespace RedTune
                 {
                 var c = Gpu.Read();
                 GpuStore.KeepStock(c); // right after a reboot the curve is the factory one: the moment to keep it
+                if (factory && c != null) p.Delta = new int[c.Count];
                 e = c == null ? (Gpu.Error ?? "кривая не прочиталась") : p.Delta.Length != c.Count ? "пресет снят с другой кривой"
                     : c.Delta.SequenceEqual(p.Delta) && (Gpu.ReadMemory() ?? new[] { p.Memory })[0] == p.Memory ? "" // already on the card
                     : Gpu.WriteAll(p.Delta, p.Memory);
@@ -373,7 +440,9 @@ namespace RedTune
         {
             var p = curve.Presets.FirstOrDefault(x => x.Name == name);
             if (p == null) { Store.Log(source + ": нет пресета кривой «" + name + "»"); return; }
-            if (tuner.Running || Safety.SafeStart) return; // the auto-tune sets its own values; safe start applies nothing
+            // the auto-tune sets its own values; safe start applies nothing. 04.12: once the run is ending (its values off the CPU,
+            // the lock gone) the curve of the mode or preset that comes back is written, a Fn+Q stop included
+            if ((tuner.Running && !tuner.Ending) || TuneLock.On || Safety.SafeStart) return;
             if (curveApplying == name) return; // the same request twice (preset + the mode event it causes)
             if (name == settings.ActivePreset && curve.Live != null && curve.Live.SequenceEqual(p.Values)) return;
             settings.ActivePreset = name; Store.SaveSettings(settings);
@@ -467,6 +536,7 @@ namespace RedTune
         {
             System.Threading.Tasks.Task.Run(() =>
             {
+                if (TuneLock.Refuse("режим питания из мини-панели")) return;
                 try { FwMode.Set(m); Store.Log("режим питания -> " + m + " (мини-панель)"); power.Notify(); }
                 catch (Exception ex) { Store.Log("мини-панель: режим питания: " + ex.Message); }
             });

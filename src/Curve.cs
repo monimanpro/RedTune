@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -52,6 +52,8 @@ namespace RedTune
         // which is not a set anyone would want to return to; the log still has it
         public void Apply(int[] values, string presetName, string source, Action<bool> done = null, bool history = true)
         {
+            // 04.12: while the auto-tune runs it writes its own values (Smu directly); nothing else does
+            if (TuneLock.Refuse("кривая (" + source + ", " + presetName + ")")) { Post(() => { LastError = TuneLock.Text; if (done != null) done(false); }); return; }
             values = (int[])values.Clone();
             Interlocked.Increment(ref busy);
             Task.Run(() =>

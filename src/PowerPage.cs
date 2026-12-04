@@ -672,6 +672,7 @@ namespace RedTune
         // «Записать в схему»: everything that waits goes to its plan and power source
         void WriteCfgEdits()
         {
+            if (TuneLock.Refuse("запись в схему Windows")) { bar.SetStatus(TuneLock.Text); return; } // 04.12
             uint rc = 0;
             foreach (var kv in cfgEdits.ToList())
             {
@@ -918,7 +919,14 @@ namespace RedTune
             var items = new[] { "Не менять" }.Concat(gpuNames).ToArray();
             for (int i = 0; i < 3; i++)
                 modeGpu[i].Set(items, GpuIndex(i == 0 ? power.Data.GpuQuiet : i == 1 ? power.Data.GpuBalance : power.Data.GpuPerformance));
-            if (edit != null) gpuPresetBtn.Set(items, GpuIndex(edit.GpuPreset));
+            if (edit != null) ShowGpuPreset(items);
+        }
+
+        // 04.12: the tuning preset asks for the factory card (GpuStore.FactoryName), which is no line of the list
+        void ShowGpuPreset(string[] items)
+        {
+            if (edit.GpuPreset == GpuStore.FactoryName) gpuPresetBtn.Set(new[] { GpuStore.FactoryName }, 0);
+            else gpuPresetBtn.Set(items, GpuIndex(edit.GpuPreset));
         }
 
         int GpuIndex(string name) { int i = Array.IndexOf(gpuNames, name ?? ""); return i < 0 ? 0 : i + 1; }
@@ -1161,17 +1169,35 @@ namespace RedTune
             pboScalar.Value = edit.PboScalar; pboBoost.Value = edit.PboBoost;
             planBtn.Set(new[] { "Не менять" }.Concat(plans.Select(x => x.Name)).ToArray(), PlanIndex(edit.Plan));
             curveBtn.Set(new[] { "Не менять" }.Concat(curveNames).ToArray(), CurveIndex(edit.Curve));
-            if (Hw.Nvidia) gpuPresetBtn.Set(new[] { "Не менять" }.Concat(gpuNames).ToArray(), GpuIndex(edit.GpuPreset));
+            if (Hw.Nvidia) ShowGpuPreset(new[] { "Не менять" }.Concat(gpuNames).ToArray());
             presetBtn.Text = p.Name + "  ▾";
             loading = false;
             FollowCfg();
             ShowTuneRow();
             if (biosOcChecked) UpdateOc();
             Edited();
+            LockTune();
+        }
+
+        // 04.12 (the user: «пресет тюнинг не должен редактироваться пользователем … все должно браться из макса, кроме
+        // температуры»): the tuning preset's rows are grey and locked, its values are PowerService.FillTune's (filled at
+        // every load and every start of a run). The extras of the fans stay: they are shared by all presets.
+        void LockTune()
+        {
+            bool tune = selected != null && selected.Name == PowerService.TuneName;
+            foreach (var c in new Control[] { cpuLong, cpuShort, cpuPeak, cpuCross, cpuTemp, gpuTemp, gpuTotal, gpuBoost, gpuTgp, gpuToCpu,
+                                              fanOn, fanKind, fanMax, ocOn, pboScalar, pboBoost, planBtn, curveBtn, gpuPresetBtn })
+            {
+                var r = c.Parent;
+                if (r != null && r != this && r.Enabled == tune) r.Enabled = !tune;
+            }
+            if (resetBtn.Enabled == tune) resetBtn.Enabled = !tune;
         }
 
         void Collect()
         {
+            // the tuning preset is not edited: what it holds is what the editor holds
+            if (selected != null && selected.Name == PowerService.TuneName) { edit = selected.Clone(); return; }
             edit.CpuLong = cpuLong.Value; edit.CpuShort = cpuShort.Value; edit.CpuPeak = cpuPeak.Value; edit.CpuCross = cpuCross.Value; edit.CpuTemp = cpuTemp.Value;
             edit.GpuTemp = gpuTemp.Value; edit.GpuTotal = gpuTotal.Value;
             edit.GpuBoost = Limits.GpuBoostSteps[Math.Max(0, gpuBoost.Index)];
@@ -1191,12 +1217,13 @@ namespace RedTune
             Collect();
             bool dirty = !edit.SameAs(selected) || CfgDirty;
             bool active = selected.Name == power.Data.Active;
-            presetRow.SetSub(Asus && !settings.Expert ? "Лимиты процессора пишутся только с «Экспертными функциями» (Настройки); без них «Свой» — это режим «Макс» и схема"
+            presetRow.SetSub(selected.Name == PowerService.TuneName ? "Для автотюна: как в заводском «Макс», до 90 °C. Включает только автотюн"
+                : Asus && !settings.Expert ? "Лимиты процессора пишутся только с «Экспертными функциями» (Настройки); без них «Свой» — это режим «Макс» и схема"
                 : active ? (Asus ? "Активный: включается в режиме «Свой» (главная или мини-панель)" : "Активный: включается в режиме «Свой» (Fn+Q или главная)") : "Выбран, но не активный: «Применить» сделает его активным");
             bar.SetStatus(dirty ? "Есть несохранённые изменения" : power.LastError != null ? "Ошибка: " + power.LastError : "Сохранено");
             saveBtn.Enabled = dirty;
             undoDirty = dirty;
-            applyBtn.Enabled = dirty || !active; // gray when the active preset is already applied as it is
+            applyBtn.Enabled = (dirty || !active) && selected.Name != PowerService.TuneName; // gray when the active preset is already applied as it is; «00 Тюнинг» only by the auto-tune (04.12)
             // the curves and the extras act only while Red Tune drives the fans: grey and locked otherwise
             fanCard.OptionsActive(fanOn.Checked);
             if (fan.Enabled != fanOn.Checked) fan.Enabled = fanOn.Checked;
@@ -1244,37 +1271,7 @@ namespace RedTune
                 m.Items.Add("Как в режиме «Баланс»", null, (s, e) => FromAsusMode(Lenovo.Balance));
                 m.Items.Add("Как в режиме «Макс»", null, (s, e) => FromAsusMode(Lenovo.Performance));
             }
-            if (selected.Name == PowerService.TuneName)
-            {
-                m.Items.Add(new ToolStripSeparator());
-                m.Items.Add("Заполнить для автотюна", null, (s, e) => FillForTune());
-            }
             ShowAt(m, resetBtn);
-        }
-
-        // 18.11, the tuning preset: the editor gets what PowerService.FillTune gives (the larger of the factory «Макс» mode
-        // and the most powerful preset, overclocking off, no curve, no graphics preset) and the plan «Тюнинг» when Windows
-        // has it. Nothing is saved or applied until «Сохранить» / «Применить».
-        void FillForTune()
-        {
-            Collect();
-            var t = edit.Clone();
-            PowerService.FillTune(power.Data, t);
-            var plan = TunePlanId(); if (plan != "") t.Plan = plan;
-            loading = true;
-            cpuLong.Value = t.CpuLong; cpuShort.Value = t.CpuShort; cpuPeak.Value = t.CpuPeak; cpuCross.Value = t.CpuCross; cpuTemp.Value = t.CpuTemp;
-            gpuTemp.Value = t.GpuTemp; gpuTotal.Value = t.GpuTotal;
-            gpuBoost.Set(gpuBoost.Items, Math.Max(0, Array.IndexOf(Limits.GpuBoostSteps, t.GpuBoost)));
-            gpuTgp.Set(gpuTgp.Items, Math.Max(0, Array.IndexOf(Limits.GpuTgpSteps, t.GpuTgp)));
-            gpuToCpu.Set(gpuToCpu.Items, Math.Max(0, Array.IndexOf(Limits.GpuToCpuSteps, t.GpuToCpu)));
-            ocOn.Set(false); pboScalar.Value = 1; pboBoost.Value = 0;
-            planBtn.Set(planBtn.Items, PlanIndex(t.Plan));
-            curveBtn.Set(curveBtn.Items, 0);
-            if (Hw.Nvidia) gpuPresetBtn.Set(gpuPresetBtn.Items, 0);
-            loading = false;
-            if (biosOcChecked) UpdateOc();
-            Edited(); FollowCfg(); ShowTuneRow();
-            bar.SetStatus("Для автотюна: " + t.CpuLong + " / " + t.CpuShort + " / " + t.CpuPeak + " W, " + t.CpuTemp + (edit.SameAs(selected) ? " °C — так уже и стоит" : " °C — сохраните пресет"));
         }
 
         // 30.11: the editor gets an ASUS mode's factory limits (APU: STAPM = long, fast = peak, slow = short; desktop silicon
@@ -1375,7 +1372,7 @@ namespace RedTune
             if (selected.Name == PowerService.TuneName) return;
             if (Msg.Show(FindForm(), "Удалить пресет «" + selected.Name + "»?", "Red Tune", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             power.Data.Presets.Remove(selected);
-            if (power.Data.Active == selected.Name) power.Data.Active = power.Data.Presets[0].Name;
+            if (power.Data.Active == selected.Name) power.Data.Active = PowerService.FirstOther(power.Data);
             power.Save();
             Select(power.Active);
         }
