@@ -134,8 +134,9 @@ namespace RedTune
 
             // avx512: with AVX-512 (Zen 4 and later; another load on the core than AVX2). oneThread: one logical processor of
             // the core instead of both, so the core reaches its top boost clock (14.11, the long confirmation)
-            // gapMs (05.12, Diagnose): the copies one by one, this many ms apart, in the order of cores (0 = all at once)
-            public P95Run(Settings s, IEnumerable<int> cores, bool avx, bool avx512 = false, bool oneThread = false, int gapMs = 0)
+            // gapMs (05.12, Diagnose): the copies one by one, this many ms apart, in the order of cores (0 = all at once);
+            // pin false: no affinity, Windows places the copies; fft: the transform sizes in K instead of the auto-tune's
+            public P95Run(Settings s, IEnumerable<int> cores, bool avx, bool avx512 = false, bool oneThread = false, int gapMs = 0, bool pin = true, int fftFrom = 0, int fftTo = 0)
             {
                 StopAll();
                 bool first = true;
@@ -143,6 +144,7 @@ namespace RedTune
                 // at all, whatever the caller asked for. For measurements of what in Prime95 finds a weak core (17.11).
                 int fftMin = 0, fftMax = 0; var range = (Environment.GetEnvironmentVariable("RT_P95_FFT") ?? "").Split('-');
                 if (range.Length == 2) { int.TryParse(range[0], out fftMin); int.TryParse(range[1], out fftMax); }
+                if (fftFrom > 0 && fftTo > 0) { fftMin = fftFrom; fftMax = fftTo; }
                 if (Environment.GetEnvironmentVariable("RT_P95_SSE") == "1") { avx = false; avx512 = false; }
                 var src = P95Dir(s) ?? throw new Exception("Prime95 не найден: укажите его во вкладке «Компоненты»");
                 foreach (var c in cores)
@@ -157,7 +159,7 @@ namespace RedTune
                     {
                         var d = Path.Combine(Store.DataDir, "p95", k == 0 ? "core" + c : "core" + c + "-" + k);
                         lock (BadDirs) if (BadDirs.Contains(d)) continue;
-                        try { p = StartIn(d, src, c, avx, avx512, oneThread, fftMin, fftMax); dir = d; }
+                        try { p = StartIn(d, src, c, avx, avx512, oneThread, fftMin, fftMax, pin); dir = d; }
                         catch (Exception ex)
                         {
                             last = ex; lock (BadDirs) BadDirs.Add(d);
@@ -203,7 +205,7 @@ namespace RedTune
                 File.WriteAllText(outFile, sb.ToString(), new System.Text.UTF8Encoding(true));
             }
 
-            static Process StartIn(string dir, string src, int c, bool avx, bool avx512, bool oneThread, int fftMin, int fftMax)
+            static Process StartIn(string dir, string src, int c, bool avx, bool avx512, bool oneThread, int fftMin, int fftMax, bool pin = true)
             {
                 {
                     var exe = Path.Combine(dir, "prime95.exe");
@@ -227,7 +229,7 @@ namespace RedTune
                     }));
                     var p = Process.Start(new ProcessStartInfo(exe, "-t") { WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden });
                     int tpc = Hw.ThreadsPerCore;
-                    try { p.ProcessorAffinity = (IntPtr)(((1L << (oneThread ? 1 : tpc)) - 1) << (tpc * c)); } // all threads of core c, or its first one
+                    if (pin) try { p.ProcessorAffinity = (IntPtr)(((1L << (oneThread ? 1 : tpc)) - 1) << (tpc * c)); } // all threads of core c, or its first one
                     catch { try { p.Kill(); } catch { } throw; }
                     return p;
                 }
@@ -252,6 +254,15 @@ namespace RedTune
             public List<int> Closed { get; private set; } = new List<int>();
             public Dictionary<int, int> Codes { get; private set; } = new Dictionary<int, int>();
 
+            // 05.12 (Diagnose, B1): every copy stopped where it is and let go again — a pause in the load without killing and
+            // starting 16 programs anew, as the auto-tune's bursts do
+            [System.Runtime.InteropServices.DllImport("ntdll.dll")] static extern int NtSuspendProcess(IntPtr h);
+            [System.Runtime.InteropServices.DllImport("ntdll.dll")] static extern int NtResumeProcess(IntPtr h);
+            public void Hold(bool stop)
+            {
+                foreach (var p in procs.Values) try { if (!p.HasExited) { if (stop) NtSuspendProcess(p.Handle); else NtResumeProcess(p.Handle); } } catch { }
+            }
+
             // 05.12 (Diagnose): Prime95's own words for core c: the lines of its results.txt that tell the error
             public string Results(int c)
             {
@@ -267,6 +278,70 @@ namespace RedTune
             }
 
             public void Dispose() { foreach (var p in procs.Values) try { if (!p.HasExited) p.Kill(); } catch { } StopAll(); }
+        }
+
+        // 05.12 (Diagnose, test 8; the user: «ты будешь тестить одной прогой все ядра или нет?»): Prime95 as a person starts it
+        // by hand — ONE prime95.exe with a worker for every core, no affinity (Windows places the threads), the instruction
+        // set Prime95 picks itself (AVX-512 where the processor has it), the transform sizes of its own CPU test (in place,
+        // no large memory). The auto-tune's load is 16 copies, each pinned to its core, AVX2 only: the two differ in all of
+        // that. Its errors name a worker, not a core: Failed() gives -1 then.
+        public class P95One : IHeavy
+        {
+            readonly Process proc; readonly string dir;
+            public string Name { get { return "Prime95, one program"; } }
+
+            public P95One(Settings s)
+            {
+                StopAll();
+                var src = P95Dir(s) ?? throw new Exception("Prime95 не найден");
+                dir = Path.Combine(Store.DataDir, "p95", "all");
+                var exe = Path.Combine(dir, "prime95.exe");
+                if (!File.Exists(exe) || new FileInfo(exe).Length != new FileInfo(Path.Combine(src, "prime95.exe")).Length)
+                {
+                    if (Directory.Exists(dir)) Directory.Delete(dir, true);
+                    Directory.CreateDirectory(dir);
+                    foreach (var f in Directory.GetFiles(src))
+                    {
+                        var n = Path.GetFileName(f).ToLowerInvariant();
+                        if (n != "prime.txt" && n != "local.txt" && n != "results.txt") File.Copy(f, Path.Combine(dir, Path.GetFileName(f)));
+                    }
+                }
+                foreach (var n in new[] { "results.txt", "local.txt" }) { var f = Path.Combine(dir, n); if (File.Exists(f)) File.Delete(f); }
+                int cores = Hw.CurveCores;
+                File.WriteAllText(Path.Combine(dir, "prime.txt"), string.Join("\r\n", new[]
+                {
+                    "NumWorkers=" + cores, "NumCores=" + cores, "CoresPerTest=1", "TortureHyperthreading=1", "TortureMem=0", "TortureTime=3",
+                    "StressTester=1", "UsePrimenet=0", "", "[Internals]", "V30OptionsConverted=1", "", "[Windows]", "ExitOnX=1", "",
+                }));
+                proc = Process.Start(new ProcessStartInfo(exe, "-t") { WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden });
+            }
+
+            public List<int> Failed()
+            {
+                bool dead; try { dead = proc.HasExited; } catch { dead = true; }
+                bool err = false;
+                try { var res = Path.Combine(dir, "results.txt"); err = File.Exists(res) && P95Error.IsMatch(File.ReadAllText(res)); } catch { }
+                Closed = dead && !err ? new List<int> { -1 } : new List<int>();
+                Codes = new Dictionary<int, int>();
+                if (dead && !err) try { Codes[-1] = proc.ExitCode; } catch { }
+                return dead || err ? new List<int> { -1 } : new List<int>();
+            }
+            public List<int> Closed { get; private set; } = new List<int>();
+            public Dictionary<int, int> Codes { get; private set; } = new Dictionary<int, int>();
+
+            // Prime95's own lines about the error (the worker is named in them)
+            public string Results()
+            {
+                try
+                {
+                    var f = Path.Combine(dir, "results.txt");
+                    if (!File.Exists(f)) return "";
+                    return string.Join(" | ", File.ReadAllLines(f).Where(l => P95Error.IsMatch(l) || l.IndexOf("expected", StringComparison.OrdinalIgnoreCase) >= 0 || l.IndexOf("Worker", StringComparison.OrdinalIgnoreCase) >= 0 && l.IndexOf("error", StringComparison.OrdinalIgnoreCase) >= 0).Take(6).Select(l => l.Trim()));
+                }
+                catch (Exception ex) { return "results.txt: " + ex.Message; }
+            }
+
+            public void Dispose() { try { if (!proc.HasExited) proc.Kill(); } catch { } StopAll(); }
         }
 
         public static void StopAll() { Stress.StopAll(); foreach (var p in Process.GetProcessesByName("prime95")) try { if ((p.MainModule.FileName ?? "").StartsWith(Store.DataDir, StringComparison.OrdinalIgnoreCase)) p.Kill(); } catch { } }

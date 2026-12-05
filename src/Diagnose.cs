@@ -350,13 +350,14 @@ namespace RedTune
 
         sealed class Test
         {
-            public string Name; public Func<Load.IHeavy> Load; public Action Setup, Undo; public string Skip;
-            public string Result = "не запускался";
+            public string Code, Name; public Func<Load.IHeavy> Load; public Action Setup, Undo; public string Skip;
+            public bool Paused;   // Б1: one load for the whole test, the pauses stop the copies instead of killing them
+            public string Result = "не запускался"; public bool Ran, Failed;
         }
 
         static Load.IHeavy current;
 
-        // waits until <end>, sampling every 0.5 s and checking the load; the failure, or null
+        // waits until <end>, checking the load; the failure, or null (the samples run on their own thread)
         static string Hold(double end, Load.IHeavy p, CancellationToken stop)
         {
             while (clock.Elapsed.TotalSeconds < end)
@@ -368,10 +369,10 @@ namespace RedTune
                     if (f.Count > 0)
                     {
                         var closed = p.Closed ?? new List<int>();
-                        var p95 = p as Load.P95Run;
-                        return string.Join("; ", f.Select(c => Hw.CoreName(c) + (closed.Contains(c)
+                        var p95 = p as Load.P95Run; var one = p as Load.P95One;
+                        return string.Join("; ", f.Select(c => (c >= 0 ? Hw.CoreName(c) : "ядро не названо") + (closed.Contains(c)
                             ? ": закрылась сама" + (p.Codes != null && p.Codes.ContainsKey(c) ? Load.ExitWords(p.Codes[c]) : "")
-                            : ": ошибка счёта" + (p95 != null ? " — " + p95.Results(c) : ""))));
+                            : ": ошибка счёта" + (p95 != null ? " — " + p95.Results(c) : one != null ? " — " + one.Results() : ""))));
                     }
                 }
                 Thread.Sleep(100);
@@ -379,29 +380,46 @@ namespace RedTune
             return null;
         }
 
-        // the auto-tune's check of the factory curve: idle 5 s, bursts 30 s (6 s load, 4 s rest), all-core 40 s
+        // 05.12 evening: the times from Denisjx's runs — his errors came 2-9 s after a load started, in the first or the second
+        // burst, once 8 s into the steady load after the bursts had passed, never later than 16 s into the check. So: idle 3 s,
+        // three bursts (6 s load, 4 s rest: three load starts where he failed at the first or second), 15 s steady (he failed
+        // at 8). Stops at the first error.
+        public const int BurstCount = 3, BurstOn = 6, BurstOff = 4, SteadySec = 15, IdleSec = 3;
         static string Check(Test t, CancellationToken stop, out string where)
         {
             double t0 = clock.Elapsed.TotalSeconds;
             where = "простой"; phase = "простой";
-            var r = Hold(t0 + 5, null, stop);
+            var r = Hold(t0 + IdleSec, null, stop);
             if (r != null || stop.IsCancellationRequested) return r;
-            where = "рывки"; double bEnd = clock.Elapsed.TotalSeconds + 30;
-            while (clock.Elapsed.TotalSeconds < bEnd && !stop.IsCancellationRequested)
+            Load.IHeavy kept = null;
+            try
             {
-                phase = "рывки: нагрузка";
-                using (var p = t.Load()) { current = p; r = Hold(Math.Min(bEnd, clock.Elapsed.TotalSeconds + 6), p, stop); current = null; }
-                RedTune.Load.StopAll();
-                if (r != null || stop.IsCancellationRequested) return r;
-                phase = "рывки: пауза";
-                r = Hold(Math.Min(bEnd, clock.Elapsed.TotalSeconds + 4), null, stop);
-                if (r != null) return r;
+                for (int k = 0; k < BurstCount && !stop.IsCancellationRequested; k++)
+                {
+                    where = "рывок " + (k + 1); phase = "рывок " + (k + 1) + ": нагрузка";
+                    if (t.Paused)
+                    {
+                        if (kept == null) kept = t.Load(); else ((Load.P95Run)kept).Hold(false);
+                        current = kept; r = Hold(clock.Elapsed.TotalSeconds + BurstOn, kept, stop);
+                        if (r != null || stop.IsCancellationRequested) return r;
+                        ((Load.P95Run)kept).Hold(true);
+                    }
+                    else
+                    {
+                        using (var p = t.Load()) { current = p; r = Hold(clock.Elapsed.TotalSeconds + BurstOn, p, stop); current = null; }
+                        RedTune.Load.StopAll();
+                        if (r != null || stop.IsCancellationRequested) return r;
+                    }
+                    phase = "рывок " + (k + 1) + ": пауза";
+                    r = Hold(clock.Elapsed.TotalSeconds + BurstOff, t.Paused ? kept : null, stop);
+                    if (r != null || stop.IsCancellationRequested) return r;
+                }
+                where = "ровная нагрузка"; phase = "ровная нагрузка";
+                if (t.Paused) { ((Load.P95Run)kept).Hold(false); current = kept; return Hold(clock.Elapsed.TotalSeconds + SteadySec, kept, stop); }
+                using (var p = t.Load()) { current = p; r = Hold(clock.Elapsed.TotalSeconds + SteadySec, p, stop); current = null; }
+                return r;
             }
-            if (stop.IsCancellationRequested) return null;
-            where = "ровная нагрузка"; phase = "ровная нагрузка";
-            using (var p = t.Load()) { current = p; r = Hold(clock.Elapsed.TotalSeconds + 40, p, stop); current = null; }
-            RedTune.Load.StopAll();
-            return r;
+            finally { current = null; if (kept != null) kept.Dispose(); RedTune.Load.StopAll(); }
         }
 
         static int[] Order() // 0, 8, 1, 9, …: the chiplets in turn
@@ -414,7 +432,8 @@ namespace RedTune
         {
             SetThreadExecutionState(0x80000001);
             var all = Enumerable.Range(0, Hw.CurveCores).ToArray();
-            int[] lenovoBase = null; float tdcBase = 0, edcBase = 0; bool tdcSet = false, edcSet = false, fansSet = false, wattsSet = false;
+            int[] lenovoBase = null; float tdcBase = 0, edcBase = 0; bool tdcSet = false, edcSet = false, fansSet = false, wattsSet = false, planSet = false, modeLeft = false;
+            Guid prevPlan = Guid.Empty, tunePlan = Guid.Empty;
             bool lenovo = Hw.ModePower && !FwMode.Asus;
             var tests = new List<Test>();
             int done = 0; string end = null;
@@ -426,9 +445,11 @@ namespace RedTune
                 Store.Log("диагностика: начата");
                 Post("Диагностика: снимок перед нагрузкой…");
                 TuneLock.Set(true);
+                try { prevPlan = WinPower.Active(); } catch { }
                 if (Enter != null) try { Enter(); } catch (Exception ex) { Store.Log("диагностика: «" + PowerService.TuneName + "» не включился: " + ex.Message); }
                 try { CoreCurve.CapBegin(); CoreCurve.CapSet(0); } catch (Exception ex) { Store.Log("диагностика: потолок частоты Windows не снят: " + ex.Message); }
                 Thread.Sleep(2000);
+                try { tunePlan = WinPower.Active(); } catch { }
 
                 // the fans the firmware answers for
                 if (lenovo)
@@ -453,38 +474,63 @@ namespace RedTune
                 if (lenovo) try { lenovoBase = new[] { Lenovo.GetFeature(Lenovo.CpuLong), Lenovo.GetFeature(Lenovo.CpuShort), Lenovo.GetFeature(Lenovo.CpuPeak) }; } catch { lenovoBase = null; }
                 var can = Smu.Can();
                 bool p95 = Load.P95Dir(s) != null;
+                string noP95 = p95 ? null : "Prime95 не найден";
                 int tdcTest = tdcBase > 115.5f ? 115 : (int)Math.Round(tdcBase) - 10, edcTest = edcBase > 140.5f ? 140 : (int)Math.Round(edcBase) - 20;
-                Func<Load.IHeavy> prime = () => p95 ? (Load.IHeavy)new Load.P95Run(s, all, true) : new Stress.Run(all, true);
-                Txt("Тесты: каждый — проверка заводской кривой как в автотюне (простой 5 с, рывки 30 с по 6 с нагрузки и 4 с паузы, ровная нагрузка 40 с), все ядра на 0, до первой ошибки");
-                tests.Add(new Test { Name = "как в автотюне", Load = () => Load.Heavy(s, all, true) });
-                tests.Add(new Test { Name = "копии Prime95 по одной, через 50 мс, чиплеты по очереди", Load = () => new Load.P95Run(s, Order(), true, false, false, 50), Skip = p95 ? null : "Prime95 не найден" });
-                tests.Add(new Test { Name = "нагрузка Red Tune Test вместо Prime95", Load = () => new Stress.Run(all, true), Skip = Stress.Available ? null : "Red Tune Test здесь не работает (нет AVX2)" });
+                // А1 is the auto-tune's load as it is: 16 Prime95 copies at once, each pinned to its core, both threads, AVX2 + FMA3
+                // without AVX-512, sizes 36-248K, killed and started again for every burst. Every other test changes ONE thing.
+                Func<Load.IHeavy> a1 = () => new Load.P95Run(s, all, true);
+                var zero = new int[Hw.CurveCores];
+                Txt("Тесты: каждый — простой " + IdleSec + " с, " + BurstCount + " рывка по " + BurstOn + " с нагрузки и " + BurstOff + " с паузы, ровная нагрузка " + SteadySec + " с; все ядра на 0; до первой ошибки. А1 — нагрузка автотюна как есть: 16 копий Prime95 разом, каждая на своём ядре, 2 потока, AVX2 + FMA3 без AVX-512, FFT 36–248K, в каждом рывке копии запускаются заново. В остальных тестах изменено одно");
+                tests.Add(new Test { Code = "А1", Name = "как в автотюне", Load = a1, Skip = noP95 });
+                tests.Add(new Test { Code = "А2", Name = "Prime95 одной программой на все ядра, настройки по умолчанию", Load = () => new Load.P95One(s), Skip = noP95 });
+                tests.Add(new Test { Code = "Б1", Name = "копии на паузе вместо перезапуска", Load = a1, Paused = true, Skip = noP95 });
+                tests.Add(new Test { Code = "Б2", Name = "копии без привязки к ядрам", Load = () => new Load.P95Run(s, all, true, false, false, 0, false), Skip = noP95 });
+                tests.Add(new Test { Code = "Б3", Name = "1 поток на ядро", Load = () => new Load.P95Run(s, all, true, false, true), Skip = noP95 });
+                tests.Add(new Test { Code = "Б4", Name = "без AVX (SSE)", Load = () => new Load.P95Run(s, all, false, false, false, 0, true, 36, 248), Skip = noP95 });
+                tests.Add(new Test { Code = "Б5", Name = "с AVX-512", Load = () => new Load.P95Run(s, all, true, true), Skip = noP95 });
+                tests.Add(new Test { Code = "Б6", Name = "большие FFT 448K–4096K", Load = () => new Load.P95Run(s, all, true, false, false, 0, true, 448, 4096), Skip = noP95 });
+                tests.Add(new Test { Code = "Б7", Name = "копии Prime95 по одной, через 50 мс, чиплеты по очереди", Load = () => new Load.P95Run(s, Order(), true, false, false, 50), Skip = noP95 });
+                tests.Add(new Test { Code = "Б8", Name = "нагрузка Red Tune Test вместо Prime95", Load = () => new Stress.Run(all, true), Skip = Stress.Available ? null : "Red Tune Test здесь не работает (нет AVX2)" });
                 tests.Add(new Test
                 {
-                    Name = "вентиляторы на максимуме", Load = prime, Skip = lenovo ? null : "не Lenovo",
+                    Code = "У1", Name = "обычный план Windows вместо «Тюнинг»", Load = a1,
+                    Skip = noP95 ?? (prevPlan == Guid.Empty || tunePlan == Guid.Empty ? "план не читается" : prevPlan == tunePlan ? "обычный план и есть «Тюнинг»" : null),
+                    Setup = () => { planSet = true; WinPower.SetActive(prevPlan); Thread.Sleep(1500); Txt("  план: " + WinPower.Active()); },
+                    Undo = () => { WinPower.SetActive(tunePlan); planSet = false; Thread.Sleep(1000); },
+                });
+                tests.Add(new Test
+                {
+                    Code = "У2", Name = "обычный режим и пресет вместо «00 Тюнинг»", Load = a1, Skip = noP95 ?? (lenovo && Leave != null && Enter != null ? null : "режимы тут не переключаются"),
+                    // what stood before the diagnosis comes back (the lock keeps its curve and card off: the cores stay at 0), then «00 Тюнинг» again
+                    Setup = () => { modeLeft = true; Leave(); Thread.Sleep(2500); Smu.Write(zero); Thread.Sleep(1000); Txt("  режим " + FwMode.Get() + " · план " + WinPower.Active()); },
+                    Undo = () => { Enter(); modeLeft = false; Thread.Sleep(1500); try { CoreCurve.CapSet(0); } catch { } Smu.Write(zero); Thread.Sleep(1000); },
+                });
+                tests.Add(new Test
+                {
+                    Code = "Н1", Name = "вентиляторы на максимуме", Load = a1, Skip = noP95 ?? (lenovo ? null : "не Lenovo"),
                     Setup = () => { Lenovo.SetFeature(Lenovo.FanFullSpeed, 1); fansSet = true; Thread.Sleep(5000); },
                     Undo = () => { Lenovo.SetFeature(Lenovo.FanFullSpeed, 0); fansSet = false; },
                 });
                 tests.Add(new Test
                 {
-                    Name = "мощность 70 / 80 / 90 W", Load = prime, Skip = lenovo && lenovoBase != null ? null : "пределы мощности тут не пишутся",
+                    Code = "Н2", Name = "мощность 70 / 80 / 90 W", Load = a1, Skip = noP95 ?? (lenovo && lenovoBase != null ? null : "пределы мощности тут не пишутся"),
                     Setup = () => { wattsSet = true; Lenovo.SetFeature(Lenovo.CpuLong, 70); Lenovo.SetFeature(Lenovo.CpuShort, 80); Lenovo.SetFeature(Lenovo.CpuPeak, 90); Thread.Sleep(1500); },
                     Undo = () => { Lenovo.SetFeature(Lenovo.CpuPeak, lenovoBase[2]); Lenovo.SetFeature(Lenovo.CpuShort, lenovoBase[1]); Lenovo.SetFeature(Lenovo.CpuLong, lenovoBase[0]); wattsSet = false; Thread.Sleep(1500); },
                 });
                 tests.Add(new Test
                 {
-                    Name = "TDC " + tdcTest + " A (свой " + tdcBase.ToString("0", Inv) + " A)", Load = prime, Skip = can[1] && tdcBase > 0 ? null : "TDC тут не пишется",
+                    Code = "Н3", Name = "TDC " + tdcTest + " A (свой " + tdcBase.ToString("0", Inv) + " A)", Load = a1, Skip = noP95 ?? (can[1] && tdcBase > 0 ? null : "TDC тут не пишется"),
                     Setup = () => { tdcSet = true; Txt("  TDC " + tdcTest + " A: " + Smu.SetLimit(1, tdcTest)); },
                     Undo = () => { Txt("  TDC назад " + tdcBase.ToString("0", Inv) + " A: " + Smu.SetLimit(1, (int)Math.Round(tdcBase))); tdcSet = false; },
                 });
                 tests.Add(new Test
                 {
-                    Name = "EDC " + edcTest + " A (свой " + edcBase.ToString("0", Inv) + " A)", Load = prime, Skip = can[2] && edcBase > 0 ? null : "EDC тут не пишется",
+                    Code = "Н4", Name = "EDC " + edcTest + " A (свой " + edcBase.ToString("0", Inv) + " A)", Load = a1, Skip = noP95 ?? (can[2] && edcBase > 0 ? null : "EDC тут не пишется"),
                     Setup = () => { edcSet = true; Txt("  EDC " + edcTest + " A: " + Smu.SetLimit(2, edcTest)); },
                     Undo = () => { Txt("  EDC назад " + edcBase.ToString("0", Inv) + " A: " + Smu.SetLimit(2, (int)Math.Round(edcBase))); edcSet = false; },
                 });
+                tests.Add(new Test { Code = "А1", Name = "как в автотюне, ещё раз", Load = a1, Skip = noP95 });
 
-                var zero = new int[Hw.CurveCores];
                 var got = Smu.Write(zero);
                 Txt("Кривая на время диагностики: " + Store.Join(got));
                 Thread.Sleep(3000);
@@ -495,24 +541,25 @@ namespace RedTune
                 {
                     var t = tests[i];
                     testNo = i + 1;
-                    if (t.Skip != null) { t.Result = "пропущен: " + t.Skip; Txt("--- " + testNo + ". " + t.Name + ": " + t.Result); continue; }
-                    // cool down to about where the first test began: at least 20 s, at most 90 s
-                    if (i > 0)
+                    if (t.Skip != null) { t.Result = "пропущен: " + t.Skip; Txt("--- " + t.Code + ". " + t.Name + ": " + t.Result); continue; }
+                    // every test starts about as warm as the first: down to the idle temperature + 8 °C, at least 20 s, at most 60 s
+                    if (tests.Take(i).Any(x => x.Ran))
                     {
                         phase = "остывание";
-                        double cEnd = clock.Elapsed.TotalSeconds + 90, cMin = clock.Elapsed.TotalSeconds + 20;
+                        double cEnd = clock.Elapsed.TotalSeconds + 60, cMin = clock.Elapsed.TotalSeconds + 20;
+                        Post("Диагностика: остывание перед тестом " + t.Code + " (" + testNo + " из " + tests.Count + ")");
                         while (clock.Elapsed.TotalSeconds < cEnd && !stop.IsCancellationRequested)
                         {
-                            Post("Диагностика: остывание перед тестом " + testNo + " из " + tests.Count);
                             Hold(clock.Elapsed.TotalSeconds + 2, null, stop);
                             int tc = -1; try { if (Tctl.Available) tc = Tctl.Read(); } catch { }
                             if (clock.Elapsed.TotalSeconds >= cMin && (idleTemp < 0 || tc < 0 || tc <= idleTemp + 8)) break;
                         }
                         if (stop.IsCancellationRequested) break;
                     }
-                    File.WriteAllText(FlagPath, testNo + ". " + t.Name);
-                    Post("Диагностика: тест " + testNo + " из " + tests.Count + " — " + t.Name);
-                    Txt("--- " + testNo + ". " + t.Name + " · " + DateTime.Now.ToString("HH:mm:ss", Inv) + " · " + (idleTemp >= 0 ? (Tctl.Available ? Tctl.Read() : -1) + " °C" : ""));
+                    File.WriteAllText(FlagPath, t.Code + ". " + t.Name);
+                    Post("Диагностика: тест " + t.Code + " (" + testNo + " из " + tests.Count + ") — " + t.Name);
+                    int tNow = -1; try { if (Tctl.Available) tNow = Tctl.Read(); } catch { }
+                    Txt("--- " + t.Code + ". " + t.Name + " · " + DateTime.Now.ToString("HH:mm:ss", Inv) + " · " + tNow + " °C");
                     var wheaFrom = DateTime.Now;
                     string where = "", fail = null; double tStart = clock.Elapsed.TotalSeconds;
                     try
@@ -523,7 +570,7 @@ namespace RedTune
                         tStart = clock.Elapsed.TotalSeconds;
                         fail = Check(t, stop, out where);
                     }
-                    catch (Exception ex) { fail = "ошибка Red Tune, не процессора: " + ex.Message; Store.Log("диагностика: ошибка в тесте " + testNo + ": " + ex); }
+                    catch (Exception ex) { fail = "ошибка Red Tune, не процессора: " + ex.Message; Store.Log("диагностика: ошибка в тесте " + t.Code + ": " + ex); }
                     finally
                     {
                         Load.StopAll();
@@ -533,17 +580,17 @@ namespace RedTune
                     double at = clock.Elapsed.TotalSeconds - tStart;
                     List<Load.WheaHit> whea = null; try { whea = Load.WheaHits(wheaFrom); } catch { }
                     string wheaText = whea != null && whea.Count > 0 ? " · WHEA: " + string.Join("; ", whea.Select(h => (h.Core >= 0 ? Hw.CoreName(h.Core) : "-") + " " + h.Text)) : "";
+                    t.Ran = true; t.Failed = fail != null || wheaText != "";
                     t.Result = fail == null ? "чисто" + wheaText : "ОШИБКА на +" + at.ToString("0.0", Inv) + " с (" + where + "): " + fail + wheaText;
                     done++;
                     Txt("  итог: " + t.Result);
-                    // the 5 s before the error, and the means of the load
                     List<Row> mine; lock (recent) mine = recent.ToList();
                     if (fail != null && mine.Count > 0)
                     {
                         Txt("  за 5 с до ошибки (t, фаза, W, TDC A, EDC A, Tctl °C, ГГц ср., В ср., загрузка %):");
                         foreach (var r in mine) Txt("    " + r.T.ToString("0.0", Inv) + "  " + r.Phase + "  " + F(r.Fast, "0") + " W  " + F(r.Tdc, "0.0") + " A  " + F(r.Edc, "0.0") + " A  " + r.Tctl + " °C  " + r.Ghz.Average().ToString("0.00", Inv) + " ГГц  " + r.Volt.Average().ToString("0.000", Inv) + " В  " + r.Busy.Average().ToString("0", Inv) + " %");
                     }
-                    Store.Log("диагностика: тест " + testNo + " (" + t.Name + "): " + t.Result);
+                    Store.Log("диагностика: тест " + t.Code + " (" + t.Name + "): " + t.Result);
                 }
             }
             catch (Exception ex) { end = "ошибка Red Tune: " + ex.Message; Store.Log("диагностика: " + ex); }
@@ -555,6 +602,9 @@ namespace RedTune
                 try { if (wattsSet && lenovoBase != null) { Lenovo.SetFeature(Lenovo.CpuPeak, lenovoBase[2]); Lenovo.SetFeature(Lenovo.CpuShort, lenovoBase[1]); Lenovo.SetFeature(Lenovo.CpuLong, lenovoBase[0]); } } catch { }
                 try { if (tdcSet && tdcBase > 0) Smu.SetLimit(1, (int)Math.Round(tdcBase)); } catch { }
                 try { if (edcSet && edcBase > 0) Smu.SetLimit(2, (int)Math.Round(edcBase)); } catch { }
+                try { if (planSet && tunePlan != Guid.Empty) WinPower.SetActive(tunePlan); } catch { }
+                // У2 cut short: what stood is already back (Leave), so the final Leave below must not run on a «00 Тюнинг» it never left
+                if (modeLeft) try { if (Enter != null) Enter(); } catch { }
                 try { if (ActiveValues != null) Smu.Write(ActiveValues()); } catch (Exception ex) { Store.Quiet("диагностика: возврат кривой", ex); }
                 TuneLock.Set(false);
                 if (Leave != null) try { Leave(); } catch (Exception ex) { Store.Log("диагностика: прежний режим не вернулся: " + ex.Message); }
@@ -564,7 +614,18 @@ namespace RedTune
                 var amps = CoreCurve.Amps();
                 Txt("=== Конец" + (stopWhy != null ? " (остановлено: " + stopWhy + ")" : end != null ? " (" + end + ")" : "") + " · " + DateTime.Now.ToString("HH:mm:ss", Inv) + " · кривая " + Store.Join(Smu.Read()) + " · TDC " + (amps == null ? "-" : amps.TdcLimit.ToString("0", Inv)) + " A, EDC " + (amps == null ? "-" : amps.EdcLimit.ToString("0", Inv)) + " A");
                 Txt("Итог:");
-                for (int i = 0; i < tests.Count; i++) Txt("  " + (i + 1) + ". " + tests[i].Name + " — " + tests[i].Result);
+                foreach (var t in tests) Txt("  " + t.Code + ". " + t.Name + " — " + t.Result);
+                var ran = tests.Where(t => t.Ran).ToList();
+                if (ran.Count > 0)
+                {
+                    Txt("Прошли: " + (ran.Any(t => !t.Failed) ? string.Join(", ", ran.Where(t => !t.Failed).Select(t => t.Code)) : "ни один"));
+                    Txt("Не прошли: " + (ran.Any(t => t.Failed) ? string.Join(", ", ran.Where(t => t.Failed).Select(t => t.Code)) : "ни один"));
+                    var refs = tests.Where(t => t.Code == "А1" && t.Ran).ToList();
+                    Txt(refs.Count == 0 ? "А1 не прошёл до конца: сравнивать не с чем"
+                        : refs.All(t => t.Failed) ? "А1 упал " + (refs.Count > 1 ? "оба раза" : "") + ": тест, который прошёл, указывает на причину"
+                        : refs.All(t => !t.Failed) ? "А1 прошёл: ошибка в этот раз не повторилась, «прошёл» у остальных тестов ничего не значит"
+                        : "А1 упал один раз из двух: ошибка нестабильна, одиночное «прошёл» мало что значит");
+                }
                 Store.Log("диагностика: окончена" + (stopWhy != null ? ", остановлена: " + stopWhy : ""));
             }
             // the report: sent by itself when at least one test ran

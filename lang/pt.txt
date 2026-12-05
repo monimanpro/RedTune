@@ -1653,8 +1653,8 @@ w	23e81fea	A curva serve para qualquer potência
 w	4b15cefe	Diagnóstico
 w	55daf4c1	Diagnóstico do autoajuste
 w	55558097	Iniciar diagnóstico
-w	017964e9	Se o autoajuste parou na curva de fábrica: por cerca de 9 minutos ele a testa de sete maneiras (início da carga, carga, ventoinhas, potência, corrente) e envia o relatório ao autor sozinho. Não use o notebook enquanto isso
-w	3a68c98d	Cerca de 9 minutos. Todos os núcleos na curva de fábrica, o processador em carga total em testes curtos. Enquanto isso o Red Tune ativa “Personalizado” com “00 Ajuste” e bloqueia as configurações; depois deixa tudo como estava. Não use o notebook enquanto isso.\n\nNo fim o relatório vai sozinho ao autor: o registro, as configurações e as medições, sem nomes.
+w	1081c710	Se o autoajuste parou na curva de fábrica: 17 testes curtos, de 10 a 20 minutos — a carga do autoajuste contra o Prime95 comum, cada um dos seus ajustes separadamente, o modo de energia, as ventoinhas, a potência e a corrente. O relatório vai sozinho ao autor. Não use o notebook enquanto isso
+w	99c31235	De 10 a 20 minutos: 17 testes curtos, todos os núcleos na curva de fábrica, o processador em carga total. Enquanto isso o Red Tune ativa “Personalizado” com “00 Ajuste” e bloqueia as configurações; depois deixa tudo como estava. Não use o notebook enquanto isso.\n\nNo fim o relatório vai sozinho ao autor: o registro, as configurações e as medições, sem nomes.
 w	04595a29	Diagnóstico do autoajuste em andamento: o modo, os limites, a curva e a placa de vídeo não mudam até ele terminar
 w	14e2e130	Diagnóstico interrompido: o modo de energia foi alterado
 w	39866062	Diagnóstico: lendo tudo antes da carga…
@@ -2624,4 +2624,14 @@ f	5c03c6d7	interrompido pelo botão
 f	af7062ce	interrompido por comando
 f	599ca776	o modo de energia foi alterado para “
 f	6bd810e6	o Red Tune foi fechado
+f	36dcfc61	Prime95 como um só programa em todos os núcleos, configurações padrão
+f	f37f6b2a	cópias em pausa em vez de reiniciadas
+f	a39f0bbd	cópias sem fixar em núcleos
+f	79aef0df	1 thread por núcleo
+f	61450b45	sem AVX (SSE)
+f	2b74cec4	com AVX-512
+f	00c9f256	FFTs grandes 448K–4096K
+f	692e83f2	o plano do Windows habitual em vez de “Ajuste”
+f	ed0689df	o modo e a predefinição habituais em vez de “00 Ajuste”
+f	9f8152fd	como no autoajuste, mais uma vez
 f	00620f23	erro do Red Tune: 

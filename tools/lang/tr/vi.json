@@ -2669,5 +2669,17 @@
 "f6bd810e6":"Red Tune đã đóng",
 "f00620f23":"lỗi Red Tune: ",
 "w3a68c98d":"Khoảng 9 phút. Mọi nhân ở đường cong gốc, bộ xử lý chạy tải tối đa trong các bài kiểm tra ngắn. Trong lúc đó Red Tune bật “Tùy chỉnh” với “00 Tinh chỉnh” và khóa các thiết lập, rồi trả mọi thứ về như cũ. Đừng dùng laptop trong lúc này.\n\nCuối cùng báo cáo tự gửi cho tác giả: nhật ký, thiết lập và số đo, không có tên.",
-"faf7062ce":"dừng bằng lệnh"
+"faf7062ce":"dừng bằng lệnh",
+"w1081c710":"Nếu tự tinh chỉnh dừng ở đường cong gốc: 17 bài kiểm tra ngắn, từ 10 đến 20 phút — tải của tự tinh chỉnh so với Prime95 thông thường, từng thiết lập của nó riêng rẽ, chế độ nguồn, quạt, công suất và dòng điện. Báo cáo tự gửi cho tác giả. Đừng dùng laptop trong lúc này",
+"w99c31235":"Từ 10 đến 20 phút: 17 bài kiểm tra ngắn, mọi nhân ở đường cong gốc, bộ xử lý chạy tải tối đa. Trong lúc đó Red Tune bật “Tùy chỉnh” với “00 Tinh chỉnh” và khóa các thiết lập, rồi trả mọi thứ về như cũ. Đừng dùng laptop trong lúc này.\n\nCuối cùng báo cáo tự gửi cho tác giả: nhật ký, thiết lập và số đo, không có tên.",
+"f36dcfc61":"Prime95 một chương trình trên mọi nhân, thiết lập mặc định",
+"ff37f6b2a":"tạm dừng các bản thay vì khởi động lại",
+"fa39f0bbd":"các bản không gắn với nhân",
+"f79aef0df":"1 luồng mỗi nhân",
+"f61450b45":"không AVX (SSE)",
+"f2b74cec4":"có AVX-512",
+"f00c9f256":"FFT lớn 448K–4096K",
+"f692e83f2":"gói Windows thường dùng thay cho “Tinh chỉnh”",
+"fed0689df":"chế độ và preset thường dùng thay cho “00 Tinh chỉnh”",
+"f9f8152fd":"như trong tự tinh chỉnh, thêm một lần"
 }

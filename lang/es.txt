@@ -1653,8 +1653,8 @@ w	23e81fea	La curva sirve para cualquier potencia
 w	4b15cefe	Diagnóstico
 w	55daf4c1	Diagnóstico del autoajuste
 w	55558097	Iniciar diagnóstico
-w	017964e9	Si el autoajuste se detuvo en la curva de fábrica: durante unos 9 minutos la prueba de siete maneras (arranque de carga, carga, ventiladores, potencia, corriente) y envía el informe al autor por sí solo. No uses el portátil mientras tanto
-w	3a68c98d	Unos 9 minutos. Todos los núcleos en la curva de fábrica, el procesador a plena carga en pruebas cortas. Mientras tanto Red Tune activa “Personalizado” con “00 Ajuste” y bloquea los ajustes; después lo deja todo como estaba. No uses el portátil mientras tanto.\n\nAl final el informe se envía al autor por sí solo: el registro, los ajustes y las mediciones, sin nombres.
+w	1081c710	Si el autoajuste se detuvo en la curva de fábrica: 17 pruebas cortas, de 10 a 20 minutos — la carga del autoajuste frente a Prime95 normal, cada uno de sus ajustes por separado, el modo de energía, los ventiladores, la potencia y la corriente. El informe se envía al autor por sí solo. No uses el portátil mientras tanto
+w	99c31235	De 10 a 20 minutos: 17 pruebas cortas, todos los núcleos en la curva de fábrica, el procesador a plena carga. Mientras tanto Red Tune activa “Personalizado” con “00 Ajuste” y bloquea los ajustes; después lo deja todo como estaba. No uses el portátil mientras tanto.\n\nAl final el informe se envía al autor por sí solo: el registro, los ajustes y las mediciones, sin nombres.
 w	04595a29	Diagnóstico del autoajuste en curso: el modo, los límites, la curva y la tarjeta gráfica no cambian hasta que termine
 w	14e2e130	Diagnóstico detenido: se cambió el modo de energía
 w	39866062	Diagnóstico: lectura de todo antes de la carga…
@@ -2624,4 +2624,14 @@ f	5c03c6d7	detenido con el botón
 f	af7062ce	detenido por comando
 f	599ca776	se cambió el modo de energía a “
 f	6bd810e6	Red Tune se cerró
+f	36dcfc61	Prime95 como un solo programa en todos los núcleos, ajustes por defecto
+f	f37f6b2a	copias en pausa en lugar de reiniciarlas
+f	a39f0bbd	copias sin fijar a núcleos
+f	79aef0df	1 hilo por núcleo
+f	61450b45	sin AVX (SSE)
+f	2b74cec4	con AVX-512
+f	00c9f256	FFT grandes 448K–4096K
+f	692e83f2	el plan de Windows habitual en lugar de “Ajuste”
+f	ed0689df	el modo y el preajuste habituales en lugar de “00 Ajuste”
+f	9f8152fd	como en el autoajuste, otra vez
 f	00620f23	error de Red Tune: 

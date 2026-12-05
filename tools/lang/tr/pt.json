@@ -2669,5 +2669,17 @@
 "f6bd810e6":"o Red Tune foi fechado",
 "f00620f23":"erro do Red Tune: ",
 "w3a68c98d":"Cerca de 9 minutos. Todos os núcleos na curva de fábrica, o processador em carga total em testes curtos. Enquanto isso o Red Tune ativa “Personalizado” com “00 Ajuste” e bloqueia as configurações; depois deixa tudo como estava. Não use o notebook enquanto isso.\n\nNo fim o relatório vai sozinho ao autor: o registro, as configurações e as medições, sem nomes.",
-"faf7062ce":"interrompido por comando"
+"faf7062ce":"interrompido por comando",
+"w1081c710":"Se o autoajuste parou na curva de fábrica: 17 testes curtos, de 10 a 20 minutos — a carga do autoajuste contra o Prime95 comum, cada um dos seus ajustes separadamente, o modo de energia, as ventoinhas, a potência e a corrente. O relatório vai sozinho ao autor. Não use o notebook enquanto isso",
+"w99c31235":"De 10 a 20 minutos: 17 testes curtos, todos os núcleos na curva de fábrica, o processador em carga total. Enquanto isso o Red Tune ativa “Personalizado” com “00 Ajuste” e bloqueia as configurações; depois deixa tudo como estava. Não use o notebook enquanto isso.\n\nNo fim o relatório vai sozinho ao autor: o registro, as configurações e as medições, sem nomes.",
+"f36dcfc61":"Prime95 como um só programa em todos os núcleos, configurações padrão",
+"ff37f6b2a":"cópias em pausa em vez de reiniciadas",
+"fa39f0bbd":"cópias sem fixar em núcleos",
+"f79aef0df":"1 thread por núcleo",
+"f61450b45":"sem AVX (SSE)",
+"f2b74cec4":"com AVX-512",
+"f00c9f256":"FFTs grandes 448K–4096K",
+"f692e83f2":"o plano do Windows habitual em vez de “Ajuste”",
+"fed0689df":"o modo e a predefinição habituais em vez de “00 Ajuste”",
+"f9f8152fd":"como no autoajuste, mais uma vez"
 }

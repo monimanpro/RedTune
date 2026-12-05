@@ -250,5 +250,113 @@
   "th": "หยุดด้วยคำสั่ง",
   "vi": "dừng bằng lệnh",
   "id": "dihentikan dengan perintah"
+ },
+ "w1081c710": {
+  "es": "Si el autoajuste se detuvo en la curva de fábrica: 17 pruebas cortas, de 10 a 20 minutos — la carga del autoajuste frente a Prime95 normal, cada uno de sus ajustes por separado, el modo de energía, los ventiladores, la potencia y la corriente. El informe se envía al autor por sí solo. No uses el portátil mientras tanto",
+  "pt": "Se o autoajuste parou na curva de fábrica: 17 testes curtos, de 10 a 20 minutos — a carga do autoajuste contra o Prime95 comum, cada um dos seus ajustes separadamente, o modo de energia, as ventoinhas, a potência e a corrente. O relatório vai sozinho ao autor. Não use o notebook enquanto isso",
+  "zh": "如果自动调校停在了出厂曲线：17 项短测试，10 到 20 分钟——自动调校的负载对比普通 Prime95、其每项设置单独测试、电源模式、风扇、功率和电流。报告会自动发送给作者。期间请勿使用笔记本电脑",
+  "ko": "자동 튜닝이 공장 커브에서 멈췄다면: 짧은 테스트 17개, 10~20분 — 자동 튜닝의 부하와 일반 Prime95 비교, 그 설정 하나하나, 전원 모드, 팬, 전력, 전류. 보고서는 작성자에게 자동으로 전송됩니다. 그동안 노트북을 사용하지 마세요",
+  "th": "หากการปรับอัตโนมัติหยุดที่เคิร์ฟจากโรงงาน: การทดสอบสั้น 17 รายการ 10 ถึง 20 นาที — โหลดของการปรับอัตโนมัติเทียบกับ Prime95 ปกติ การตั้งค่าแต่ละอย่างแยกกัน โหมดพลังงาน พัดลม กำลังไฟ และกระแส รายงานจะส่งให้ผู้พัฒนาเอง ระหว่างนี้อย่าใช้แล็ปท็อป",
+  "vi": "Nếu tự tinh chỉnh dừng ở đường cong gốc: 17 bài kiểm tra ngắn, từ 10 đến 20 phút — tải của tự tinh chỉnh so với Prime95 thông thường, từng thiết lập của nó riêng rẽ, chế độ nguồn, quạt, công suất và dòng điện. Báo cáo tự gửi cho tác giả. Đừng dùng laptop trong lúc này",
+  "id": "Jika tala otomatis berhenti di kurva pabrik: 17 uji singkat, 10 hingga 20 menit — beban tala otomatis dibandingkan Prime95 biasa, tiap pengaturannya satu per satu, mode daya, kipas, daya, dan arus. Laporan terkirim ke pembuat secara otomatis. Jangan gunakan laptop selama itu"
+ },
+ "w99c31235": {
+  "es": "De 10 a 20 minutos: 17 pruebas cortas, todos los núcleos en la curva de fábrica, el procesador a plena carga. Mientras tanto Red Tune activa “Personalizado” con “00 Ajuste” y bloquea los ajustes; después lo deja todo como estaba. No uses el portátil mientras tanto.\n\nAl final el informe se envía al autor por sí solo: el registro, los ajustes y las mediciones, sin nombres.",
+  "pt": "De 10 a 20 minutos: 17 testes curtos, todos os núcleos na curva de fábrica, o processador em carga total. Enquanto isso o Red Tune ativa “Personalizado” com “00 Ajuste” e bloqueia as configurações; depois deixa tudo como estava. Não use o notebook enquanto isso.\n\nNo fim o relatório vai sozinho ao autor: o registro, as configurações e as medições, sem nomes.",
+  "zh": "10 到 20 分钟：17 项短测试，所有核心使用出厂曲线，处理器满载运行。期间 Red Tune 会切换到“自定义”并使用“00 调校”，锁定设置，结束后恢复原样。期间请勿使用笔记本电脑。\n\n最后报告会自动发送给作者：日志、设置和测量数据，其中没有姓名。",
+  "ko": "10~20분: 짧은 테스트 17개, 모든 코어가 공장 커브에 있고 프로세서에 최대 부하가 걸립니다. 그동안 Red Tune은 “사용자” 모드와 “00 튜닝”을 켜고 설정을 잠근 뒤, 끝나면 모두 원래대로 돌려놓습니다. 그동안 노트북을 사용하지 마세요.\n\n마지막에 보고서가 작성자에게 자동으로 전송됩니다: 로그, 설정, 측정값이며 이름은 들어 있지 않습니다.",
+  "th": "10 ถึง 20 นาที: การทดสอบสั้น 17 รายการ ทุกคอร์ใช้เคิร์ฟจากโรงงาน โปรเซสเซอร์รับโหลดเต็ม ระหว่างนี้ Red Tune จะเปิด “กำหนดเอง” กับ “00 ปรับจูน” และล็อกการตั้งค่า จากนั้นคืนทุกอย่างตามเดิม ระหว่างนี้อย่าใช้แล็ปท็อป\n\nตอนท้ายรายงานจะส่งให้ผู้พัฒนาเอง: บันทึก การตั้งค่า และค่าที่วัดได้ ไม่มีชื่อบุคคล",
+  "vi": "Từ 10 đến 20 phút: 17 bài kiểm tra ngắn, mọi nhân ở đường cong gốc, bộ xử lý chạy tải tối đa. Trong lúc đó Red Tune bật “Tùy chỉnh” với “00 Tinh chỉnh” và khóa các thiết lập, rồi trả mọi thứ về như cũ. Đừng dùng laptop trong lúc này.\n\nCuối cùng báo cáo tự gửi cho tác giả: nhật ký, thiết lập và số đo, không có tên.",
+  "id": "10 hingga 20 menit: 17 uji singkat, semua inti di kurva pabrik, prosesor berbeban penuh. Selama itu Red Tune menyalakan “Kustom” dengan “00 Penyetelan” dan mengunci pengaturan, lalu mengembalikan semuanya seperti semula. Jangan gunakan laptop selama itu.\n\nDi akhir, laporan terkirim ke pembuat secara otomatis: jurnal, pengaturan, dan hasil ukur, tanpa nama."
+ },
+ "f36dcfc61": {
+  "es": "Prime95 como un solo programa en todos los núcleos, ajustes por defecto",
+  "pt": "Prime95 como um só programa em todos os núcleos, configurações padrão",
+  "zh": "Prime95 单个程序运行于所有核心，默认设置",
+  "ko": "모든 코어에 Prime95 단일 프로그램, 기본 설정",
+  "th": "Prime95 โปรแกรมเดียวบนทุกคอร์ ค่าเริ่มต้น",
+  "vi": "Prime95 một chương trình trên mọi nhân, thiết lập mặc định",
+  "id": "Prime95 sebagai satu program di semua inti, pengaturan bawaan"
+ },
+ "ff37f6b2a": {
+  "es": "copias en pausa en lugar de reiniciarlas",
+  "pt": "cópias em pausa em vez de reiniciadas",
+  "zh": "副本暂停而非重新启动",
+  "ko": "다시 시작하는 대신 사본 일시 정지",
+  "th": "พักสำเนาแทนการเริ่มใหม่",
+  "vi": "tạm dừng các bản thay vì khởi động lại",
+  "id": "salinan dijeda alih-alih dijalankan ulang"
+ },
+ "fa39f0bbd": {
+  "es": "copias sin fijar a núcleos",
+  "pt": "cópias sem fixar em núcleos",
+  "zh": "副本不绑定核心",
+  "ko": "코어에 고정하지 않은 사본",
+  "th": "สำเนาไม่ผูกกับคอร์",
+  "vi": "các bản không gắn với nhân",
+  "id": "salinan tidak terikat ke inti"
+ },
+ "f79aef0df": {
+  "es": "1 hilo por núcleo",
+  "pt": "1 thread por núcleo",
+  "zh": "每核心 1 个线程",
+  "ko": "코어당 스레드 1개",
+  "th": "1 เธรดต่อคอร์",
+  "vi": "1 luồng mỗi nhân",
+  "id": "1 utas per inti"
+ },
+ "f61450b45": {
+  "es": "sin AVX (SSE)",
+  "pt": "sem AVX (SSE)",
+  "zh": "不用 AVX（SSE）",
+  "ko": "AVX 없이 (SSE)",
+  "th": "ไม่ใช้ AVX (SSE)",
+  "vi": "không AVX (SSE)",
+  "id": "tanpa AVX (SSE)"
+ },
+ "f2b74cec4": {
+  "es": "con AVX-512",
+  "pt": "com AVX-512",
+  "zh": "使用 AVX-512",
+  "ko": "AVX-512 사용",
+  "th": "ใช้ AVX-512",
+  "vi": "có AVX-512",
+  "id": "dengan AVX-512"
+ },
+ "f00c9f256": {
+  "es": "FFT grandes 448K–4096K",
+  "pt": "FFTs grandes 448K–4096K",
+  "zh": "大 FFT 448K–4096K",
+  "ko": "큰 FFT 448K–4096K",
+  "th": "FFT ขนาดใหญ่ 448K–4096K",
+  "vi": "FFT lớn 448K–4096K",
+  "id": "FFT besar 448K–4096K"
+ },
+ "f692e83f2": {
+  "es": "el plan de Windows habitual en lugar de “Ajuste”",
+  "pt": "o plano do Windows habitual em vez de “Ajuste”",
+  "zh": "平常的 Windows 计划而非“调校”",
+  "ko": "“튜닝” 대신 평소 Windows 계획",
+  "th": "แผน Windows ปกติแทน “ปรับจูน”",
+  "vi": "gói Windows thường dùng thay cho “Tinh chỉnh”",
+  "id": "paket Windows biasa sebagai ganti “Penyetelan”"
+ },
+ "fed0689df": {
+  "es": "el modo y el preajuste habituales en lugar de “00 Ajuste”",
+  "pt": "o modo e a predefinição habituais em vez de “00 Ajuste”",
+  "zh": "平常的模式和预设而非“00 调校”",
+  "ko": "“00 튜닝” 대신 평소 모드와 프리셋",
+  "th": "โหมดและพรีเซ็ตปกติแทน “00 ปรับจูน”",
+  "vi": "chế độ và preset thường dùng thay cho “00 Tinh chỉnh”",
+  "id": "mode dan preset biasa sebagai ganti “00 Penyetelan”"
+ },
+ "f9f8152fd": {
+  "es": "como en el autoajuste, otra vez",
+  "pt": "como no autoajuste, mais uma vez",
+  "zh": "与自动调校相同，再来一次",
+  "ko": "자동 튜닝과 동일, 한 번 더",
+  "th": "เหมือนในการปรับอัตโนมัติ อีกครั้ง",
+  "vi": "như trong tự tinh chỉnh, thêm một lần",
+  "id": "seperti pada tala otomatis, sekali lagi"
  }
 }

@@ -2669,5 +2669,17 @@
 "f6bd810e6":"Red Tune ditutup",
 "f00620f23":"kesalahan Red Tune: ",
 "w3a68c98d":"Sekitar 9 menit. Semua inti di kurva pabrik, prosesor berbeban penuh dalam uji singkat. Selama itu Red Tune menyalakan “Kustom” dengan “00 Penyetelan” dan mengunci pengaturan, lalu mengembalikan semuanya seperti semula. Jangan gunakan laptop selama itu.\n\nDi akhir, laporan terkirim ke pembuat secara otomatis: jurnal, pengaturan, dan hasil ukur, tanpa nama.",
-"faf7062ce":"dihentikan dengan perintah"
+"faf7062ce":"dihentikan dengan perintah",
+"w1081c710":"Jika tala otomatis berhenti di kurva pabrik: 17 uji singkat, 10 hingga 20 menit — beban tala otomatis dibandingkan Prime95 biasa, tiap pengaturannya satu per satu, mode daya, kipas, daya, dan arus. Laporan terkirim ke pembuat secara otomatis. Jangan gunakan laptop selama itu",
+"w99c31235":"10 hingga 20 menit: 17 uji singkat, semua inti di kurva pabrik, prosesor berbeban penuh. Selama itu Red Tune menyalakan “Kustom” dengan “00 Penyetelan” dan mengunci pengaturan, lalu mengembalikan semuanya seperti semula. Jangan gunakan laptop selama itu.\n\nDi akhir, laporan terkirim ke pembuat secara otomatis: jurnal, pengaturan, dan hasil ukur, tanpa nama.",
+"f36dcfc61":"Prime95 sebagai satu program di semua inti, pengaturan bawaan",
+"ff37f6b2a":"salinan dijeda alih-alih dijalankan ulang",
+"fa39f0bbd":"salinan tidak terikat ke inti",
+"f79aef0df":"1 utas per inti",
+"f61450b45":"tanpa AVX (SSE)",
+"f2b74cec4":"dengan AVX-512",
+"f00c9f256":"FFT besar 448K–4096K",
+"f692e83f2":"paket Windows biasa sebagai ganti “Penyetelan”",
+"fed0689df":"mode dan preset biasa sebagai ganti “00 Penyetelan”",
+"f9f8152fd":"seperti pada tala otomatis, sekali lagi"
 }

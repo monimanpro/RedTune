@@ -1653,8 +1653,8 @@ w	23e81fea	Đường cong dùng được ở mọi công suất
 w	4b15cefe	Chẩn đoán
 w	55daf4c1	Chẩn đoán tự tinh chỉnh
 w	55558097	Chạy chẩn đoán
-w	017964e9	Nếu tự tinh chỉnh dừng ở đường cong gốc: trong khoảng 9 phút nó kiểm tra đường cong đó theo bảy cách (khởi động tải, tải, quạt, công suất, dòng điện) và tự gửi báo cáo cho tác giả. Đừng dùng laptop trong lúc này
-w	3a68c98d	Khoảng 9 phút. Mọi nhân ở đường cong gốc, bộ xử lý chạy tải tối đa trong các bài kiểm tra ngắn. Trong lúc đó Red Tune bật “Tùy chỉnh” với “00 Tinh chỉnh” và khóa các thiết lập, rồi trả mọi thứ về như cũ. Đừng dùng laptop trong lúc này.\n\nCuối cùng báo cáo tự gửi cho tác giả: nhật ký, thiết lập và số đo, không có tên.
+w	1081c710	Nếu tự tinh chỉnh dừng ở đường cong gốc: 17 bài kiểm tra ngắn, từ 10 đến 20 phút — tải của tự tinh chỉnh so với Prime95 thông thường, từng thiết lập của nó riêng rẽ, chế độ nguồn, quạt, công suất và dòng điện. Báo cáo tự gửi cho tác giả. Đừng dùng laptop trong lúc này
+w	99c31235	Từ 10 đến 20 phút: 17 bài kiểm tra ngắn, mọi nhân ở đường cong gốc, bộ xử lý chạy tải tối đa. Trong lúc đó Red Tune bật “Tùy chỉnh” với “00 Tinh chỉnh” và khóa các thiết lập, rồi trả mọi thứ về như cũ. Đừng dùng laptop trong lúc này.\n\nCuối cùng báo cáo tự gửi cho tác giả: nhật ký, thiết lập và số đo, không có tên.
 w	04595a29	Đang chẩn đoán tự tinh chỉnh: chế độ, giới hạn, đường cong và card đồ họa không đổi cho đến khi xong
 w	14e2e130	Đã dừng chẩn đoán: chế độ nguồn đã thay đổi
 w	39866062	Chẩn đoán: đọc mọi thứ trước khi chạy tải…
@@ -2624,4 +2624,14 @@ f	5c03c6d7	dừng bằng nút
 f	af7062ce	dừng bằng lệnh
 f	599ca776	chế độ nguồn đã đổi sang “
 f	6bd810e6	Red Tune đã đóng
+f	36dcfc61	Prime95 một chương trình trên mọi nhân, thiết lập mặc định
+f	f37f6b2a	tạm dừng các bản thay vì khởi động lại
+f	a39f0bbd	các bản không gắn với nhân
+f	79aef0df	1 luồng mỗi nhân
+f	61450b45	không AVX (SSE)
+f	2b74cec4	có AVX-512
+f	00c9f256	FFT lớn 448K–4096K
+f	692e83f2	gói Windows thường dùng thay cho “Tinh chỉnh”
+f	ed0689df	chế độ và preset thường dùng thay cho “00 Tinh chỉnh”
+f	9f8152fd	như trong tự tinh chỉnh, thêm một lần
 f	00620f23	lỗi Red Tune: 
