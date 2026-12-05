@@ -8,8 +8,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Red Tune")]
 [assembly: AssemblyDescription("Питание, кривая и настройки ноутбуков на AMD Ryzen")]
 [assembly: AssemblyProduct("Red Tune")]
-[assembly: AssemblyVersion("0.5.14.0")]
-[assembly: AssemblyFileVersion("0.5.14.0")]
+[assembly: AssemblyVersion("0.5.15.0")]
+[assembly: AssemblyFileVersion("0.5.15.0")]
 
 namespace RedTune
 {
@@ -19,6 +19,7 @@ namespace RedTune
 
         // --tray             start hidden (logon task)
         // --quit             close the running copy
+        // --diagnose         the running copy starts the auto-tune's diagnosis (a second one stops it)
         // --make-icon <file> write the app icon (build step)
         // --after <pid>      wait for an old copy to exit (restart)
         // --autostart on|off the logon task, the same one Settings creates (the installer and the uninstaller call this)
@@ -717,6 +718,10 @@ namespace RedTune
             // one's own (16.11). Nothing happens when no copy runs.
             var miniSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\RedTune.App.Mini");
             if (at("--mini") >= 0) { miniSignal.Set(); return 0; }
+            // --diagnose (05.12): the running copy starts the auto-tune's diagnosis (Diagnose), as its button does, without the
+            // question; nothing happens when no copy runs or a run is under way
+            var diagSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\RedTune.App.Diagnose");
+            if (at("--diagnose") >= 0) { diagSignal.Set(); return 0; }
 
             i = at("--after");
             int oldPid;
@@ -760,11 +765,12 @@ namespace RedTune
                 {
                     while (true)
                     {
-                        int n = WaitHandle.WaitAny(new WaitHandle[] { show, quit, miniSignal });
+                        int n = WaitHandle.WaitAny(new WaitHandle[] { show, quit, miniSignal, diagSignal });
                         try
                         {
                             if (n == 0) form.BeginInvoke((Action)form.ShowFromTray);
                             else if (n == 2) form.BeginInvoke((Action)form.ToggleMini);
+                            else if (n == 3) form.BeginInvoke((Action)form.StartDiagnose);
                             else { form.BeginInvoke((Action)form.ExitApp); return; }
                         }
                         catch { return; }

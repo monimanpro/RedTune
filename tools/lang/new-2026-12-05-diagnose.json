@@ -1,0 +1,254 @@
+{
+ "w4b15cefe": {
+  "es": "Diagnóstico",
+  "pt": "Diagnóstico",
+  "zh": "诊断",
+  "ko": "진단",
+  "th": "การวินิจฉัย",
+  "vi": "Chẩn đoán",
+  "id": "Diagnosis"
+ },
+ "w55daf4c1": {
+  "es": "Diagnóstico del autoajuste",
+  "pt": "Diagnóstico do autoajuste",
+  "zh": "自动调校诊断",
+  "ko": "자동 튜닝 진단",
+  "th": "วินิจฉัยการปรับอัตโนมัติ",
+  "vi": "Chẩn đoán tự tinh chỉnh",
+  "id": "Diagnosis tala otomatis"
+ },
+ "w55558097": {
+  "es": "Iniciar diagnóstico",
+  "pt": "Iniciar diagnóstico",
+  "zh": "开始诊断",
+  "ko": "진단 시작",
+  "th": "เริ่มการวินิจฉัย",
+  "vi": "Chạy chẩn đoán",
+  "id": "Jalankan diagnosis"
+ },
+ "w017964e9": {
+  "es": "Si el autoajuste se detuvo en la curva de fábrica: durante unos 9 minutos la prueba de siete maneras (arranque de carga, carga, ventiladores, potencia, corriente) y envía el informe al autor por sí solo. No uses el portátil mientras tanto",
+  "pt": "Se o autoajuste parou na curva de fábrica: por cerca de 9 minutos ele a testa de sete maneiras (início da carga, carga, ventoinhas, potência, corrente) e envia o relatório ao autor sozinho. Não use o notebook enquanto isso",
+  "zh": "如果自动调校停在了出厂曲线：约 9 分钟内以七种方式测试这条曲线（负载启动、负载、风扇、功率、电流），并自动把报告发送给作者。期间请勿使用笔记本电脑",
+  "ko": "자동 튜닝이 공장 커브에서 멈췄다면: 약 9분 동안 일곱 가지 방식(부하 시작, 부하, 팬, 전력, 전류)으로 그 커브를 검사하고 보고서를 작성자에게 자동으로 보냅니다. 그동안 노트북을 사용하지 마세요",
+  "th": "หากการปรับอัตโนมัติหยุดที่เคิร์ฟจากโรงงาน: ใช้เวลาราว 9 นาทีทดสอบเคิร์ฟนั้นเจ็ดแบบ (การเริ่มโหลด โหลด พัดลม กำลังไฟ กระแส) แล้วส่งรายงานให้ผู้พัฒนาเอง ระหว่างนี้อย่าใช้แล็ปท็อป",
+  "vi": "Nếu tự tinh chỉnh dừng ở đường cong gốc: trong khoảng 9 phút nó kiểm tra đường cong đó theo bảy cách (khởi động tải, tải, quạt, công suất, dòng điện) và tự gửi báo cáo cho tác giả. Đừng dùng laptop trong lúc này",
+  "id": "Jika tala otomatis berhenti di kurva pabrik: selama sekitar 9 menit kurva itu diuji dengan tujuh cara (awal beban, beban, kipas, daya, arus) dan laporannya dikirim ke pembuat secara otomatis. Jangan gunakan laptop selama itu"
+ },
+ "w04595a29": {
+  "es": "Diagnóstico del autoajuste en curso: el modo, los límites, la curva y la tarjeta gráfica no cambian hasta que termine",
+  "pt": "Diagnóstico do autoajuste em andamento: o modo, os limites, a curva e a placa de vídeo não mudam até ele terminar",
+  "zh": "正在进行自动调校诊断：结束前模式、限制、曲线和显卡都不会改变",
+  "ko": "자동 튜닝 진단 중: 끝날 때까지 모드, 한도, 커브, 그래픽 카드는 바뀌지 않습니다",
+  "th": "กำลังวินิจฉัยการปรับอัตโนมัติ: โหมด ขีดจำกัด เคิร์ฟ และการ์ดจอจะไม่เปลี่ยนจนกว่าจะเสร็จ",
+  "vi": "Đang chẩn đoán tự tinh chỉnh: chế độ, giới hạn, đường cong và card đồ họa không đổi cho đến khi xong",
+  "id": "Diagnosis tala otomatis sedang berjalan: mode, batas, kurva, dan kartu grafis tidak berubah sampai selesai"
+ },
+ "w14e2e130": {
+  "es": "Diagnóstico detenido: se cambió el modo de energía",
+  "pt": "Diagnóstico interrompido: o modo de energia foi alterado",
+  "zh": "诊断已停止：电源模式已更改",
+  "ko": "진단 중지: 전원 모드가 바뀌었습니다",
+  "th": "หยุดการวินิจฉัยแล้ว: โหมดพลังงานถูกเปลี่ยน",
+  "vi": "Đã dừng chẩn đoán: chế độ nguồn đã thay đổi",
+  "id": "Diagnosis dihentikan: mode daya diubah"
+ },
+ "w39866062": {
+  "es": "Diagnóstico: lectura de todo antes de la carga…",
+  "pt": "Diagnóstico: lendo tudo antes da carga…",
+  "zh": "诊断：负载前读取全部信息…",
+  "ko": "진단: 부하 전에 모든 값을 읽는 중…",
+  "th": "การวินิจฉัย: อ่านค่าทั้งหมดก่อนโหลด…",
+  "vi": "Chẩn đoán: đọc mọi thứ trước khi chạy tải…",
+  "id": "Diagnosis: membaca semuanya sebelum beban…"
+ },
+ "w4d3e3f92": {
+  "es": "Diagnóstico terminado: reuniendo el informe y enviándolo al autor…",
+  "pt": "Diagnóstico concluído: reunindo o relatório e enviando ao autor…",
+  "zh": "诊断完成：正在收集报告并发送给作者…",
+  "ko": "진단 완료: 보고서를 모아 작성자에게 보내는 중…",
+  "th": "วินิจฉัยเสร็จแล้ว: กำลังรวบรวมรายงานและส่งให้ผู้พัฒนา…",
+  "vi": "Chẩn đoán xong: đang thu thập báo cáo và gửi cho tác giả…",
+  "id": "Diagnosis selesai: mengumpulkan laporan dan mengirimkannya ke pembuat…"
+ },
+ "w9dff6d7e": {
+  "es": "Diagnóstico detenido antes de la primera prueba",
+  "pt": "Diagnóstico interrompido antes do primeiro teste",
+  "zh": "诊断在第一项测试前停止",
+  "ko": "첫 번째 테스트 전에 진단이 중지되었습니다",
+  "th": "หยุดการวินิจฉัยก่อนการทดสอบแรก",
+  "vi": "Đã dừng chẩn đoán trước bài kiểm tra đầu tiên",
+  "id": "Diagnosis dihentikan sebelum uji pertama"
+ },
+ "f9bc8e719": {
+  "es": "Diagnóstico: enfriando antes de la prueba ",
+  "pt": "Diagnóstico: resfriando antes do teste ",
+  "zh": "诊断：测试前降温，第 ",
+  "ko": "진단: 테스트 전 냉각 중 ",
+  "th": "การวินิจฉัย: รอให้เย็นก่อนการทดสอบที่ ",
+  "vi": "Chẩn đoán: làm nguội trước bài kiểm tra ",
+  "id": "Diagnosis: mendinginkan sebelum uji "
+ },
+ "f1cd02f1e": {
+  "es": "Diagnóstico: prueba ",
+  "pt": "Diagnóstico: teste ",
+  "zh": "诊断：测试 ",
+  "ko": "진단: 테스트 ",
+  "th": "การวินิจฉัย: การทดสอบที่ ",
+  "vi": "Chẩn đoán: bài kiểm tra ",
+  "id": "Diagnosis: uji "
+ },
+ "f2a04d7af": {
+  "es": "como en el autoajuste",
+  "pt": "como no autoajuste",
+  "zh": "与自动调校相同",
+  "ko": "자동 튜닝과 동일",
+  "th": "เหมือนในการปรับอัตโนมัติ",
+  "vi": "như trong tự tinh chỉnh",
+  "id": "seperti pada tala otomatis"
+ },
+ "f9eec1c29": {
+  "es": "copias de Prime95 una a una, cada 50 ms, chiplets por turnos",
+  "pt": "cópias do Prime95 uma a uma, a cada 50 ms, chiplets alternados",
+  "zh": "Prime95 副本逐个启动，间隔 50 毫秒，芯片轮流",
+  "ko": "Prime95 사본을 하나씩, 50ms 간격, 칩렛 번갈아",
+  "th": "สำเนา Prime95 ทีละตัว ห่างกัน 50 มิลลิวินาที สลับชิปเล็ต",
+  "vi": "các bản Prime95 lần lượt, cách nhau 50 ms, luân phiên chiplet",
+  "id": "salinan Prime95 satu per satu, jeda 50 ms, chiplet bergantian"
+ },
+ "fe60cf177": {
+  "es": "carga Red Tune Test en lugar de Prime95",
+  "pt": "carga Red Tune Test em vez do Prime95",
+  "zh": "用 Red Tune Test 负载代替 Prime95",
+  "ko": "Prime95 대신 Red Tune Test 부하",
+  "th": "โหลด Red Tune Test แทน Prime95",
+  "vi": "tải Red Tune Test thay cho Prime95",
+  "id": "beban Red Tune Test sebagai ganti Prime95"
+ },
+ "f85b3d97a": {
+  "es": "ventiladores al máximo",
+  "pt": "ventoinhas no máximo",
+  "zh": "风扇全速",
+  "ko": "팬 최대 속도",
+  "th": "พัดลมเต็มกำลัง",
+  "vi": "quạt ở tốc độ tối đa",
+  "id": "kipas kecepatan penuh"
+ },
+ "fae2cd497": {
+  "es": "potencia 70 / 80 / 90 W",
+  "pt": "potência 70 / 80 / 90 W",
+  "zh": "功率 70 / 80 / 90 W",
+  "ko": "전력 70 / 80 / 90 W",
+  "th": "กำลังไฟ 70 / 80 / 90 W",
+  "vi": "công suất 70 / 80 / 90 W",
+  "id": "daya 70 / 80 / 90 W"
+ },
+ "fe5a812d4": {
+  "es": " A (propio ",
+  "pt": " A (próprio ",
+  "zh": " A（本机 ",
+  "ko": " A (기본 ",
+  "th": " A (ของเครื่อง ",
+  "vi": " A (gốc ",
+  "id": " A (bawaan "
+ },
+ "fce3a94f9": {
+  "es": "Diagnóstico terminado, el informe se envió al autor. Su número: ",
+  "pt": "Diagnóstico concluído, o relatório foi enviado ao autor. Número: ",
+  "zh": "诊断完成，报告已发送给作者。报告编号：",
+  "ko": "진단 완료, 보고서를 작성자에게 보냈습니다. 보고서 번호: ",
+  "th": "วินิจฉัยเสร็จแล้ว ส่งรายงานให้ผู้พัฒนาแล้ว หมายเลขรายงาน: ",
+  "vi": "Chẩn đoán xong, đã gửi báo cáo cho tác giả. Số báo cáo: ",
+  "id": "Diagnosis selesai, laporan terkirim ke pembuat. Nomor laporan: "
+ },
+ "fadf6478b": {
+  "es": "Diagnóstico terminado, pero el informe no se envió: ",
+  "pt": "Diagnóstico concluído, mas o relatório não foi enviado: ",
+  "zh": "诊断完成，但报告未发送：",
+  "ko": "진단은 끝났지만 보고서를 보내지 못했습니다: ",
+  "th": "วินิจฉัยเสร็จแล้ว แต่ส่งรายงานไม่สำเร็จ: ",
+  "vi": "Chẩn đoán xong nhưng chưa gửi được báo cáo: ",
+  "id": "Diagnosis selesai, tetapi laporan tidak terkirim: "
+ },
+ "f23708e93": {
+  "es": "Diagnóstico detenido: ",
+  "pt": "Diagnóstico interrompido: ",
+  "zh": "诊断已停止：",
+  "ko": "진단 중지: ",
+  "th": "หยุดการวินิจฉัยแล้ว: ",
+  "vi": "Đã dừng chẩn đoán: ",
+  "id": "Diagnosis dihentikan: "
+ },
+ "f81738728": {
+  "es": "El diagnóstico falló: ",
+  "pt": "O diagnóstico falhou: ",
+  "zh": "诊断失败：",
+  "ko": "진단 실패: ",
+  "th": "การวินิจฉัยล้มเหลว: ",
+  "vi": "Chẩn đoán thất bại: ",
+  "id": "Diagnosis gagal: "
+ },
+ "f18aa0983": {
+  "es": "El diagnóstico no funciona aquí: ",
+  "pt": "O diagnóstico não funciona aqui: ",
+  "zh": "此处无法进行诊断：",
+  "ko": "여기서는 진단이 작동하지 않습니다: ",
+  "th": "การวินิจฉัยใช้ไม่ได้ที่นี่: ",
+  "vi": "Chẩn đoán không chạy được ở đây: ",
+  "id": "Diagnosis tidak berfungsi di sini: "
+ },
+ "f5c03c6d7": {
+  "es": "detenido con el botón",
+  "pt": "interrompido pelo botão",
+  "zh": "已通过按钮停止",
+  "ko": "버튼으로 중지됨",
+  "th": "หยุดด้วยปุ่ม",
+  "vi": "dừng bằng nút",
+  "id": "dihentikan dengan tombol"
+ },
+ "f599ca776": {
+  "es": "se cambió el modo de energía a “",
+  "pt": "o modo de energia foi alterado para “",
+  "zh": "电源模式已改为“",
+  "ko": "전원 모드가 “",
+  "th": "โหมดพลังงานถูกเปลี่ยนเป็น “",
+  "vi": "chế độ nguồn đã đổi sang “",
+  "id": "mode daya diubah ke “"
+ },
+ "f6bd810e6": {
+  "es": "Red Tune se cerró",
+  "pt": "o Red Tune foi fechado",
+  "zh": "Red Tune 已关闭",
+  "ko": "Red Tune가 닫혔습니다",
+  "th": "Red Tune ถูกปิด",
+  "vi": "Red Tune đã đóng",
+  "id": "Red Tune ditutup"
+ },
+ "f00620f23": {
+  "es": "error de Red Tune: ",
+  "pt": "erro do Red Tune: ",
+  "zh": "Red Tune 错误：",
+  "ko": "Red Tune 오류: ",
+  "th": "ข้อผิดพลาดของ Red Tune: ",
+  "vi": "lỗi Red Tune: ",
+  "id": "kesalahan Red Tune: "
+ },
+ "w3a68c98d": {
+  "es": "Unos 9 minutos. Todos los núcleos en la curva de fábrica, el procesador a plena carga en pruebas cortas. Mientras tanto Red Tune activa “Personalizado” con “00 Ajuste” y bloquea los ajustes; después lo deja todo como estaba. No uses el portátil mientras tanto.\n\nAl final el informe se envía al autor por sí solo: el registro, los ajustes y las mediciones, sin nombres.",
+  "pt": "Cerca de 9 minutos. Todos os núcleos na curva de fábrica, o processador em carga total em testes curtos. Enquanto isso o Red Tune ativa “Personalizado” com “00 Ajuste” e bloqueia as configurações; depois deixa tudo como estava. Não use o notebook enquanto isso.\n\nNo fim o relatório vai sozinho ao autor: o registro, as configurações e as medições, sem nomes.",
+  "zh": "约 9 分钟。所有核心使用出厂曲线，处理器在短时测试中满载运行。期间 Red Tune 会切换到“自定义”并使用“00 调校”，锁定设置，结束后恢复原样。期间请勿使用笔记本电脑。\n\n最后报告会自动发送给作者：日志、设置和测量数据，其中没有姓名。",
+  "ko": "약 9분. 모든 코어가 공장 커브에 있고 짧은 테스트로 프로세서에 최대 부하가 걸립니다. 그동안 Red Tune은 “사용자” 모드와 “00 튜닝”을 켜고 설정을 잠근 뒤, 끝나면 모두 원래대로 돌려놓습니다. 그동안 노트북을 사용하지 마세요.\n\n마지막에 보고서가 작성자에게 자동으로 전송됩니다: 로그, 설정, 측정값이며 이름은 들어 있지 않습니다.",
+  "th": "ประมาณ 9 นาที ทุกคอร์ใช้เคิร์ฟจากโรงงาน โปรเซสเซอร์รับโหลดเต็มในการทดสอบสั้น ๆ ระหว่างนี้ Red Tune จะเปิด “กำหนดเอง” กับ “00 ปรับจูน” และล็อกการตั้งค่า จากนั้นคืนทุกอย่างตามเดิม ระหว่างนี้อย่าใช้แล็ปท็อป\n\nตอนท้ายรายงานจะส่งให้ผู้พัฒนาเอง: บันทึก การตั้งค่า และค่าที่วัดได้ ไม่มีชื่อบุคคล",
+  "vi": "Khoảng 9 phút. Mọi nhân ở đường cong gốc, bộ xử lý chạy tải tối đa trong các bài kiểm tra ngắn. Trong lúc đó Red Tune bật “Tùy chỉnh” với “00 Tinh chỉnh” và khóa các thiết lập, rồi trả mọi thứ về như cũ. Đừng dùng laptop trong lúc này.\n\nCuối cùng báo cáo tự gửi cho tác giả: nhật ký, thiết lập và số đo, không có tên.",
+  "id": "Sekitar 9 menit. Semua inti di kurva pabrik, prosesor berbeban penuh dalam uji singkat. Selama itu Red Tune menyalakan “Kustom” dengan “00 Penyetelan” dan mengunci pengaturan, lalu mengembalikan semuanya seperti semula. Jangan gunakan laptop selama itu.\n\nDi akhir, laporan terkirim ke pembuat secara otomatis: jurnal, pengaturan, dan hasil ukur, tanpa nama."
+ },
+ "faf7062ce": {
+  "es": "detenido por comando",
+  "pt": "interrompido por comando",
+  "zh": "已通过命令停止",
+  "ko": "명령으로 중지됨",
+  "th": "หยุดด้วยคำสั่ง",
+  "vi": "dừng bằng lệnh",
+  "id": "dihentikan dengan perintah"
+ }
+}

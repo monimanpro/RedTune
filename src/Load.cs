@@ -134,9 +134,11 @@ namespace RedTune
 
             // avx512: with AVX-512 (Zen 4 and later; another load on the core than AVX2). oneThread: one logical processor of
             // the core instead of both, so the core reaches its top boost clock (14.11, the long confirmation)
-            public P95Run(Settings s, IEnumerable<int> cores, bool avx, bool avx512 = false, bool oneThread = false)
+            // gapMs (05.12, Diagnose): the copies one by one, this many ms apart, in the order of cores (0 = all at once)
+            public P95Run(Settings s, IEnumerable<int> cores, bool avx, bool avx512 = false, bool oneThread = false, int gapMs = 0)
             {
                 StopAll();
+                bool first = true;
                 // RT_P95_FFT=min-max (in K): another range of transform sizes than the two the auto-tune uses; RT_P95_SSE=1: no AVX
                 // at all, whatever the caller asked for. For measurements of what in Prime95 finds a weak core (17.11).
                 int fftMin = 0, fftMax = 0; var range = (Environment.GetEnvironmentVariable("RT_P95_FFT") ?? "").Split('-');
@@ -148,6 +150,8 @@ namespace RedTune
                     // 02.12, dolphinarius's log: a hard reset during the tune left a file in p95\core11 corrupt («Файл или папка
                     // повреждены»), and every round that loaded that core died on it. A folder that can't be used is left
                     // alone (Windows' disk check deals with it) and the core gets another one: core11-1, core11-2, …
+                    if (gapMs > 0 && !first) System.Threading.Thread.Sleep(gapMs);
+                    first = false;
                     Process p = null; string dir = null; Exception last = null;
                     for (int k = 0; k < 4 && p == null; k++)
                     {
@@ -247,6 +251,20 @@ namespace RedTune
             }
             public List<int> Closed { get; private set; } = new List<int>();
             public Dictionary<int, int> Codes { get; private set; } = new Dictionary<int, int>();
+
+            // 05.12 (Diagnose): Prime95's own words for core c: the lines of its results.txt that tell the error
+            public string Results(int c)
+            {
+                string d; if (!dirs.TryGetValue(c, out d)) return "";
+                try
+                {
+                    var f = Path.Combine(d, "results.txt");
+                    if (!File.Exists(f)) return "";
+                    var lines = File.ReadAllLines(f).Where(l => P95Error.IsMatch(l) || l.IndexOf("expected", StringComparison.OrdinalIgnoreCase) >= 0).Take(4);
+                    return string.Join(" | ", lines.Select(l => l.Trim()));
+                }
+                catch (Exception ex) { return "results.txt: " + ex.Message; }
+            }
 
             public void Dispose() { foreach (var p in procs.Values) try { if (!p.HasExited) p.Kill(); } catch { } StopAll(); }
         }

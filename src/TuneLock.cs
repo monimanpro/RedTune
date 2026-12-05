@@ -13,7 +13,7 @@ namespace RedTune
         public static bool On { get { return on; } }
         // from the auto-tune's thread: the window marshals it to its own
         public static event Action Changed;
-        public const string Text = "Идёт автотюн: режим, лимиты, кривая и видеокарта не меняются до конца или паузы";
+        public static string Text { get { return Diagnose.Running ? "Идёт диагностика автотюна: режим, лимиты, кривая и видеокарта не меняются до её конца" : "Идёт автотюн: режим, лимиты, кривая и видеокарта не меняются до конца или паузы"; } }
 
         public static void Set(bool v)
         {

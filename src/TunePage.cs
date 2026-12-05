@@ -32,6 +32,8 @@ namespace RedTune
         readonly FlatButton checkBtn = new FlatButton("Проверить текущую кривую"), startBtn = new FlatButton("Начать", true);
         readonly FlatButton pauseBtn = new FlatButton("Пауза"), resetBtn = new FlatButton("Сбросить"), applyBtn = new FlatButton("Применить результат", true);
         readonly Row controlRow;
+        readonly Row diagRow;
+        readonly FlatButton diagBtn = new FlatButton("Запустить диагностику");
         readonly Timer timer = new Timer { Interval = 1000 };
         bool conditionsOk;
         double checkHours, fullHours; // for the questions before a start
@@ -84,6 +86,9 @@ namespace RedTune
             progress = Add(new TextCard("")); progress.Mono = true; progress.Visible = false;
             Add(new Row("Ход тюнинга", null, pauseBtn, resetBtn) { Visible = false }, 8).Name = "runRow";
             resultRow = Row("Результат", "", applyBtn); resultRow.Visible = false;
+            diagRow = Row("Диагностика", "", diagBtn); diagRow.Visible = false;
+            AttachDiag(this, diagRow, diagBtn, settings, () => tuner.Running);
+            Diagnose.Changed += () => { try { if (!IsDisposed && IsHandleCreated) BeginInvoke((Action)ShowState); } catch { } };
             ShowMode();
 
             startBtn.Click += (s, e) => StartRun("quick");
@@ -284,7 +289,10 @@ namespace RedTune
             var st = tuner.State;
             bool has = st != null;
             progress.Visible = has; RunRow.Visible = has && !st.Done;
-            checkBtn.Enabled = startBtn.Enabled = redoBtn.Enabled = modeSeg.Enabled = !tuner.Running;
+            checkBtn.Enabled = startBtn.Enabled = redoBtn.Enabled = modeSeg.Enabled = !tuner.Running && !Diagnose.Running;
+            // 05.12: offered when a run stopped (the factory-curve check that fails), and while / after one ran
+            diagRow.Visible = Diagnose.Running || Diagnose.LastResult != "" || (has && st.Done && st.Failed != null);
+            diagBtn.Enabled = Diagnose.Running || !tuner.Running;
             if (powerRow != null) foreach (var r in new Control[] { powerRow, ownLongRow, ownShortRow, ownPeakRow }) if (r.Enabled == tuner.Running) r.Enabled = !tuner.Running;
             // offered once phase 1 is behind (a finished tune, or one stopped in phases 2-3)
             var p1set = has && st.Mode != "quick" && (st.Done || st.Phase >= 2) ? Tuner.Phase1Set(st) : null; // the old long tune only
@@ -322,6 +330,35 @@ namespace RedTune
         }
 
         protected override void Dispose(bool disposing) { if (disposing) timer.Dispose(); base.Dispose(disposing); }
+
+        // 05.12: the diagnosis (Diagnose) — the same row on «Автотюн» and in «О программе»: start / stop, its status, its result
+        internal const string DiagSub = "Если автотюн остановился на заводской кривой: около 9 минут проверяет её в семи вариантах (старт нагрузки, нагрузка, вентиляторы, мощность, ток) и сам отправляет отчёт автору. Ноутбуком в это время не пользоваться";
+        internal static void AttachDiag(Control page, Row row, FlatButton btn, Settings s, Func<bool> tuneRunning)
+        {
+            Action show = () =>
+            {
+                if (page.IsDisposed) return;
+                btn.Text = Diagnose.Running ? "Остановить" : "Запустить диагностику";
+                btn.Enabled = Diagnose.Running || !tuneRunning();
+                row.SetSub(Diagnose.Running ? Diagnose.Now : Diagnose.LastResult != "" ? Diagnose.LastResult : DiagSub);
+                row.Invalidate();
+            };
+            btn.Click += (o, e) =>
+            {
+                if (Diagnose.Running) { Diagnose.Stop("остановлено кнопкой"); return; }
+                string why;
+                if (!Diagnose.Can(out why)) { row.SetSub(L.T("Диагностика здесь не работает: ") + why); return; }
+                if (tuneRunning()) return;
+                if (!ConfirmDialog.Ask(page.FindForm(), "Диагностика автотюна",
+                    "Около 9 минут. Все ядра на заводской кривой, процессор под полной нагрузкой короткими тестами. На это время Red Tune включит «Свой» с «00 Тюнинг» и заблокирует настройки, потом вернёт всё как было. Ноутбуком в это время не пользоваться.\n\nВ конце отчёт сам уйдёт автору: журнал, настройки и замеры, имён в нём нет.",
+                    "Начать", "Отмена")) return;
+                Diagnose.Start(s);
+                show();
+            };
+            Diagnose.Changed += () => { try { if (!page.IsDisposed && page.IsHandleCreated) page.BeginInvoke(show); } catch { } };
+            page.VisibleChanged += (o, e) => { if (page.Visible) show(); };
+            show();
+        }
     }
 
     // a card with wrapped text (help, progress log)

@@ -190,6 +190,8 @@ namespace RedTune
     }
     class AboutPage : Page
     {
+        public static Func<bool> TuneRunning; // MainForm: the auto-tune is running (the diagnosis waits for it)
+
         public AboutPage(Settings s)
         {
             Add(new AboutCard());
@@ -290,6 +292,13 @@ namespace RedTune
                 });
             };
             hwSend.Click += (o, e) => sendReport(hwSend, hwRow, "hardware");
+            // 05.12: the diagnosis of a stopped auto-tune (Diagnose), also on «Автотюн»
+            if (Hw.Curve)
+            {
+                var diagBtn = new FlatButton("Запустить диагностику");
+                var diagRow = Row("Диагностика автотюна", "", diagBtn);
+                TunePage.AttachDiag(this, diagRow, diagBtn, s, () => TuneRunning != null && TuneRunning());
+            }
             Row(Hw.VerifiedModel ? "Эта модель проверена" : "Эта модель ещё не проверена",
                 Hw.HomeModel ? "Всё, что есть в программе, проверялось на этом ноутбуке" : Hw.VerifiedModel ? "Модель в списке проверенных: та же платформа, что у Legion R7000P, на котором проверялось всё; что ещё не проверено — в «Компонентах»"
                 : "Red Tune проверялся на Legion R7000P. Здесь он работает по тем же правилам, но части с пометкой «не проверено» на такой модели ещё не видели в работе. Отчёт выше поможет добавить её");
@@ -351,8 +360,6 @@ namespace RedTune
             var back = new FlatButton(L.T("Вернуть ") + prev);
             back.Visible = Updater.Installed && !string.IsNullOrEmpty(prev) && prev != Updater.Current.ToString();
             if (back.Visible) Row("Прошлая версия", "Если новая версия работает хуже — вернёт ту, что стояла до обновления. Настройки, пресеты и кривые останутся", back);
-            // 30.11 (the user: «за эти названия нас никто не вьебет?»): the trademarks the sound page's hints name
-            Row("Чужие названия", "1176 и LA-2A — товарные знаки Universal Audio. Они упомянуты только для описания звучания; Red Tune с этой компанией не связан");
             // download (the newest release, or the one of the version to go back to), check, run the setup, close
             Action<Func<Updater.Info>> go = pick =>
             {

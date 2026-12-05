@@ -44,7 +44,12 @@ namespace RedTune
             tuner.Enter = () => { if (Hw.ModePower) power.EnsureTuningPlan(settings); power.EnterTuning(tuner.State != null ? tuner.State.Own : null); }; // 29.11: the run makes the plan «Тюнинг» and switches to «Свой» + «00 Тюнинг» itself
             tuner.Leave = power.LeaveTuning;
             tuner.Trim = power.TrimTuning; // 04.12: the power peak down once when the curve 0 fails the all-core load (Tuner, «base»)
-            watch = new Watchdog(settings, curve, () => tuner.Running || CoreCurve.Measuring);
+            // 05.12: the diagnosis of a stopped auto-tune runs in the same conditions and gives back the same way
+            Diagnose.Enter = () => { if (Hw.ModePower) power.EnsureTuningPlan(settings); power.EnterTuning(Tuner.OwnLimits(settings)); };
+            Diagnose.Leave = power.LeaveTuning;
+            Diagnose.ActiveValues = () => curve.Active.Values;
+            AboutPage.TuneRunning = () => tuner.Running;
+            watch = new Watchdog(settings, curve, () => tuner.Running || CoreCurve.Measuring || Diagnose.Running);
             watch.Notify = Warn;
             curve.Renamed += (old, name) =>
             {
@@ -118,8 +123,8 @@ namespace RedTune
             if (memCut != null) Warn(memCut);
             else if (blackBox != null) Warn("Перезагрузка без завершения работы. Перед ней работали: " + blackBox);
             // the watchdog takes the cores that were busy, unless an auto-tune was under way (then the restart is the tune's)
-            if (blackBox != null && memCut == null && !tuner.HasRun) watch.ResetSeen(BlackBox.LastCores, blackBox);
-            BlackBox.Wanted = () => tuner.HasRun || CoreCurve.Measuring || settings.BlackBoxMode == 1 || (settings.BlackBoxMode == 0 && settings.WatchOn);
+            if (blackBox != null && memCut == null && !tuner.HasRun && !Diagnose.Interrupted) watch.ResetSeen(BlackBox.LastCores, blackBox);
+            BlackBox.Wanted = () => tuner.HasRun || CoreCurve.Measuring || Diagnose.Running || settings.BlackBoxMode == 1 || (settings.BlackBoxMode == 0 && settings.WatchOn);
             BlackBox.Start();
             // 21.11: a new version on GitHub (once a day, if Settings allow): a note from the tray; installed from «О программе»
             Updater.StartDaily(settings, i => { try { BeginInvoke((Action)(() => { tray.BalloonTipTitle = "Red Tune"; tray.BalloonTipText = L.T("Доступна версия ") + i.Version + L.T(" — обновить можно в «О программе»"); tray.BalloonTipIcon = ToolTipIcon.Info; tray.ShowBalloonTip(8000); })); } catch { } });
@@ -128,11 +133,12 @@ namespace RedTune
                 var c = Crash.Last(); var stamp = c == null ? "" : c.Time.ToString("yyyy-MM-dd HH:mm:ss");
                 if (c != null && c.Fatal && stamp != settings.CrashSeen) { settings.CrashSeen = stamp; Store.SaveSettings(settings); Warn("В прошлый раз Red Tune завершился с ошибкой. Отчёт о ней можно отправить в «О программе»"); }
             }
-            Ram.MemTest.Busy = () => tuner.Running;
+            Ram.MemTest.Busy = () => tuner.Running || Diagnose.Running;
             Ram.MemTest.CurveNow = () => curve.Active != null ? curve.Active.Values : null;
             Application.ApplicationExit += (s, e) => { Ram.MemTest.Abort(); BlackBox.Stop(); };
             // an auto-tune that was running before a reset or a reboot goes on by itself (not when Shift / --safe asked for quiet)
             if (Hw.Curve && tuner.HasRun && !tuner.State.Paused && !Safety.Manual) { tuner.Resume(true); TuneOnStart = true; }
+            Diagnose.AfterStart(settings, power.LeaveTuning); // 05.12: a reset in the diagnosis: logged, what stood comes back, the report goes
             if (Safety.SafeStart) Warn("Безопасный запуск: кривая и лимиты не применены (" + Safety.Reason + ")");
             SystemEvents.SessionEnding += (s, e) => { Safety.Stable(); Ram.MemTest.Abort(); BlackBox.Stop(); }; // a sign-out or shutdown in the first minutes is not a crash; and it is a clean end for the recorder
             CheckRamAfterReboot();
@@ -169,6 +175,13 @@ namespace RedTune
                     tuner.StopForMode("Режим питания изменён на «" + modeName + "» — подбор остановлен, раунд не засчитан. Автотюн работает только в одном режиме питания: «Свой» с «00 Тюнинг». Продолжить можно кнопкой на этой странице");
                     Osd.Show("power", "Автотюн остановлен: режим питания изменён");
                     AskContinueAfterMode(modeName);
+                    return;
+                }
+                if (TuneLock.On && Diagnose.Running)
+                {
+                    power.TuneModeTaken = true;
+                    Diagnose.Stop("режим питания изменён на «" + L.T(FwMode.Name(m)) + "»");
+                    Osd.Show("power", "Диагностика остановлена: режим питания изменён");
                     return;
                 }
                 if (PowerService.LltRunning) return; // LLT shows its own
@@ -582,6 +595,17 @@ namespace RedTune
             Activate();
         }
 
+        // 05.12: --diagnose (Program): the diagnosis as its button starts it, without the question
+        public void StartDiagnose()
+        {
+            string why;
+            if (Diagnose.Running) { Store.Log("диагностика: остановлена командой --diagnose"); Diagnose.Stop("остановлено командой"); return; } // a second --diagnose stops it
+            if (tuner.Running) { Store.Log("диагностика: команда --diagnose не выполнена, идёт автотюн"); return; }
+            if (!Diagnose.Can(out why)) { Store.Log("диагностика: команда --diagnose не выполнена: " + why); return; }
+            Store.Log("диагностика: запущена командой --diagnose");
+            Diagnose.Start(settings);
+        }
+
         public void ExitApp()
         {
             reallyExit = true;
@@ -589,6 +613,8 @@ namespace RedTune
             SystemEvents.PowerModeChanged -= OnPowerMode;
             tray.Visible = false;
             if (tuner.Running) tuner.Pause();
+            // 05.12: the diagnosis gives back its limits, fans and curve before the program goes
+            if (Diagnose.Running) { Diagnose.Stop("Red Tune закрыт"); for (int i = 0; i < 150 && TuneLock.On; i++) System.Threading.Thread.Sleep(100); }
             keys.Dispose(); power.Dispose(); BrightnessSync.Stop(); PowerModeWatch.Stop();
             if (fans != null) fans.Dispose(); // the firmware drives the fans again
             try { dist.Stop(); dist.ReleaseAll(); } catch { }

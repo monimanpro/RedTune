@@ -105,6 +105,16 @@ namespace RedTune
 
         static float[] ReadTable() { return Smu.Table(layout.Bytes); } // asks again when a refresh is refused
 
+        // 05.12 (Diagnose): the whole table now, and each core's clock (GHz), voltage and busy share out of it; TDC and EDC
+        // value indexes (-1 where the layout has none)
+        public static float[] TableNow() { return WhyNot() != null ? null : ReadTable(); }
+        public static void Cores(float[] t, float[] ghz, float[] volt, float[] busy)
+        {
+            for (int c = 0; c < Hw.CurveCores; c++) { ghz[c] = t[layout.Freq / 4 + c]; volt[c] = t[layout.Volt / 4 + c]; busy[c] = t[layout.C0 / 4 + c]; }
+        }
+        public static int TdcAt { get { return layout != null && layout.Tdc > 0 ? layout.Tdc + 1 : -1; } }
+        public static int EdcAt { get { return layout != null && layout.Edc > 0 ? layout.Edc + 1 : -1; } }
+
         // ---------- the store: "core|co|time|ghz:volt,ghz:volt…", the last run per core and value ----------
 
         static string FilePath { get { return Path.Combine(Store.DataDir, "corecurves.txt"); } }

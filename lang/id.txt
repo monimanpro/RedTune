@@ -1650,6 +1650,16 @@ w	75e5e685	Seperti mode  ▾
 w	03805df0	Daya untuk penalaan
 w	66a9c02f	Kurva hanya untuk batas ini
 w	23e81fea	Kurva berlaku untuk daya berapa pun
+w	4b15cefe	Diagnosis
+w	55daf4c1	Diagnosis tala otomatis
+w	55558097	Jalankan diagnosis
+w	017964e9	Jika tala otomatis berhenti di kurva pabrik: selama sekitar 9 menit kurva itu diuji dengan tujuh cara (awal beban, beban, kipas, daya, arus) dan laporannya dikirim ke pembuat secara otomatis. Jangan gunakan laptop selama itu
+w	3a68c98d	Sekitar 9 menit. Semua inti di kurva pabrik, prosesor berbeban penuh dalam uji singkat. Selama itu Red Tune menyalakan “Kustom” dengan “00 Penyetelan” dan mengunci pengaturan, lalu mengembalikan semuanya seperti semula. Jangan gunakan laptop selama itu.\n\nDi akhir, laporan terkirim ke pembuat secara otomatis: jurnal, pengaturan, dan hasil ukur, tanpa nama.
+w	04595a29	Diagnosis tala otomatis sedang berjalan: mode, batas, kurva, dan kartu grafis tidak berubah sampai selesai
+w	14e2e130	Diagnosis dihentikan: mode daya diubah
+w	39866062	Diagnosis: membaca semuanya sebelum beban…
+w	4d3e3f92	Diagnosis selesai: mengumpulkan laporan dan mengirimkannya ke pembuat…
+w	9dff6d7e	Diagnosis dihentikan sebelum uji pertama
 f	7cb355d8	Folder Temp Anda — file lebih tua dari 
 f	c911db3c	 — file lebih tua dari 
 f	4f398e09	NVAPI: tidak ada fungsi 
@@ -2534,13 +2544,11 @@ f	bdb77f5b	Level setelah kompresi
 f	32adeb21	1 — paling lambat (0,8 md), 7 — paling cepat (20 µd)
 f	8ed21dea	1 — paling lambat (1,1 d), 7 — paling cepat (50 md)
 f	b2b426a9	Makin besar input, makin keras dan makin kuat menekan; Output menurunkannya kembali
-f	3c2ef643	4, 8, 12 atau 20 banding 1, seperti tombol 1176
+f	8f87942c	4, 8, 12 atau 20 banding 1
 f	b899f04f	Makin besar, makin kuat menekan
 f	51509806	Compress — lembut (sekitar 3:1), Limit — keras
-f	71f9c12e	Nama perusahaan lain
-f	e97bd0fb	1176 dan LA-2A adalah merek dagang Universal Audio. Disebut hanya untuk menggambarkan suara; Red Tune tidak terkait dengan perusahaan ini
-f	1536a561	FET-76 (meniru 1176): cepat dan padat, menangkap puncak seketika, sedikit kasar saat menekan kuat
-f	e99845ef	Opto-2A (meniru LA-2A, optik dan tabung): lembut dan halus, untuk suara; melepas dalam dua tahap
+f	cdef429b	FET-76: cepat dan padat, menangkap puncak seketika, sedikit kasar saat menekan kuat
+f	958ccaba	Opto-2A (optik dan tabung): lembut dan halus, untuk suara; melepas dalam dua tahap
 f	6ed9c4a5	Vari-Mu (tabung yang menekan): paling lembut, hampir tidak menekan suara pelan, tekanan naik mengikuti level
 f	2feacebe	Menekan di tiga pita, ke bawah dan ke atas sekaligus: menurunkan yang keras, menaikkan detail yang pelan. Padat dan cerah
 f	c33d2749	Kepadatan
@@ -2599,3 +2607,21 @@ f	f6cd31e5	kurva hanya untuk batas tersebut, hasilnya preset daya dengan batas i
 f	b222894f	Kustom aktif dengan “
 f	c5dcd74d	” dan kurvanya
 f	12f81982	 · preset daya «
+f	9bc8e719	Diagnosis: mendinginkan sebelum uji 
+f	1cd02f1e	Diagnosis: uji 
+f	2a04d7af	seperti pada tala otomatis
+f	9eec1c29	salinan Prime95 satu per satu, jeda 50 ms, chiplet bergantian
+f	e60cf177	beban Red Tune Test sebagai ganti Prime95
+f	85b3d97a	kipas kecepatan penuh
+f	ae2cd497	daya 70 / 80 / 90 W
+f	e5a812d4	 A (bawaan 
+f	ce3a94f9	Diagnosis selesai, laporan terkirim ke pembuat. Nomor laporan: 
+f	adf6478b	Diagnosis selesai, tetapi laporan tidak terkirim: 
+f	23708e93	Diagnosis dihentikan: 
+f	81738728	Diagnosis gagal: 
+f	18aa0983	Diagnosis tidak berfungsi di sini: 
+f	5c03c6d7	dihentikan dengan tombol
+f	af7062ce	dihentikan dengan perintah
+f	599ca776	mode daya diubah ke “
+f	6bd810e6	Red Tune ditutup
+f	00620f23	kesalahan Red Tune: 

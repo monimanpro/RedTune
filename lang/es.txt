@@ -1650,6 +1650,16 @@ w	75e5e685	Como en un modo  ▾
 w	03805df0	Potencia para el ajuste
 w	66a9c02f	La curva es solo para estos límites
 w	23e81fea	La curva sirve para cualquier potencia
+w	4b15cefe	Diagnóstico
+w	55daf4c1	Diagnóstico del autoajuste
+w	55558097	Iniciar diagnóstico
+w	017964e9	Si el autoajuste se detuvo en la curva de fábrica: durante unos 9 minutos la prueba de siete maneras (arranque de carga, carga, ventiladores, potencia, corriente) y envía el informe al autor por sí solo. No uses el portátil mientras tanto
+w	3a68c98d	Unos 9 minutos. Todos los núcleos en la curva de fábrica, el procesador a plena carga en pruebas cortas. Mientras tanto Red Tune activa “Personalizado” con “00 Ajuste” y bloquea los ajustes; después lo deja todo como estaba. No uses el portátil mientras tanto.\n\nAl final el informe se envía al autor por sí solo: el registro, los ajustes y las mediciones, sin nombres.
+w	04595a29	Diagnóstico del autoajuste en curso: el modo, los límites, la curva y la tarjeta gráfica no cambian hasta que termine
+w	14e2e130	Diagnóstico detenido: se cambió el modo de energía
+w	39866062	Diagnóstico: lectura de todo antes de la carga…
+w	4d3e3f92	Diagnóstico terminado: reuniendo el informe y enviándolo al autor…
+w	9dff6d7e	Diagnóstico detenido antes de la primera prueba
 f	7cb355d8	Tu carpeta Temp: archivos de más de 
 f	c911db3c	 : archivos de más de 
 f	4f398e09	NVAPI: no existe la función 
@@ -2534,13 +2544,11 @@ f	bdb77f5b	El nivel después de la compresión
 f	32adeb21	1 — la más lenta (0,8 ms), 7 — la más rápida (20 µs)
 f	8ed21dea	1 — la más lenta (1,1 s), 7 — la más rápida (50 ms)
 f	b2b426a9	Cuanta más entrada, más fuerte suena y más comprime; Output lo vuelve a bajar
-f	3c2ef643	4, 8, 12 o 20 a 1, como los botones del 1176
+f	8f87942c	4, 8, 12 o 20 a 1
 f	b899f04f	Cuanto más, más comprime
 f	51509806	Compress — suave (unos 3:1), Limit — duro
-f	71f9c12e	Nombres de otras empresas
-f	e97bd0fb	1176 y LA-2A son marcas de Universal Audio. Se nombran solo para describir el sonido; Red Tune no está vinculado a esta empresa
-f	1536a561	FET-76 (al estilo del 1176): rápido y denso, atrapa los picos al instante, ensucia un poco cuando comprime fuerte
-f	e99845ef	Opto-2A (al estilo del LA-2A, óptica y válvulas): suave y fluido, para la voz; libera en dos etapas
+f	cdef429b	FET-76: rápido y denso, atrapa los picos al instante, ensucia un poco cuando comprime fuerte
+f	958ccaba	Opto-2A (óptica y válvulas): suave y fluido, para la voz; libera en dos etapas
 f	6ed9c4a5	Vari-Mu (comprimen las válvulas): el más suave, apenas comprime el sonido bajo, la compresión crece con el nivel
 f	2feacebe	Comprime en tres bandas hacia abajo y hacia arriba a la vez: baja lo fuerte, sube los detalles suaves. Denso y brillante
 f	c33d2749	Densidad
@@ -2599,3 +2607,21 @@ f	f6cd31e5	la curva será solo para ellos; el resultado es un preajuste de energ
 f	b222894f	Activado Personalizado con “
 f	c5dcd74d	” y su curva
 f	12f81982	 · preajuste de energía «
+f	9bc8e719	Diagnóstico: enfriando antes de la prueba 
+f	1cd02f1e	Diagnóstico: prueba 
+f	2a04d7af	como en el autoajuste
+f	9eec1c29	copias de Prime95 una a una, cada 50 ms, chiplets por turnos
+f	e60cf177	carga Red Tune Test en lugar de Prime95
+f	85b3d97a	ventiladores al máximo
+f	ae2cd497	potencia 70 / 80 / 90 W
+f	e5a812d4	 A (propio 
+f	ce3a94f9	Diagnóstico terminado, el informe se envió al autor. Su número: 
+f	adf6478b	Diagnóstico terminado, pero el informe no se envió: 
+f	23708e93	Diagnóstico detenido: 
+f	81738728	El diagnóstico falló: 
+f	18aa0983	El diagnóstico no funciona aquí: 
+f	5c03c6d7	detenido con el botón
+f	af7062ce	detenido por comando
+f	599ca776	se cambió el modo de energía a “
+f	6bd810e6	Red Tune se cerró
+f	00620f23	error de Red Tune: 
