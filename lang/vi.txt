@@ -1660,6 +1660,27 @@ w	14e2e130	Đã dừng chẩn đoán: chế độ nguồn đã thay đổi
 w	39866062	Chẩn đoán: đọc mọi thứ trước khi chạy tải…
 w	4d3e3f92	Chẩn đoán xong: đang thu thập báo cáo và gửi cho tác giả…
 w	9dff6d7e	Đã dừng chẩn đoán trước bài kiểm tra đầu tiên
+w	7a08e495	Thiết bị đầu ra âm thanh tiếp theo
+w	894d3a7d	Âm thanh của mọi chương trình chuyển sang thiết bị đang bật tiếp theo: loa, tai nghe, màn hình
+w	824f8d01	Bật hoặc tắt lớp phủ
+w	ba126e02	Giống như công tắc “Lớp phủ trên game”
+w	003de01f	Tổ hợp này đang được chương trình khác hoặc Windows sử dụng: ở đây nó sẽ không hoạt động
+w	46e02acc	Không có thiết bị đầu ra âm thanh
+w	2443ca57	Thiết bị đầu ra chưa được chuyển
+w	2b5de4cb	Đã bật lớp phủ
+w	74f2cae0	Đã tắt lớp phủ
+w	e58b788d	Chưa đặt
+w	ab63829e	Nhấn một tổ hợp phím…
+w	0e2bca70	Thiết bị đầu ra âm thanh
+w	ddfbbf13	Thanh tác vụ
+w	da9c59ca	Chỉ số trên thanh tác vụ
+w	8506fe73	Nhiệt độ, tải và tốc độ internet trên thanh tác vụ của Windows, bên trái các biểu tượng cạnh đồng hồ
+w	1f9a1ca1	Internet: tốc độ tải xuống
+w	983288fa	Internet: tốc độ tải lên
+w	8e6c2734	Trong khi được hiển thị, card đồ họa rời sẽ không ngủ
+w	a5214682	Phím tắt
+w	dacee0f3	Tổ hợp phím
+w	5d3f3718	Hoạt động trong mọi chương trình khi Red Tune đang chạy. Nút bên phải: nhấn một tổ hợp phím; Backspace để xóa
 f	7cb355d8	Thư mục Temp của bạn — tệp cũ hơn 
 f	c911db3c	 — tệp cũ hơn 
 f	4f398e09	NVAPI: không có hàm 
@@ -2635,3 +2656,5 @@ f	692e83f2	gói Windows thường dùng thay cho “Tinh chỉnh”
 f	ed0689df	chế độ và preset thường dùng thay cho “00 Tinh chỉnh”
 f	9f8152fd	như trong tự tinh chỉnh, thêm một lần
 f	00620f23	lỗi Red Tune: 
+f	3efd6310	Đầu ra âm thanh: 
+f	f060483b	Chỉ có một thiết bị đầu ra: 

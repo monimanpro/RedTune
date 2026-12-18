@@ -1,0 +1,209 @@
+{
+ "w7a08e495": {
+  "es": "Siguiente dispositivo de salida de sonido",
+  "pt": "Próximo dispositivo de saída de som",
+  "zh": "下一个声音输出设备",
+  "ko": "다음 소리 출력 장치",
+  "th": "อุปกรณ์เอาต์พุตเสียงถัดไป",
+  "vi": "Thiết bị đầu ra âm thanh tiếp theo",
+  "id": "Perangkat keluaran suara berikutnya"
+ },
+ "w894d3a7d": {
+  "es": "El sonido de todos los programas pasa al siguiente dispositivo encendido: altavoces, auriculares, un monitor",
+  "pt": "O som de todos os programas passa para o próximo dispositivo ligado: alto-falantes, fones de ouvido, um monitor",
+  "zh": "所有程序的声音切换到下一个已启用的设备：扬声器、耳机、显示器",
+  "ko": "모든 프로그램의 소리가 켜져 있는 다음 장치로 넘어갑니다: 스피커, 헤드폰, 모니터",
+  "th": "เสียงของทุกโปรแกรมจะย้ายไปยังอุปกรณ์ถัดไปที่เปิดอยู่: ลำโพง หูฟัง จอภาพ",
+  "vi": "Âm thanh của mọi chương trình chuyển sang thiết bị đang bật tiếp theo: loa, tai nghe, màn hình",
+  "id": "Suara semua program berpindah ke perangkat berikutnya yang menyala: speaker, headphone, monitor"
+ },
+ "w824f8d01": {
+  "es": "Activar o desactivar la superposición",
+  "pt": "Ligar ou desligar a sobreposição",
+  "zh": "打开或关闭浮层",
+  "ko": "오버레이 켜기 또는 끄기",
+  "th": "เปิดหรือปิดโอเวอร์เลย์",
+  "vi": "Bật hoặc tắt lớp phủ",
+  "id": "Nyalakan atau matikan overlay"
+ },
+ "wba126e02": {
+  "es": "Lo mismo que el interruptor “Superposición sobre los juegos”",
+  "pt": "O mesmo que a chave “Sobreposição nos jogos”",
+  "zh": "与开关“游戏内浮层”相同",
+  "ko": "“게임 위 오버레이” 스위치와 같습니다",
+  "th": "เหมือนกับสวิตช์ “โอเวอร์เลย์บนเกม”",
+  "vi": "Giống như công tắc “Lớp phủ trên game”",
+  "id": "Sama dengan sakelar “Overlay di atas game”"
+ },
+ "w003de01f": {
+  "es": "Esta combinación la usa otro programa o Windows: aquí no funcionará",
+  "pt": "Esta combinação está em uso por outro programa ou pelo Windows: aqui ela não vai funcionar",
+  "zh": "此组合键已被其他程序或 Windows 占用：在这里不会生效",
+  "ko": "이 조합은 다른 프로그램이나 Windows가 사용 중입니다: 여기서는 작동하지 않습니다",
+  "th": "ชุดปุ่มนี้ถูกโปรแกรมอื่นหรือ Windows ใช้อยู่: จะใช้งานที่นี่ไม่ได้",
+  "vi": "Tổ hợp này đang được chương trình khác hoặc Windows sử dụng: ở đây nó sẽ không hoạt động",
+  "id": "Kombinasi ini dipakai program lain atau Windows: di sini tidak akan berfungsi"
+ },
+ "w46e02acc": {
+  "es": "No hay dispositivos de salida de sonido",
+  "pt": "Não há dispositivos de saída de som",
+  "zh": "没有声音输出设备",
+  "ko": "소리 출력 장치가 없습니다",
+  "th": "ไม่มีอุปกรณ์เอาต์พุตเสียง",
+  "vi": "Không có thiết bị đầu ra âm thanh",
+  "id": "Tidak ada perangkat keluaran suara"
+ },
+ "w2443ca57": {
+  "es": "El dispositivo de salida no cambió",
+  "pt": "O dispositivo de saída não mudou",
+  "zh": "输出设备未切换",
+  "ko": "출력 장치가 바뀌지 않았습니다",
+  "th": "อุปกรณ์เอาต์พุตไม่ได้สลับ",
+  "vi": "Thiết bị đầu ra chưa được chuyển",
+  "id": "Perangkat keluaran tidak berpindah"
+ },
+ "w2b5de4cb": {
+  "es": "Superposición activada",
+  "pt": "Sobreposição ligada",
+  "zh": "浮层已打开",
+  "ko": "오버레이 켜짐",
+  "th": "เปิดโอเวอร์เลย์แล้ว",
+  "vi": "Đã bật lớp phủ",
+  "id": "Overlay menyala"
+ },
+ "w74f2cae0": {
+  "es": "Superposición desactivada",
+  "pt": "Sobreposição desligada",
+  "zh": "浮层已关闭",
+  "ko": "오버레이 꺼짐",
+  "th": "ปิดโอเวอร์เลย์แล้ว",
+  "vi": "Đã tắt lớp phủ",
+  "id": "Overlay mati"
+ },
+ "we58b788d": {
+  "es": "Sin asignar",
+  "pt": "Não definido",
+  "zh": "未设置",
+  "ko": "지정 안 됨",
+  "th": "ยังไม่ได้ตั้ง",
+  "vi": "Chưa đặt",
+  "id": "Belum diatur"
+ },
+ "wab63829e": {
+  "es": "Pulsa una combinación…",
+  "pt": "Pressione uma combinação…",
+  "zh": "请按下组合键…",
+  "ko": "조합을 누르세요…",
+  "th": "กดชุดปุ่ม…",
+  "vi": "Nhấn một tổ hợp phím…",
+  "id": "Tekan kombinasi…"
+ },
+ "w0e2bca70": {
+  "es": "Dispositivo de salida de sonido",
+  "pt": "Dispositivo de saída de som",
+  "zh": "声音输出设备",
+  "ko": "소리 출력 장치",
+  "th": "อุปกรณ์เอาต์พุตเสียง",
+  "vi": "Thiết bị đầu ra âm thanh",
+  "id": "Perangkat keluaran suara"
+ },
+ "wddfbbf13": {
+  "es": "Barra de tareas",
+  "pt": "Barra de tarefas",
+  "zh": "任务栏",
+  "ko": "작업 표시줄",
+  "th": "แถบงาน",
+  "vi": "Thanh tác vụ",
+  "id": "Bilah tugas"
+ },
+ "wda9c59ca": {
+  "es": "Indicadores en la barra de tareas",
+  "pt": "Indicadores na barra de tarefas",
+  "zh": "任务栏上的指标",
+  "ko": "작업 표시줄의 수치",
+  "th": "ค่าที่แสดงบนแถบงาน",
+  "vi": "Chỉ số trên thanh tác vụ",
+  "id": "Indikator di bilah tugas"
+ },
+ "w8506fe73": {
+  "es": "Temperaturas, carga y velocidad de internet en la barra de tareas de Windows, a la izquierda de los iconos junto al reloj",
+  "pt": "Temperaturas, carga e velocidade da internet na barra de tarefas do Windows, à esquerda dos ícones ao lado do relógio",
+  "zh": "温度、负载和网速显示在 Windows 任务栏上，位于时钟旁图标的左侧",
+  "ko": "온도, 부하, 인터넷 속도를 Windows 작업 표시줄의 시계 옆 아이콘 왼쪽에 표시합니다",
+  "th": "อุณหภูมิ โหลด และความเร็วอินเทอร์เน็ตบนแถบงานของ Windows ทางซ้ายของไอคอนข้างนาฬิกา",
+  "vi": "Nhiệt độ, tải và tốc độ internet trên thanh tác vụ của Windows, bên trái các biểu tượng cạnh đồng hồ",
+  "id": "Suhu, beban, dan kecepatan internet di bilah tugas Windows, di sebelah kiri ikon dekat jam"
+ },
+ "w1f9a1ca1": {
+  "es": "Internet: velocidad de descarga",
+  "pt": "Internet: velocidade de download",
+  "zh": "网络：下载速度",
+  "ko": "인터넷: 다운로드 속도",
+  "th": "อินเทอร์เน็ต: ความเร็วดาวน์โหลด",
+  "vi": "Internet: tốc độ tải xuống",
+  "id": "Internet: kecepatan unduh"
+ },
+ "w983288fa": {
+  "es": "Internet: velocidad de subida",
+  "pt": "Internet: velocidade de upload",
+  "zh": "网络：上传速度",
+  "ko": "인터넷: 업로드 속도",
+  "th": "อินเทอร์เน็ต: ความเร็วอัปโหลด",
+  "vi": "Internet: tốc độ tải lên",
+  "id": "Internet: kecepatan unggah"
+ },
+ "w8e6c2734": {
+  "es": "Mientras se muestra, la tarjeta gráfica discreta no entra en reposo",
+  "pt": "Enquanto é mostrado, a placa de vídeo dedicada não entra em repouso",
+  "zh": "显示期间，独立显卡不会进入休眠",
+  "ko": "표시되는 동안 외장 그래픽 카드가 절전 상태로 들어가지 않습니다",
+  "th": "ขณะที่แสดงอยู่ การ์ดจอแยกจะไม่เข้าสู่โหมดพัก",
+  "vi": "Trong khi được hiển thị, card đồ họa rời sẽ không ngủ",
+  "id": "Selama ditampilkan, kartu grafis diskret tidak tidur"
+ },
+ "wa5214682": {
+  "es": "Atajos de teclado",
+  "pt": "Teclas de atalho",
+  "zh": "快捷键",
+  "ko": "단축키",
+  "th": "ปุ่มลัด",
+  "vi": "Phím tắt",
+  "id": "Tombol pintas"
+ },
+ "wdacee0f3": {
+  "es": "Combinaciones de teclas",
+  "pt": "Combinações de teclas",
+  "zh": "组合键",
+  "ko": "키 조합",
+  "th": "ชุดปุ่ม",
+  "vi": "Tổ hợp phím",
+  "id": "Kombinasi tombol"
+ },
+ "w5d3f3718": {
+  "es": "Funcionan en cualquier programa mientras Red Tune está en ejecución. El botón de la derecha: pulsa una combinación; Backspace la quita",
+  "pt": "Funcionam em qualquer programa enquanto o Red Tune está em execução. O botão à direita: pressione uma combinação; Backspace a remove",
+  "zh": "只要 Red Tune 在运行，它们在任何程序中都有效。右侧按钮：按下组合键；Backspace 可清除",
+  "ko": "Red Tune이 실행 중이면 어떤 프로그램에서든 작동합니다. 오른쪽 버튼: 조합을 누르세요. Backspace로 지웁니다",
+  "th": "ใช้ได้ในทุกโปรแกรมขณะที่ Red Tune ทำงานอยู่ ปุ่มทางขวา: กดชุดปุ่ม ส่วน Backspace ใช้ลบออก",
+  "vi": "Hoạt động trong mọi chương trình khi Red Tune đang chạy. Nút bên phải: nhấn một tổ hợp phím; Backspace để xóa",
+  "id": "Berfungsi di program apa pun selama Red Tune berjalan. Tombol di kanan: tekan kombinasi; Backspace menghapusnya"
+ },
+ "f3efd6310": {
+  "es": "Salida de sonido: ",
+  "pt": "Saída de som: ",
+  "zh": "声音输出：",
+  "ko": "소리 출력: ",
+  "th": "เอาต์พุตเสียง: ",
+  "vi": "Đầu ra âm thanh: ",
+  "id": "Keluaran suara: "
+ },
+ "ff060483b": {
+  "es": "Solo hay un dispositivo de salida: ",
+  "pt": "Só há um dispositivo de saída: ",
+  "zh": "只有一个输出设备：",
+  "ko": "출력 장치가 하나뿐입니다: ",
+  "th": "มีอุปกรณ์เอาต์พุตเพียงตัวเดียว: ",
+  "vi": "Chỉ có một thiết bị đầu ra: ",
+  "id": "Hanya ada satu perangkat keluaran: "
+ }
+}

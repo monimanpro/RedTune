@@ -1660,6 +1660,27 @@ w	14e2e130	Diagnóstico detenido: se cambió el modo de energía
 w	39866062	Diagnóstico: lectura de todo antes de la carga…
 w	4d3e3f92	Diagnóstico terminado: reuniendo el informe y enviándolo al autor…
 w	9dff6d7e	Diagnóstico detenido antes de la primera prueba
+w	7a08e495	Siguiente dispositivo de salida de sonido
+w	894d3a7d	El sonido de todos los programas pasa al siguiente dispositivo encendido: altavoces, auriculares, un monitor
+w	824f8d01	Activar o desactivar la superposición
+w	ba126e02	Lo mismo que el interruptor “Superposición sobre los juegos”
+w	003de01f	Esta combinación la usa otro programa o Windows: aquí no funcionará
+w	46e02acc	No hay dispositivos de salida de sonido
+w	2443ca57	El dispositivo de salida no cambió
+w	2b5de4cb	Superposición activada
+w	74f2cae0	Superposición desactivada
+w	e58b788d	Sin asignar
+w	ab63829e	Pulsa una combinación…
+w	0e2bca70	Dispositivo de salida de sonido
+w	ddfbbf13	Barra de tareas
+w	da9c59ca	Indicadores en la barra de tareas
+w	8506fe73	Temperaturas, carga y velocidad de internet en la barra de tareas de Windows, a la izquierda de los iconos junto al reloj
+w	1f9a1ca1	Internet: velocidad de descarga
+w	983288fa	Internet: velocidad de subida
+w	8e6c2734	Mientras se muestra, la tarjeta gráfica discreta no entra en reposo
+w	a5214682	Atajos de teclado
+w	dacee0f3	Combinaciones de teclas
+w	5d3f3718	Funcionan en cualquier programa mientras Red Tune está en ejecución. El botón de la derecha: pulsa una combinación; Backspace la quita
 f	7cb355d8	Tu carpeta Temp: archivos de más de 
 f	c911db3c	 : archivos de más de 
 f	4f398e09	NVAPI: no existe la función 
@@ -2635,3 +2656,5 @@ f	692e83f2	el plan de Windows habitual en lugar de “Ajuste”
 f	ed0689df	el modo y el preajuste habituales en lugar de “00 Ajuste”
 f	9f8152fd	como en el autoajuste, otra vez
 f	00620f23	error de Red Tune: 
+f	3efd6310	Salida de sonido: 
+f	f060483b	Solo hay un dispositivo de salida: 

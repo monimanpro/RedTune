@@ -1660,6 +1660,27 @@ w	14e2e130	Diagnóstico interrompido: o modo de energia foi alterado
 w	39866062	Diagnóstico: lendo tudo antes da carga…
 w	4d3e3f92	Diagnóstico concluído: reunindo o relatório e enviando ao autor…
 w	9dff6d7e	Diagnóstico interrompido antes do primeiro teste
+w	7a08e495	Próximo dispositivo de saída de som
+w	894d3a7d	O som de todos os programas passa para o próximo dispositivo ligado: alto-falantes, fones de ouvido, um monitor
+w	824f8d01	Ligar ou desligar a sobreposição
+w	ba126e02	O mesmo que a chave “Sobreposição nos jogos”
+w	003de01f	Esta combinação está em uso por outro programa ou pelo Windows: aqui ela não vai funcionar
+w	46e02acc	Não há dispositivos de saída de som
+w	2443ca57	O dispositivo de saída não mudou
+w	2b5de4cb	Sobreposição ligada
+w	74f2cae0	Sobreposição desligada
+w	e58b788d	Não definido
+w	ab63829e	Pressione uma combinação…
+w	0e2bca70	Dispositivo de saída de som
+w	ddfbbf13	Barra de tarefas
+w	da9c59ca	Indicadores na barra de tarefas
+w	8506fe73	Temperaturas, carga e velocidade da internet na barra de tarefas do Windows, à esquerda dos ícones ao lado do relógio
+w	1f9a1ca1	Internet: velocidade de download
+w	983288fa	Internet: velocidade de upload
+w	8e6c2734	Enquanto é mostrado, a placa de vídeo dedicada não entra em repouso
+w	a5214682	Teclas de atalho
+w	dacee0f3	Combinações de teclas
+w	5d3f3718	Funcionam em qualquer programa enquanto o Red Tune está em execução. O botão à direita: pressione uma combinação; Backspace a remove
 f	7cb355d8	Sua pasta Temp: arquivos com mais de 
 f	c911db3c	 : arquivos com mais de 
 f	4f398e09	NVAPI: função inexistente 
@@ -2635,3 +2656,5 @@ f	692e83f2	o plano do Windows habitual em vez de “Ajuste”
 f	ed0689df	o modo e a predefinição habituais em vez de “00 Ajuste”
 f	9f8152fd	como no autoajuste, mais uma vez
 f	00620f23	erro do Red Tune: 
+f	3efd6310	Saída de som: 
+f	f060483b	Só há um dispositivo de saída: 

@@ -1660,6 +1660,27 @@ w	14e2e130	Diagnosis dihentikan: mode daya diubah
 w	39866062	Diagnosis: membaca semuanya sebelum beban…
 w	4d3e3f92	Diagnosis selesai: mengumpulkan laporan dan mengirimkannya ke pembuat…
 w	9dff6d7e	Diagnosis dihentikan sebelum uji pertama
+w	7a08e495	Perangkat keluaran suara berikutnya
+w	894d3a7d	Suara semua program berpindah ke perangkat berikutnya yang menyala: speaker, headphone, monitor
+w	824f8d01	Nyalakan atau matikan overlay
+w	ba126e02	Sama dengan sakelar “Overlay di atas game”
+w	003de01f	Kombinasi ini dipakai program lain atau Windows: di sini tidak akan berfungsi
+w	46e02acc	Tidak ada perangkat keluaran suara
+w	2443ca57	Perangkat keluaran tidak berpindah
+w	2b5de4cb	Overlay menyala
+w	74f2cae0	Overlay mati
+w	e58b788d	Belum diatur
+w	ab63829e	Tekan kombinasi…
+w	0e2bca70	Perangkat keluaran suara
+w	ddfbbf13	Bilah tugas
+w	da9c59ca	Indikator di bilah tugas
+w	8506fe73	Suhu, beban, dan kecepatan internet di bilah tugas Windows, di sebelah kiri ikon dekat jam
+w	1f9a1ca1	Internet: kecepatan unduh
+w	983288fa	Internet: kecepatan unggah
+w	8e6c2734	Selama ditampilkan, kartu grafis diskret tidak tidur
+w	a5214682	Tombol pintas
+w	dacee0f3	Kombinasi tombol
+w	5d3f3718	Berfungsi di program apa pun selama Red Tune berjalan. Tombol di kanan: tekan kombinasi; Backspace menghapusnya
 f	7cb355d8	Folder Temp Anda — file lebih tua dari 
 f	c911db3c	 — file lebih tua dari 
 f	4f398e09	NVAPI: tidak ada fungsi 
@@ -2635,3 +2656,5 @@ f	692e83f2	paket Windows biasa sebagai ganti “Penyetelan”
 f	ed0689df	mode dan preset biasa sebagai ganti “00 Penyetelan”
 f	9f8152fd	seperti pada tala otomatis, sekali lagi
 f	00620f23	kesalahan Red Tune: 
+f	3efd6310	Keluaran suara: 
+f	f060483b	Hanya ada satu perangkat keluaran: 
