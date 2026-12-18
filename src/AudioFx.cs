@@ -889,9 +889,16 @@ namespace RedTune
         [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IMMDeviceEnumerator
         {
-            int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
+            [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IMMDeviceCollection devices);
             [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice device);
             [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice device);
+        }
+
+        [Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDeviceCollection
+        {
+            [PreserveSig] int GetCount(out int count);
+            [PreserveSig] int Item(int index, out IMMDevice device);
         }
 
         [Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -954,11 +961,34 @@ namespace RedTune
             catch { return Guid.Empty; }
         }
 
-        // the output devices that are plugged in and switched on (DeviceState 1), the default one first
+        // 18.12 (the user: «при нажатии горячей клавиши не срабатывает переход аудио выхода»): the devices Windows itself
+        // lists as working. Bluetooth earphones with a microphone (his HUAWEI FreeBuds SE 3) have a second output
+        // «Головной телефон … Hands-Free» that the registry also marks as on (DeviceState 1), but Windows 11 hides it
+        // behind the earphones' main output and refuses to make it the default (0x80004005): the hot key stopped on it.
+        // null: Windows did not answer, the registry's marks alone decide as before
+        static HashSet<Guid> Listed(bool capture)
+        {
+            try
+            {
+                var en = (IMMDeviceEnumerator)new MMDeviceEnumerator(); IMMDeviceCollection col; int n;
+                if (en.EnumAudioEndpoints(capture ? 1 : 0, 1 /* active */, out col) != 0 || col == null || col.GetCount(out n) != 0) return null;
+                var set = new HashSet<Guid>();
+                for (int i = 0; i < n; i++)
+                {
+                    IMMDevice d; string id; Guid g;
+                    if (col.Item(i, out d) == 0 && d != null && d.GetId(out id) == 0 && id != null && Guid.TryParse(id.Substring(id.LastIndexOf('{')), out g)) set.Add(g);
+                }
+                return set;
+            }
+            catch { return null; }
+        }
+
+        // the output devices that are plugged in and switched on (DeviceState 1, and in Windows' own list), the default one first
         // capture (21.11): the inputs instead of the outputs
         public static List<SoundDevice> Devices(bool capture = false)
         {
             var list = new List<SoundDevice>(); Guid def = DefaultDevice(capture);
+            var listed = Listed(capture);
             try
             {
                 using (var root = Registry.LocalMachine.OpenSubKey(capture ? CaptureKey : RenderKey))
@@ -967,6 +997,7 @@ namespace RedTune
                     foreach (var name in root.GetSubKeyNames())
                     {
                         Guid g; if (!Guid.TryParse(name, out g)) continue;
+                        if (listed != null && !listed.Contains(g)) continue;
                         using (var k = root.OpenSubKey(name))
                         {
                             if (k == null || !(k.GetValue("DeviceState") is int) || (int)k.GetValue("DeviceState") != 1) continue;
