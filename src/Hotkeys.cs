@@ -7,7 +7,8 @@ using System.Windows.Forms;
 
 namespace RedTune
 {
-    // 18.12 (the user: «горячие клавиши: переключать выходы аудио, включение/выключение оверлея»): key combinations
+    // 18.12 (the user: «горячие клавиши: переключать выходы аудио, включение/выключение оверлея», then «давай для неё тоже
+    // добавим горячую клавишу» about the readings in the taskbar): key combinations
     // picked in Settings that work in any program while Red Tune runs, in the tray too. Windows' own RegisterHotKey:
     // nothing listens to the keyboard, Windows itself sends a message when the combination is pressed. A combination
     // is kept as one number: the modifiers (Windows' MOD_ bits) in the high half, the key's code in the low; 0 = none.
@@ -32,6 +33,8 @@ namespace RedTune
                 Get = s => s.HotkeySound, Set = (s, v) => s.HotkeySound = v, Run = NextOutput },
             new Act { Key = "overlay", Name = "Включить или выключить оверлей", Sub = "То же, что переключатель «Оверлей поверх игр»",
                 Get = s => s.HotkeyOverlay, Set = (s, v) => s.HotkeyOverlay = v, Run = ToggleOverlay },
+            new Act { Key = "taskbar", Name = "Включить или выключить показатели на панели задач", Sub = "То же, что переключатель «Показатели на панели задач»",
+                Get = s => s.HotkeyTaskbar, Set = (s, v) => s.HotkeyTaskbar = v, Run = ToggleTaskbar },
         };
         public const string TakenSub = "Это сочетание занято другой программой или Windows: здесь оно не сработает";
 
@@ -41,6 +44,7 @@ namespace RedTune
 
         // the overlay was switched by its key: the switches that show it (Settings, the mini panel) read it again
         public static event Action OverlaySwitched;
+        public static event Action TaskbarSwitched; // the same for the readings in the taskbar
 
         sealed class Sink : NativeWindow
         {
@@ -127,6 +131,15 @@ namespace RedTune
             Overlay.Apply();
             Osd.Show("overlay", settings.OverlayOn ? "Оверлей включён" : "Оверлей выключен", false, !settings.OverlayOn);
             var h = OverlaySwitched; if (h != null) h();
+        }
+
+        static void ToggleTaskbar()
+        {
+            settings.TaskbarOn = !settings.TaskbarOn;
+            Store.SaveSettings(settings);
+            TaskbarBar.Apply();
+            Osd.Show("taskbar", settings.TaskbarOn ? "Показатели на панели задач включены" : "Показатели на панели задач выключены", false, !settings.TaskbarOn);
+            var h = TaskbarSwitched; if (h != null) h();
         }
 
         // ---------- a combination as a number and as text ----------
@@ -239,16 +252,16 @@ namespace RedTune
             try
             {
                 Store.DataDir = tmp;
-                var s = new Settings { HotkeySound = Make(Ctrl | Alt, 'S'), HotkeyOverlay = Make(Win | Shift, 0x7A), TaskbarOn = true, TaskbarItems = "ct,nd" };
+                var s = new Settings { HotkeySound = Make(Ctrl | Alt, 'S'), HotkeyOverlay = Make(Win | Shift, 0x7A), HotkeyTaskbar = Make(Alt, 0x33), TaskbarOn = true, TaskbarItems = "ct,nd" };
                 Store.SaveSettings(s);
                 var r = Store.LoadSettings();
-                line(r.HotkeySound == s.HotkeySound && r.HotkeyOverlay == s.HotkeyOverlay, "saved and read back: " + Text(r.HotkeySound) + ", " + Text(r.HotkeyOverlay));
+                line(r.HotkeySound == s.HotkeySound && r.HotkeyOverlay == s.HotkeyOverlay && r.HotkeyTaskbar == s.HotkeyTaskbar, "saved and read back: " + Text(r.HotkeySound) + ", " + Text(r.HotkeyOverlay) + ", " + Text(r.HotkeyTaskbar));
                 line(r.TaskbarOn && r.TaskbarItems == "ct,nd", "the taskbar's switch and values saved and read back: " + r.TaskbarItems);
                 System.IO.File.AppendAllText(System.IO.Path.Combine(tmp, "settings.ini"), "HotkeySound=" + Make(Shift, 'A') + "\r\nHotkeyOverlay=abc\r\n");
                 r = Store.LoadSettings();
                 line(r.HotkeySound == 0 && r.HotkeyOverlay == s.HotkeyOverlay, "a number that is no combination is read as none, a broken line is skipped");
                 var fresh = new Settings();
-                line(fresh.HotkeySound == 0 && fresh.HotkeyOverlay == 0 && !fresh.TaskbarOn, "a new install: no combinations, nothing on the taskbar");
+                line(fresh.HotkeySound == 0 && fresh.HotkeyOverlay == 0 && fresh.HotkeyTaskbar == 0 && !fresh.TaskbarOn, "a new install: no combinations, nothing on the taskbar");
             }
             catch (Exception ex) { line(false, "the settings file: " + ex.Message); }
             finally { Store.DataDir = dataWas; try { System.IO.Directory.Delete(tmp, true); } catch { } }

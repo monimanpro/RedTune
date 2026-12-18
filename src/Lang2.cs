@@ -968,6 +968,9 @@ namespace RedTune
             { "Пока показывается, дискретная видеокарта не засыпает", "While it is shown, the discrete graphics card does not go to sleep" },
             { "Горячие клавиши", "Hot keys" },
             { "Сочетания клавиш", "Key combinations" },
+            { "Включить или выключить показатели на панели задач", "Switch the readings in the taskbar on or off" },
+            { "То же, что переключатель «Показатели на панели задач»", "The same as the switch “Readings in the taskbar”" },
+            { "Показатели на панели задач включены", "Taskbar readings on" }, { "Показатели на панели задач выключены", "Taskbar readings off" },
             { "Работают в любой программе, пока Red Tune запущен. Кнопка справа: набрать сочетание, Backspace — убрать", "They work in any program while Red Tune is running. The button on the right: press a combination, Backspace removes it" },
         };
 

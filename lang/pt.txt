@@ -1680,6 +1680,10 @@ w	983288fa	Internet: velocidade de upload
 w	8e6c2734	Enquanto é mostrado, a placa de vídeo dedicada não entra em repouso
 w	a5214682	Teclas de atalho
 w	dacee0f3	Combinações de teclas
+w	29131510	Ligar ou desligar os indicadores na barra de tarefas
+w	0871e6ab	O mesmo que a chave “Indicadores na barra de tarefas”
+w	b4683c27	Indicadores da barra de tarefas ligados
+w	aa7b8aa8	Indicadores da barra de tarefas desligados
 w	5d3f3718	Funcionam em qualquer programa enquanto o Red Tune está em execução. O botão à direita: pressione uma combinação; Backspace a remove
 f	7cb355d8	Sua pasta Temp: arquivos com mais de 
 f	c911db3c	 : arquivos com mais de 

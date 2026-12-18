@@ -1680,6 +1680,10 @@ w	983288fa	Internet: velocidad de subida
 w	8e6c2734	Mientras se muestra, la tarjeta gráfica discreta no entra en reposo
 w	a5214682	Atajos de teclado
 w	dacee0f3	Combinaciones de teclas
+w	29131510	Activar o desactivar los indicadores en la barra de tareas
+w	0871e6ab	Lo mismo que el interruptor “Indicadores en la barra de tareas”
+w	b4683c27	Indicadores de la barra de tareas activados
+w	aa7b8aa8	Indicadores de la barra de tareas desactivados
 w	5d3f3718	Funcionan en cualquier programa mientras Red Tune está en ejecución. El botón de la derecha: pulsa una combinación; Backspace la quita
 f	7cb355d8	Tu carpeta Temp: archivos de más de 
 f	c911db3c	 : archivos de más de 

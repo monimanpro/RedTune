@@ -26,7 +26,7 @@ namespace RedTune
             new Kind("mic", "Микрофон", ""), new Kind("airplane", "Режим полёта", ""), new Kind("refresh", "Частота обновления", ""),
             new Kind("light", "Подсветка клавиатуры", ""), new Kind("ac", "Блок питания", ""), new Kind("curve", "Применение кривой", ""),
             // 18.12: what the hot keys of Settings did (Hotkeys)
-            new Kind("output", "Устройство вывода звука", ""), new Kind("overlay", "Оверлей", ""),
+            new Kind("output", "Устройство вывода звука", ""), new Kind("overlay", "Оверлей", ""), new Kind("taskbar", "Показатели на панели задач", ""),
         };
 
         // 13.11: which notifications this laptop can have. Fn keys, the power modes, the touchpad, camera, microphone and
@@ -36,7 +36,7 @@ namespace RedTune
         {
             switch (k.Key)
             {
-                case "caps": case "num": case "ac": case "output": case "overlay": return true;
+                case "caps": case "num": case "ac": case "output": case "overlay": case "taskbar": return true;
                 case "curve": return Hw.Curve;
                 default: return Hw.Device;
             }
@@ -83,10 +83,10 @@ namespace RedTune
             settings = new Settings { OsdGlass = glass, OsdShine = true };
             titleFont = new Font(Theme.Title.FontFamily, Theme.Title.Size, Theme.Title.Style, Theme.Title.Unit);
             var samples = new[] { "Режим питания: Свой", "Caps Lock включён", "Num Lock выключен", "Блокировка Fn включена", "Тачпад включён", "Камера включена",
-                "Микрофон включён", "Режим полёта", "Частота обновления: 165 Hz", "Подсветка: высокая", "Зарядка подключена", "Кривая «Тест» применена", "Вывод звука: Наушники", "Оверлей включён" };
+                "Микрофон включён", "Режим полёта", "Частота обновления: 165 Hz", "Подсветка: высокая", "Зарядка подключена", "Кривая «Тест» применена", "Вывод звука: Наушники", "Оверлей включён", "Показатели на панели задач включены" };
             var rows = (all ? Kinds : Kinds.Where(k => k.Key == "power")).Select(k => Tuple.Create(k, samples[Array.IndexOf(Kinds, k)], false)).ToList();
             if (all)
-                rows.AddRange(new[] { Tuple.Create("fnlock", "Блокировка Fn выключена"), Tuple.Create("touchpad", "Тачпад выключен"), Tuple.Create("camera", "Камера выключена"), Tuple.Create("mic", "Микрофон выключен"), Tuple.Create("overlay", "Оверлей выключен") }
+                rows.AddRange(new[] { Tuple.Create("fnlock", "Блокировка Fn выключена"), Tuple.Create("touchpad", "Тачпад выключен"), Tuple.Create("camera", "Камера выключена"), Tuple.Create("mic", "Микрофон выключен"), Tuple.Create("overlay", "Оверлей выключен"), Tuple.Create("taskbar", "Показатели на панели задач выключены") }
                     .Select(t => Tuple.Create(Kinds.First(k => k.Key == t.Item1), t.Item2, true)));
             var pics = new List<Bitmap>();
             var mons = Monitors(); var main = mons.FirstOrDefault(m => m.Primary) ?? mons[0];

@@ -1680,6 +1680,10 @@ w	983288fa	Internet: tốc độ tải lên
 w	8e6c2734	Trong khi được hiển thị, card đồ họa rời sẽ không ngủ
 w	a5214682	Phím tắt
 w	dacee0f3	Tổ hợp phím
+w	29131510	Bật hoặc tắt chỉ số trên thanh tác vụ
+w	0871e6ab	Giống như công tắc “Chỉ số trên thanh tác vụ”
+w	b4683c27	Đã bật chỉ số trên thanh tác vụ
+w	aa7b8aa8	Đã tắt chỉ số trên thanh tác vụ
 w	5d3f3718	Hoạt động trong mọi chương trình khi Red Tune đang chạy. Nút bên phải: nhấn một tổ hợp phím; Backspace để xóa
 f	7cb355d8	Thư mục Temp của bạn — tệp cũ hơn 
 f	c911db3c	 — tệp cũ hơn 

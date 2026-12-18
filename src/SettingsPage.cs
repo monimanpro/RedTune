@@ -196,6 +196,10 @@ namespace RedTune
             var tb = new Toggle(); tb.Set(s.TaskbarOn);
             tbTabs.Add(0, new Row("Показатели на панели задач", "Температуры, загрузка и скорость интернета на панели задач Windows, слева от значков у часов", tb));
             tb.CheckedChanged += (o, e) => { s.TaskbarOn = tb.Checked; Store.SaveSettings(s); TaskbarBar.Apply(); };
+            Action tbNow = () => { try { if (IsHandleCreated) BeginInvoke((Action)(() => tb.Set(s.TaskbarOn))); } catch { } }; // switched by its hot key
+            Hotkeys.TaskbarSwitched += tbNow;
+            Disposed += (o, e) => Hotkeys.TaskbarSwitched -= tbNow;
+            VisibleChanged += (o, e) => { if (Visible) tb.Set(s.TaskbarOn); };
             foreach (var it in TaskbarBar.Items.Where(x => x.Fits())) // only what this computer has
             {
                 var t = new Toggle(); t.Set(TaskbarBar.Has(s, it.Key));

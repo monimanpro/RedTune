@@ -1680,6 +1680,10 @@ w	983288fa	Internet: kecepatan unggah
 w	8e6c2734	Selama ditampilkan, kartu grafis diskret tidak tidur
 w	a5214682	Tombol pintas
 w	dacee0f3	Kombinasi tombol
+w	29131510	Nyalakan atau matikan indikator di bilah tugas
+w	0871e6ab	Sama dengan sakelar “Indikator di bilah tugas”
+w	b4683c27	Indikator bilah tugas menyala
+w	aa7b8aa8	Indikator bilah tugas mati
 w	5d3f3718	Berfungsi di program apa pun selama Red Tune berjalan. Tombol di kanan: tekan kombinasi; Backspace menghapusnya
 f	7cb355d8	Folder Temp Anda — file lebih tua dari 
 f	c911db3c	 — file lebih tua dari 

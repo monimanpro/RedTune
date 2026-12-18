@@ -1,0 +1,38 @@
+{
+ "w29131510": {
+  "es": "Activar o desactivar los indicadores en la barra de tareas",
+  "pt": "Ligar ou desligar os indicadores na barra de tarefas",
+  "zh": "打开或关闭任务栏上的指标",
+  "ko": "작업 표시줄의 수치 켜기 또는 끄기",
+  "th": "เปิดหรือปิดค่าที่แสดงบนแถบงาน",
+  "vi": "Bật hoặc tắt chỉ số trên thanh tác vụ",
+  "id": "Nyalakan atau matikan indikator di bilah tugas"
+ },
+ "w0871e6ab": {
+  "es": "Lo mismo que el interruptor “Indicadores en la barra de tareas”",
+  "pt": "O mesmo que a chave “Indicadores na barra de tarefas”",
+  "zh": "与开关“任务栏上的指标”相同",
+  "ko": "“작업 표시줄의 수치” 스위치와 같습니다",
+  "th": "เหมือนกับสวิตช์ “ค่าที่แสดงบนแถบงาน”",
+  "vi": "Giống như công tắc “Chỉ số trên thanh tác vụ”",
+  "id": "Sama dengan sakelar “Indikator di bilah tugas”"
+ },
+ "wb4683c27": {
+  "es": "Indicadores de la barra de tareas activados",
+  "pt": "Indicadores da barra de tarefas ligados",
+  "zh": "任务栏指标已打开",
+  "ko": "작업 표시줄 수치 켜짐",
+  "th": "เปิดค่าบนแถบงานแล้ว",
+  "vi": "Đã bật chỉ số trên thanh tác vụ",
+  "id": "Indikator bilah tugas menyala"
+ },
+ "waa7b8aa8": {
+  "es": "Indicadores de la barra de tareas desactivados",
+  "pt": "Indicadores da barra de tarefas desligados",
+  "zh": "任务栏指标已关闭",
+  "ko": "작업 표시줄 수치 꺼짐",
+  "th": "ปิดค่าบนแถบงานแล้ว",
+  "vi": "Đã tắt chỉ số trên thanh tác vụ",
+  "id": "Indikator bilah tugas mati"
+ }
+}
