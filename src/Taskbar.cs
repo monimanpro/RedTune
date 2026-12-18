@@ -17,33 +17,44 @@ namespace RedTune
 {
     // How many bytes went in and out through the network adapter the internet goes through (the one Windows would
     // send a packet to a public address by: with a VPN on that is the VPN's adapter, so nothing is counted twice).
+    // Through .NET's own classes: the adapter is found by the local address Windows picks for a public one (a
+    // datagram socket is only pointed there, nothing is sent), and looked for again every few seconds.
     static class NetSpeed
     {
-        [DllImport("iphlpapi.dll")] static extern int GetBestInterface(uint destAddr, out uint index);
-        [DllImport("iphlpapi.dll")] static extern int GetIfEntry2(IntPtr row);
-        // MIB_IF_ROW2: 1352 bytes; the adapter's index at 8, the bytes received at 1208, sent at 1280 (64-bit counters)
-        const int RowSize = 1352, OffIndex = 8, OffIn = 1208, OffOut = 1280;
+        static System.Net.NetworkInformation.NetworkInterface best; static uint bestIndex; static int foundAt; static bool looked;
+
+        static System.Net.NetworkInformation.NetworkInterface Find(out uint index)
+        {
+            index = 0;
+            System.Net.IPAddress local;
+            using (var s = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork, System.Net.Sockets.SocketType.Dgram, System.Net.Sockets.ProtocolType.Udp))
+            {
+                s.Connect(new System.Net.IPAddress(new byte[] { 8, 8, 8, 8 }), 53); // no way out: an exception — no internet
+                local = ((System.Net.IPEndPoint)s.LocalEndPoint).Address;
+            }
+            foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+            {
+                var p = ni.GetIPProperties();
+                if (!p.UnicastAddresses.Any(a => a.Address.Equals(local))) continue;
+                try { index = (uint)p.GetIPv4Properties().Index; } catch { index = 1; }
+                return ni;
+            }
+            return null;
+        }
 
         public static bool Read(out uint index, out ulong rx, out ulong tx)
         {
-            rx = tx = 0;
-            if (GetBestInterface(0x08080808, out index) != 0) return false; // 8.8.8.8: no way out — no internet
-            return ReadRow(index, out rx, out tx);
-        }
-
-        public static bool ReadRow(uint index, out ulong rx, out ulong tx)
-        {
-            rx = tx = 0;
-            IntPtr p = Marshal.AllocHGlobal(RowSize);
+            index = 0; rx = tx = 0;
             try
             {
-                for (int i = 0; i < RowSize; i += 8) Marshal.WriteInt64(p, i, 0);
-                Marshal.WriteInt32(p, OffIndex, (int)index);
-                if (GetIfEntry2(p) != 0) return false;
-                rx = (ulong)Marshal.ReadInt64(p, OffIn); tx = (ulong)Marshal.ReadInt64(p, OffOut);
+                int now = Environment.TickCount;
+                if (!looked || unchecked(now - foundAt) > 5000 || best == null && unchecked(now - foundAt) > 2000) { looked = true; foundAt = now; try { best = Find(out bestIndex); } catch { best = null; } }
+                if (best == null) return false;
+                var st = best.GetIPv4Statistics(); // read anew at every call
+                index = bestIndex; rx = (ulong)st.BytesReceived; tx = (ulong)st.BytesSent;
                 return true;
             }
-            finally { Marshal.FreeHGlobal(p); }
+            catch { best = null; return false; }
         }
 
         // bytes a second since the reading before; NaN until there are two readings of one adapter
@@ -301,19 +312,13 @@ namespace RedTune
 
             try
             {
-                uint idx; ulong rx, tx;
-                if (!NetSpeed.Read(out idx, out rx, out tx)) sb.AppendLine("     no way to the internet here: the adapter's counters not compared");
+                uint idx, idx2; ulong rx, tx, rx2, tx2;
+                if (!NetSpeed.Read(out idx, out rx, out tx)) sb.AppendLine("     no way to the internet here: the adapter's counters not read");
                 else
                 {
-                    var ni = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n => { try { return n.GetIPProperties().GetIPv4Properties().Index == (int)idx; } catch { return false; } });
-                    if (ni == null) sb.AppendLine("     adapter " + idx + " is not in .NET's list: counters not compared");
-                    else
-                    {
-                        var st = ni.GetIPv4Statistics(); ulong rx2, tx2; NetSpeed.ReadRow(idx, out rx2, out tx2);
-                        // the two readings are a moment apart: .NET's must lie between ours
-                        line((ulong)st.BytesReceived >= rx && (ulong)st.BytesReceived <= rx2 && (ulong)st.BytesSent >= tx && (ulong)st.BytesSent <= tx2,
-                            "the adapter of the internet (" + ni.Description + "): received " + rx + " ≤ " + st.BytesReceived + " ≤ " + rx2 + ", sent " + tx + " ≤ " + st.BytesSent + " ≤ " + tx2);
-                    }
+                    System.Threading.Thread.Sleep(300);
+                    bool again = NetSpeed.Read(out idx2, out rx2, out tx2);
+                    line(again && idx2 == idx && rx2 >= rx && tx2 >= tx && rx > 0, "the adapter of the internet (index " + idx + "): received " + rx + " then " + rx2 + ", sent " + tx + " then " + tx2);
                 }
             }
             catch (Exception ex) { line(false, "the adapter's counters: " + ex.Message); }

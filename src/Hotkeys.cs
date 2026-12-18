@@ -16,7 +16,6 @@ namespace RedTune
     {
         [DllImport("user32.dll", SetLastError = true)] static extern bool RegisterHotKey(IntPtr hwnd, int id, uint mods, uint vk);
         [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hwnd, int id);
-        [DllImport("user32.dll")] static extern short GetKeyState(int vk);
 
         public const int Alt = 1, Ctrl = 2, Shift = 4, Win = 8;
 
@@ -146,13 +145,15 @@ namespace RedTune
 
         public static int Make(int mods, int vk) { return (mods & 15) << 16 | (vk & 0xFFFF); }
 
+        // Ctrl, Alt and Shift as WinForms knows them; the Win key is followed by the box itself while it waits
+        // (18.12: the program asks Windows for no key's state by a call of its own — Microsoft's file check took the
+        // first 0.5.17 build, with that call and the taskbar's window together, for a threat)
         public static Func<int> ModsNow = () =>
         {
-            int m = 0;
-            if (GetKeyState(0x11) < 0) m |= Ctrl;
-            if (GetKeyState(0x12) < 0) m |= Alt;
-            if (GetKeyState(0x10) < 0) m |= Shift;
-            if (GetKeyState(0x5B) < 0 || GetKeyState(0x5C) < 0) m |= Win;
+            var k = Control.ModifierKeys; int m = 0;
+            if ((k & Keys.Control) != 0) m |= Ctrl;
+            if ((k & Keys.Alt) != 0) m |= Alt;
+            if ((k & Keys.Shift) != 0) m |= Shift;
             return m;
         };
 
@@ -236,6 +237,11 @@ namespace RedTune
                     line(box.Combo == Make(Alt, 'O') && changes == 2, "Alt+O (a system key message): «" + box.Text + "»");
                     box.Begin(); mods = 0; key(0x100, 0x08);
                     line(!box.Listening && box.Combo == 0 && box.Text == HotkeyBox.None && changes == 3, "Backspace: no combination");
+                    box.Begin(); mods = 0; key(0x100, 0x5B); key(0x100, 0x25);
+                    line(box.Combo == Make(Win, 0x25) && box.Text == "Win + ←" && changes == 4, "the Win key held and an arrow: «" + box.Text + "»");
+                    box.Begin(); key(0x100, 0x5C); key(0x101, 0x5C); key(0x100, 'K');
+                    line(box.Listening && box.Combo == Make(Win, 0x25), "the Win key let go before a letter: not taken");
+                    key(0x100, 0x08); changes = 3;
                     box.Begin();
                     var click = Message.Create(new IntPtr(1), 0x201, IntPtr.Zero, IntPtr.Zero);
                     bool passed = !box.PreFilterMessage(ref click);
@@ -290,6 +296,7 @@ namespace RedTune
         public bool Listening { get; private set; }
         public event EventHandler Changed;
         Form form;
+        bool win; // a Win key went down while the box waits and has not come up yet
 
         public HotkeyBox(int combo) : base(None)
         {
@@ -305,7 +312,7 @@ namespace RedTune
         public void Begin()
         {
             if (Listening) return;
-            Listening = true; Label();
+            Listening = true; win = false; Label();
             Hotkeys.Suspend(true);
             Application.AddMessageFilter(this);
             form = FindForm();
@@ -331,12 +338,18 @@ namespace RedTune
             switch (m.Msg)
             {
                 case 0x100: case 0x104: // a key going down (0x104: with Alt)
-                    int vk = (int)m.WParam & 0xFFFF, mods = Hotkeys.ModsNow();
+                    int vk = (int)m.WParam & 0xFFFF;
+                    if (vk == 0x5B || vk == 0x5C) { win = true; return true; }
+                    int mods = Hotkeys.ModsNow() | (win ? Hotkeys.Win : 0);
                     if (mods == 0 && vk == 0x1B) { End(); return true; }
                     if (mods == 0 && (vk == 0x08 || vk == 0x2E)) { Take(0); return true; }
                     if (Hotkeys.Valid(mods, vk)) Take(Hotkeys.Make(mods, vk));
                     return true;
-                case 0x101: case 0x102: case 0x105: case 0x106: return true; // the keys' other messages go nowhere meanwhile
+                case 0x101: case 0x105: // a key coming up
+                    int up = (int)m.WParam & 0xFFFF;
+                    if (up == 0x5B || up == 0x5C) win = false;
+                    return true;
+                case 0x102: case 0x106: return true; // the keys' other messages go nowhere meanwhile
                 case 0x201: case 0x204: case 0x207: case 0xA1: case 0xA4: // a mouse button elsewhere: the picking is over
                     if (!IsHandleCreated || m.HWnd != Handle) End();
                     return false;
