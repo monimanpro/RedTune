@@ -115,6 +115,8 @@ namespace RedTune
             if (!Safety.SafeStart) DisplayAuto.ApplyLater(settings, "запуск"); // 20.11: the built-in screen's rate for the power source
             AudioFx.Init(); // 18.11: the sound settings into the file the effect reads, for the devices it is attached to
             keys.Start();
+            Hotkeys.Init(settings);    // 18.12: the key combinations picked in Settings
+            TaskbarBar.Init(settings); // 18.12: the readings in Windows' taskbar, when switched on
             CoreCurve.RestoreIfLeft(); // a core-curve measurement cut short left the plan's clock cap lowered
             // the flight recorder (14.11): what the cores were doing before a restart that was not a clean one, then on again
             var blackBox = BlackBox.CheckLast();

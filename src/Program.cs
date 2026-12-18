@@ -615,6 +615,22 @@ namespace RedTune
                 Overlay.RenderTo(args[i + 1], it >= 0 && it + 1 < args.Length ? args[it + 1] : null, args.Contains("--column"), size);
                 return 0;
             }
+            // --hotkey-check <file>: the key combinations of Settings (Hotkeys.Check); --taskbar-check <file>: the readings in the
+            // taskbar (TaskbarBar.Check); --taskbar-png <out.png> [--items a,b] [--h 40] [--scale 1.5] [--light] [--lang en]:
+            // the strip drawn with made-up numbers. Nothing is registered, shown or saved
+            i = at("--hotkey-check");
+            if (i >= 0 && i + 1 < args.Length) { Theme.Init(100); L.Set("ru"); System.IO.File.WriteAllText(args[i + 1], Hotkeys.Check(), new System.Text.UTF8Encoding(true)); return 0; }
+            i = at("--taskbar-check");
+            if (i >= 0 && i + 1 < args.Length) { L.Set("ru"); System.IO.File.WriteAllText(args[i + 1], TaskbarBar.Check(), new System.Text.UTF8Encoding(true)); return 0; }
+            i = at("--taskbar-png");
+            if (i >= 0 && i + 1 < args.Length)
+            {
+                int it = at("--items"), hh = at("--h"), sc = at("--scale"), lg = at("--lang"), tall = 40; float scale = 1f;
+                if (hh >= 0 && hh + 1 < args.Length) int.TryParse(args[hh + 1], out tall);
+                if (sc >= 0 && sc + 1 < args.Length) float.TryParse(args[sc + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out scale);
+                TaskbarBar.RenderTo(args[i + 1], it >= 0 && it + 1 < args.Length ? args[it + 1] : null, tall, scale, args.Contains("--light"), lg >= 0 && lg + 1 < args.Length && args[lg + 1] != "ru");
+                return 0;
+            }
             i = at("--overlay-low");
             if (i >= 0 && i + 1 < args.Length) { System.IO.File.WriteAllText(args[i + 1], Fps.LowCheck(), new System.Text.UTF8Encoding(true)); return 0; }
 

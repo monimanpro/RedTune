@@ -32,6 +32,7 @@ namespace RedTune
         public readonly GpuInfo Gpu = new GpuInfo();
         public readonly RamInfo Ram = new RamInfo();
         public bool SkipRam; // the overlay reads the processor and the card only: no module temperatures (SMBus) while a game runs
+        public bool SkipFans; // 18.12: the strip in the taskbar shows no fans: their two questions to the firmware every second are left out
 
         public Sensors()
         {
@@ -83,12 +84,12 @@ namespace RedTune
             if (Hw.Features)
             {
                 Cpu.TempC = Lenovo.GetFeature(Lenovo.CpuTemp);
-                Cpu.FanRpm = Lenovo.GetFeature(Lenovo.CpuFan);
-                Gpu.FanRpm = Lenovo.GetFeature(Lenovo.GpuFan);
+                if (!SkipFans) { Cpu.FanRpm = Lenovo.GetFeature(Lenovo.CpuFan); Gpu.FanRpm = Lenovo.GetFeature(Lenovo.GpuFan); }
             }
             else
             {
-                if (Hw.AsusFw) { Cpu.FanRpm = Asus.FanRpm(Asus.CpuFan); Gpu.FanRpm = Asus.FanRpm(Asus.GpuFan); } // ASUS: the firmware tells the speeds
+                if (SkipFans) { }
+                else if (Hw.AsusFw) { Cpu.FanRpm = Asus.FanRpm(Asus.CpuFan); Gpu.FanRpm = Asus.FanRpm(Asus.GpuFan); } // ASUS: the firmware tells the speeds
                 else Cpu.FanRpm = Gpu.FanRpm = -1;
                 if (tctl) Cpu.TempC = Tctl.Read();
                 else try { zones.Collect(); var k = zones.Max(0); Cpu.TempC = double.IsNaN(k) || k < 250 || k > 400 ? -1 : (int)Math.Round(k - 273.15); }

@@ -947,6 +947,28 @@ namespace RedTune
             { "Диагностика: снимок перед нагрузкой…", "Diagnosis: reading everything before the load…" },
             { "Диагностика окончена: собираю отчёт и отправляю автору…", "Diagnosis finished: collecting the report and sending it to the author…" },
             { "Диагностика остановлена до первого теста", "Diagnosis stopped before the first test" },
+            // 18.12: hot keys (Hotkeys), the readings in the taskbar (TaskbarBar)
+            { "Следующее устройство вывода звука", "Next sound output device" },
+            { "Звук всех программ переходит на следующее включённое устройство: динамики, наушники, монитор", "The sound of every program moves to the next device that is switched on: speakers, headphones, a monitor" },
+            { "Включить или выключить оверлей", "Switch the overlay on or off" },
+            { "То же, что переключатель «Оверлей поверх игр»", "The same as the switch “Overlay over games”" },
+            { "Это сочетание занято другой программой или Windows: здесь оно не сработает", "This combination is taken by another program or by Windows: it will not work here" },
+            { "Нет устройств вывода звука", "No sound output devices" },
+            { "Устройство вывода не переключилось", "The output device did not switch" },
+            { "Оверлей включён", "Overlay on" },
+            { "Оверлей выключен", "Overlay off" },
+            { "Не задано", "Not set" },
+            { "Нажмите сочетание…", "Press a combination…" },
+            { "Устройство вывода звука", "Sound output device" },
+            { "Панель задач", "Taskbar" },
+            { "Показатели на панели задач", "Readings in the taskbar" },
+            { "Температуры, загрузка и скорость интернета на панели задач Windows, слева от значков у часов", "Temperatures, load and internet speed in the Windows taskbar, left of the icons by the clock" },
+            { "Интернет: скорость загрузки", "Internet: download speed" },
+            { "Интернет: скорость отдачи", "Internet: upload speed" },
+            { "Пока показывается, дискретная видеокарта не засыпает", "While it is shown, the discrete graphics card does not go to sleep" },
+            { "Горячие клавиши", "Hot keys" },
+            { "Сочетания клавиш", "Key combinations" },
+            { "Работают в любой программе, пока Red Tune запущен. Кнопка справа: набрать сочетание, Backspace — убрать", "They work in any program while Red Tune is running. The button on the right: press a combination, Backspace removes it" },
         };
 
         static readonly Dictionary<string, string> MoreFragments = new Dictionary<string, string>
@@ -1620,6 +1642,8 @@ namespace RedTune
             { "обычный режим и пресет вместо «00 Тюнинг»", "the usual mode and preset instead of “00 Tuning”" },
             { "как в автотюне, ещё раз", "as in the auto-tune, once more" },
             { "ошибка Red Tune: ", "Red Tune error: " },
+            { "Вывод звука: ", "Sound output: " },
+            { "Устройство вывода одно: ", "Only one output device: " },
         };
     }
 }

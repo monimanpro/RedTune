@@ -60,6 +60,12 @@ namespace RedTune
         public int OverlayCorner = 0, OverlaySize = 1; // the place: 0..3 the corners, 4 top centre, 5 bottom centre; the size: 0 small .. 4 huge
         public string OverlayItems = Overlay.DefaultItems; // 27.11: what it shows, comma-separated keys of Overlay.Items
         public bool OverlayColumn = false;                 // a row per group instead of one line
+        // 18.12: key combinations that work in any program (Hotkeys): the next sound output device, the overlay on / off;
+        // a number of Hotkeys.Make, 0 = none
+        public int HotkeySound, HotkeyOverlay;
+        // 18.12: the strip of readings in Windows' taskbar (TaskbarBar): on, and which values (keys of TaskbarBar.Items)
+        public bool TaskbarOn = false;
+        public string TaskbarItems = TaskbarBar.DefaultItems;
         public int AsusMode = -1, AsusCharge = 0, AsusLight = -1; // ASUS laptops (19.11): the performance mode (0 quiet, 1 balanced, 2 performance, 3 «Свой» of Red Tune: FwMode), the charge limit in percent and the keyboard light picked here; -1 / 0 = not picked
         public bool CompByFreq = false;         // «Звук»: the compressor's picture shows the bands across the frequencies instead of the last seconds (19.11)
         public bool Comp2ByFreq = false;        // 02.12: the same for the pre-compressor's picture
@@ -191,6 +197,10 @@ namespace RedTune
                     case "OverlayAlways": s.OverlayAlways = b; break;
                     case "OverlayItems": s.OverlayItems = v; break;
                     case "OverlayColumn": s.OverlayColumn = b; break;
+                    case "HotkeySound": { int n; if (int.TryParse(v, out n)) s.HotkeySound = Hotkeys.Valid(n) ? n : 0; break; }
+                    case "HotkeyOverlay": { int n; if (int.TryParse(v, out n)) s.HotkeyOverlay = Hotkeys.Valid(n) ? n : 0; break; }
+                    case "TaskbarOn": s.TaskbarOn = b; break;
+                    case "TaskbarItems": s.TaskbarItems = v; break;
                     case "OverlayCorner": int oc; if (int.TryParse(v, out oc) && oc >= 0 && oc <= 5) s.OverlayCorner = oc; break;
                     case "OsdPosition": s.OsdPosition = v; break;
                     case "OsdMs": int ms; if (int.TryParse(v, out ms) && ms >= 500 && ms <= 10000) s.OsdMs = ms; break;
@@ -243,7 +253,7 @@ namespace RedTune
                 "UiScale=" + s.UiScale, "AppsSort=" + s.AppsSort, "Language=" + s.Language, "P95Path=" + s.P95Path, "TuneLoad=" + s.TuneLoad, "TuneMode=" + s.TuneMode, "TuneOwn=" + s.TuneOwn, "TunePlan=" + s.TunePlan,
                 "FanSafety=" + b(s.FanSafety), "FanCritical=" + b(s.FanCritical), "FanHyst=" + b(s.FanHyst), "FanEma=" + b(s.FanEma),
                 "FanGlide=" + b(s.FanGlide), "FanBoost=" + b(s.FanBoost), "FanSync=" + b(s.FanSync), "FanPredict=" + b(s.FanPredict), "FanLowMin=" + b(s.FanLowMin),"SyncBrightness=" + b(s.SyncBrightness), "HzAuto=" + b(s.HzAuto), "AcmOff=" + s.AcmOff, "HzAc=" + s.HzAc, "HzDc=" + s.HzDc,
-                "OsdOn=" + b(s.OsdOn), "OsdTopmost=" + b(s.OsdTopmost), "OsdAllMonitors=" + b(s.OsdAllMonitors), "OsdFollow=" + b(s.OsdFollow), "CompByFreq=" + b(s.CompByFreq), "Comp2ByFreq=" + b(s.Comp2ByFreq), "AsusMode=" + s.AsusMode, "AsusCharge=" + s.AsusCharge, "AsusLight=" + s.AsusLight, "OverlayOn=" + b(s.OverlayOn), "OverlayAlways=" + b(s.OverlayAlways), "OverlayCorner=" + s.OverlayCorner, "OverlaySize=" + s.OverlaySize, "OverlayItems=" + s.OverlayItems, "OverlayColumn=" + b(s.OverlayColumn),"OsdPosition=" + s.OsdPosition, "OsdMs=" + s.OsdMs, "OsdOff=" + s.OsdOff, "MiniOff=" + s.MiniOff,
+                "OsdOn=" + b(s.OsdOn), "OsdTopmost=" + b(s.OsdTopmost), "OsdAllMonitors=" + b(s.OsdAllMonitors), "OsdFollow=" + b(s.OsdFollow), "CompByFreq=" + b(s.CompByFreq), "Comp2ByFreq=" + b(s.Comp2ByFreq), "AsusMode=" + s.AsusMode, "AsusCharge=" + s.AsusCharge, "AsusLight=" + s.AsusLight, "OverlayOn=" + b(s.OverlayOn), "OverlayAlways=" + b(s.OverlayAlways), "OverlayCorner=" + s.OverlayCorner, "OverlaySize=" + s.OverlaySize, "OverlayItems=" + s.OverlayItems, "OverlayColumn=" + b(s.OverlayColumn), "HotkeySound=" + s.HotkeySound, "HotkeyOverlay=" + s.HotkeyOverlay, "TaskbarOn=" + b(s.TaskbarOn), "TaskbarItems=" + s.TaskbarItems, "OsdPosition=" + s.OsdPosition, "OsdMs=" + s.OsdMs, "OsdOff=" + s.OsdOff, "MiniOff=" + s.MiniOff,
                 "OsdGlass=" + b(s.OsdGlass), "OsdShine=" + b(s.OsdShine), "OsdLive=" + b(s.OsdLive), "CleanKeep=" + s.CleanKeep, "CleanClose=" + s.CleanClose, "CleanVer=" + s.CleanVer, "OsdBlur=" + s.OsdBlur, "OsdTint=" + s.OsdTint, "OsdLook=" + s.OsdLook, "AmdPowerOn=" + b(s.AmdPowerOn), "AmdPowerAsked=" + b(s.AmdPowerAsked), "Expert=" + b(s.Expert), "UnverifiedSeen=" + b(s.UnverifiedSeen), "UpdateCheck=" + b(s.UpdateCheck), "UpdateLast=" + s.UpdateLast, "CrashSeen=" + s.CrashSeen, "UpdatePrev=" + s.UpdatePrev,"WatchOn=" + b(s.WatchOn), "FnQCustom=" + b(s.FnQCustom), "WatchDeepen=" + b(s.WatchDeepen), "WatchDays=" + s.WatchDays, "BlackBoxMode=" + s.BlackBoxMode, "GpuAsked=" + b(s.GpuAsked), "NavCompact=" + b(s.NavCompact), "AmdPpt=" + s.AmdPpt, "AmdTdc=" + s.AmdTdc, "AmdEdc=" + s.AmdEdc, "AmdStapm=" + s.AmdStapm, "AmdFast=" + s.AmdFast, "AmdSlow=" + s.AmdSlow,
             }, Utf8Bom);
         }

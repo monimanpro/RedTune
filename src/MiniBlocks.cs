@@ -417,6 +417,7 @@ namespace RedTune
                 Fill();
             };
             overlay.CheckedChanged += (o, e) => { if (filling) return; s.OverlayOn = overlay.Checked; Store.SaveSettings(s); Overlay.Apply(); };
+            Hotkeys.OverlaySwitched += () => { try { if (up) overlayB.BeginInvoke((Action)Fill); } catch { } }; // 18.12: switched by its hot key with the panel open
             cleanBtn.Click += (o, e) => CleanPage.RunClean(cleanB, t => cleanB.Row.SetSub(t ?? CleanSub), busy => cleanBtn.Enabled = !busy);
             // the panel is put away first, and the screens go dark a moment later: by then the hand is off the mouse
             // (any move of it wakes them at once), and the panel is not there when they come back

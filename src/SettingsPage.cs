@@ -172,6 +172,11 @@ namespace RedTune
             ovlSize.Changed += (o, e) => { s.OverlaySize = Math.Max(0, ovlSize.Index); Store.SaveSettings(s); Overlay.Preview(); Overlay.Apply(); };
             ovlLayout.Changed += (o, e) => { s.OverlayColumn = ovlLayout.Index == 1; Store.SaveSettings(s); Overlay.Preview(); Overlay.Apply(); };
             ovl.CheckedChanged += (o, e) => { s.OverlayOn = ovl.Checked; Store.SaveSettings(s); Overlay.Preview(); Overlay.Apply(); };
+            // 18.12: switched by its hot key (or in the mini panel) while this page stands: the switch shows what is on
+            Action ovlNow = () => { try { if (IsHandleCreated) BeginInvoke((Action)(() => ovl.Set(s.OverlayOn))); } catch { } };
+            Hotkeys.OverlaySwitched += ovlNow;
+            Disposed += (o, e) => Hotkeys.OverlaySwitched -= ovlNow;
+            VisibleChanged += (o, e) => { if (Visible) ovl.Set(s.OverlayOn); };
             ovlWhen.Changed += (o, e) => { s.OverlayAlways = ovlWhen.Index == 1; Store.SaveSettings(s); Overlay.Apply(); };
             ovlCorner.Changed += (o, e) => { s.OverlayCorner = Overlay.CornerValues[Math.Max(0, Math.Min(Overlay.CornerValues.Length - 1, ovlCorner.Index))]; Store.SaveSettings(s); Overlay.Preview(); Overlay.Apply(); };
             foreach (var it in Overlay.Items.Where(x => x.Fits())) // only what this computer has
@@ -183,6 +188,46 @@ namespace RedTune
             }
             int ovlTab; // page pictures: RT_OVL_TAB=1 shows the second tab
             if (int.TryParse(Environment.GetEnvironmentVariable("RT_OVL_TAB") ?? "", out ovlTab)) ovlTabs.Show(ovlTab);
+
+            // 18.12: the readings in Windows' taskbar (TaskbarBar): the switch, and which values, like the overlay's
+            Section("Панель задач");
+            var tbTabs = Add(new TabbedRows("Основное", "Что показывать"));
+            tbTabs.Resized += Relayout;
+            var tb = new Toggle(); tb.Set(s.TaskbarOn);
+            tbTabs.Add(0, new Row("Показатели на панели задач", "Температуры, загрузка и скорость интернета на панели задач Windows, слева от значков у часов", tb));
+            tb.CheckedChanged += (o, e) => { s.TaskbarOn = tb.Checked; Store.SaveSettings(s); TaskbarBar.Apply(); };
+            foreach (var it in TaskbarBar.Items.Where(x => x.Fits())) // only what this computer has
+            {
+                var t = new Toggle(); t.Set(TaskbarBar.Has(s, it.Key));
+                var key = it.Key;
+                t.CheckedChanged += (o, e) => TaskbarBar.SetItem(s, key, t.Checked);
+                tbTabs.Add(1, new Row(it.Name, it.Sub, t));
+            }
+            if (int.TryParse(Environment.GetEnvironmentVariable("RT_TB_TAB") ?? "", out ovlTab)) tbTabs.Show(ovlTab); // page pictures
+
+            // 18.12: key combinations that work in any program (Hotkeys)
+            Section("Горячие клавиши");
+            Row("Сочетания клавиш", "Работают в любой программе, пока Red Tune запущен. Кнопка справа: набрать сочетание, Backspace — убрать");
+            var boxes = new List<HotkeyBox>(); var keyRows = new List<Row>();
+            Action marks = () => { for (int i = 0; i < boxes.Count; i++) keyRows[i].SetSub(Hotkeys.Acts[i].Taken ? Hotkeys.TakenSub : Hotkeys.Acts[i].Sub); };
+            foreach (var a in Hotkeys.Acts)
+            {
+                var act = a;
+                var box = new HotkeyBox(act.Get(s));
+                boxes.Add(box);
+                keyRows.Add(Row(act.Name, act.Sub, box));
+                box.Changed += (o, e) =>
+                {
+                    // a combination the other action had moves to this one
+                    for (int i = 0; i < boxes.Count; i++)
+                        if (boxes[i] != box && box.Combo != 0 && boxes[i].Combo == box.Combo) { Hotkeys.Acts[i].Set(s, 0); boxes[i].Set(0); }
+                    act.Set(s, box.Combo);
+                    Store.SaveSettings(s);
+                    Hotkeys.Apply();
+                    marks();
+                };
+            }
+            marks();
 
             appsSection = Section("Другие программы");
             Row("Программы, которые меняют те же настройки", "Если они запускаются вместе с Windows, они будут спорить с Red Tune");
