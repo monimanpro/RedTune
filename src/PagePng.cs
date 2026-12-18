@@ -103,6 +103,24 @@ namespace RedTune
                 // another width (the window resized) in the middle of a movement: placed at once
                 rows[3].Visible = false; bool wasMoving = page.Moving; f.ClientSize = new Size(Theme.S(700), Theme.S(520)); page.Relayout();
                 line(wasMoving && !page.Moving && page.GhostCount == 0 && rows[4].Top == top0[3], "the window resized while rows glide: they are placed at once (row 5 at " + rows[4].Top + ")");
+
+                // 18.12 (a user's error report from 0.5.16, «Коллекция была изменена» in Page.DropGhosts): the movement comes
+                // to its end by itself while the next placing would not glide (here: movement switched off meanwhile; in
+                // use: the window put away to the tray). Taking the row's picture off the page places the rows again, and
+                // that placing ends the movement once more: the list of pictures changed under the loop that emptied it.
+                rows[3].Visible = true; page.Relayout(); pump(600);
+                string broke = null;
+                System.Threading.ThreadExceptionEventHandler caught = (o, e) => broke = e.Exception.GetType().Name + ": " + e.Exception.Message;
+                Application.ThreadException += caught;
+                try
+                {
+                    rows[1].Visible = false; page.Relayout();
+                    bool gliding = page.Moving && page.GhostCount == 1;
+                    Page.Motion = false;
+                    try { pump(500); } catch (Exception ex) { broke = ex.GetType().Name + ": " + ex.Message; }
+                    line(gliding && broke == null && !page.Moving && page.GhostCount == 0, "the movement ends by itself when the next placing does not glide: no error" + (broke != null ? " — " + broke : "") + ", nothing moves, no picture left");
+                }
+                finally { Page.Motion = true; Application.ThreadException -= caught; }
             }
             System.IO.File.WriteAllText(file, sb.ToString(), new System.Text.UTF8Encoding(true));
         }

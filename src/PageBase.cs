@@ -252,10 +252,16 @@ namespace RedTune
             foreach (var c in early_.Keys.Where(c => !hiddenOnly || !c.Visible).ToList()) { var g = early_[c]; Controls.Remove(g.View); g.View.Dispose(); g.Pic.Dispose(); early_.Remove(c); }
         }
 
+        // 18.12 (a user's error report, 0.5.16: «Коллекция была изменена» here, from MotionEnd): the list is taken and
+        // emptied first. Taking a picture's window off the page makes the page place its rows anew, and that placing
+        // can end the movement once more (this again) or start a new one (new pictures into the list) while the loop
+        // over the list was still running.
         void DropGhosts()
         {
-            foreach (var g in ghosts) { Controls.Remove(g.View); g.View.Dispose(); g.Pic.Dispose(); }
+            if (ghosts.Count == 0) return;
+            var gone = ghosts.ToArray();
             ghosts.Clear();
+            foreach (var g in gone) { Controls.Remove(g.View); g.View.Dispose(); g.Pic.Dispose(); }
         }
 
         internal static Action<double> PaintProbe; // --motion-frames: how long each paint took (null: not measured)
