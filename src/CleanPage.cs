@@ -26,7 +26,12 @@ namespace RedTune
             int first = Controls.Count;
 
             var cleanBtn = new FlatButton("Очистить");
-            cleanRow = Row("Очистка памяти", CleanSub, cleanBtn); // 16.11: was «Как после загрузки», a name that said little
+            var pickBtn = new FlatButton("Выборочная очистка"); // 29.12: the screen with the programs to choose from (ShowPick)
+            cleanRow = Row("Очистка памяти", CleanSub, pickBtn, cleanBtn); // 16.11: was «Как после загрузки», a name that said little
+            pickBtn.Click += (o, e) => ShowPick();
+            // the two as wide as each other, in any language (a switch of it sets their texts anew)
+            Action even = () => { int wide = Math.Max(pickBtn.NaturalWidth, cleanBtn.NaturalWidth); pickBtn.MinWidth = wide; cleanBtn.MinWidth = wide; };
+            pickBtn.TextChanged += (o, e) => even(); cleanBtn.TextChanged += (o, e) => even(); even();
             cleanBtn.Click += (o, e) => CleanUp(cleanBtn);
             clean = Add(new TabbedRows("Белый список", "Чёрный список"));
             clean.Resized += Relayout;
@@ -56,9 +61,13 @@ namespace RedTune
             orphansBtn.Click += (o, e) => FindOrphans(orphansBtn);
             rulesBtn.Click += (o, e) => UninstRulesDialog.Edit(FindForm());
             Group(2, first); // the program rows join it as they load (Filter shows them only on this tab)
+            first = Controls.Count;
+            MakeRunning();
+            Group(3, first); // not a tab: opened by «Выборочная очистка»
 
             ShowTab(tab);
-            VisibleChanged += (o, e) => { if (Visible) Load(tab); };
+            // the screen of the choice is there only while it is used: another page or the tray closes it
+            VisibleChanged += (o, e) => { if (Visible) Load(tab); else if (picking && !Disposing && !IsDisposed) ShowTab(tab); };
         }
 
         // a category's row: the size found and its switch (before: where it goes when the rows are made again, null at the start)
@@ -93,24 +102,30 @@ namespace RedTune
 
         static int tab; // the last one open, kept while the app runs
         readonly PageTabs tabs;
-        readonly List<Control>[] groups = { new List<Control>(), new List<Control>(), new List<Control>() };
+        readonly List<Control>[] groups = { new List<Control>(), new List<Control>(), new List<Control>(), new List<Control>() };
 
         void Group(int g, int from) { for (int i = from; i < Controls.Count; i++) groups[g].Add(Controls[i]); }
 
-        void ShowTab(int i)
+        void ShowTab(int i) { picking = false; Open(i); }
+
+        bool picking; // the screen of «Выборочная очистка» is open instead of the tab «Оперативная память»
+        void Open(int i)
         {
             tab = i;
+            int now = picking ? 3 : i;
             SuspendLayout();
-            for (int g = 0; g < groups.Length; g++) foreach (var c in groups[g]) c.Visible = g == i;
+            for (int g = 0; g < groups.Length; g++) foreach (var c in groups[g]) c.Visible = g == now;
             AutoScrollPosition = new System.Drawing.Point(0, 0);
             ResumeLayout();
             Filter(); // the program rows, then the layout
+            PlaceRunning();
             if (Visible) Load(i);
         }
 
         // the slow parts start when their tab is first opened: the disk scan, the list of programs
         void Load(int i)
         {
+            if (picking) LoadRunning(); // every time: programs come and go
             if (i == 1 && !scanned && !scanning) ScanFiles();
             if (i == 2 && apps == null && !loadingApps) { loadingApps = true; LoadApps(); }
         }
@@ -375,10 +390,151 @@ namespace RedTune
         // find → confirm with the list → close politely → ask before forcing what did not close → report freed memory
         void CleanUp(FlatButton btn) { RunClean(this, t => cleanRow.SetSub(t ?? CleanSub), busy => btn.Enabled = !busy); }
 
+        // ---------- 29.12: «Выборочная очистка»: the programs the clean-up would close now, each with its switch ----------
+        // A screen of its own, opened by the button (here and in the mini panel's question) and closed by «Назад», not a tab
+        // that is always there (the user's wish). All are on at first; what is switched off stays off while Red Tune runs
+        // (for good: the white list). The clean-up looks afresh when it starts: a program opened since is closed too, and
+        // the question names everything that goes.
+
+        readonly HashSet<string> leave = new HashSet<string>(StringComparer.OrdinalIgnoreCase); // CleanSlate.App.Key of the switched off
+        readonly Dictionary<string, RunRow> runRows = new Dictionary<string, RunRow>(StringComparer.OrdinalIgnoreCase);
+        readonly Dist.SearchBox runSearch = new Dist.SearchBox("Найти программу");
+        readonly DropButton runSort = new DropButton();
+        readonly FlatButton runAll = new FlatButton("Выключить все"), runAgain = new FlatButton("Обновить"),
+            runBack = new FlatButton("Назад"), runGo = new FlatButton("Очистить выбранное", true);
+        Row pickHead, runHead, runEmpty;
+        bool runLoading, runLoaded, runMore;
+        string runSaid; // what the clean-up says now or said at its end: stays on its row until a switch is touched
+        class RunRow { public CleanSlate.App App; public Row Row; public Toggle On; public Pill Size; }
+
+        void MakeRunning()
+        {
+            runSearch.Width = Theme.S(200);
+            runSort.Set(new[] { "Сначала тяжёлые", "По имени" }, 0);
+            pickHead = Row("Выборочная очистка", PickSub, runBack, runAgain, runGo);
+            runHead = Row("Программы", null, runSearch, runSort, runAll);
+            runEmpty = Row("Лишнего нет — всё как после загрузки");
+            runBack.Click += (o, e) => ShowTab(0);
+            runGo.Click += (o, e) => CleanPicked();
+            runSearch.Box.TextChanged += (o, e) => PlaceRunning();
+            runSort.Changed += (o, e) => PlaceRunning();
+            runAgain.Click += (o, e) => LoadRunning();
+            runAll.Click += (o, e) =>
+            {
+                bool on = !AnyOn();
+                foreach (var r in runRows.Values.Where(Matches)) { if (on) leave.Remove(r.App.Key); else leave.Add(r.App.Key); r.On.Checked = on; }
+                runSaid = null; RunTotal();
+            };
+        }
+        const string PickSub = "Закроются программы, включённые в списке";
+
+        void CleanPicked()
+        {
+            RunClean(this, t => { runSaid = t; RunTotal(); }, busy => { runBusy = busy; RunTotal(); if (!busy) LoadRunning(); }, a => !leave.Contains(a.Key));
+        }
+        bool runBusy;
+
+        public void ShowPick() { runSaid = null; runSearch.Box.Text = ""; picking = true; tabs.Selected = 0; Open(0); }
+
+        void LoadRunning()
+        {
+            if (!IsHandleCreated) return;
+            if (runLoading) { runMore = true; return; }
+            runLoading = true; runAgain.Enabled = false;
+            Task.Run(() =>
+            {
+                List<CleanSlate.App> found = null; var icons = new Dictionary<string, System.Drawing.Image>(StringComparer.OrdinalIgnoreCase);
+                try
+                {
+                    var list = CleanSlate.Find(); var svcs = CleanSlate.Services(Comp.S);
+                    found = CleanSlate.Programs(list, svcs);
+                    foreach (var a in found) icons[a.Key] = IconOf(a.Path);
+                }
+                catch (Exception ex) { Store.Log("очистка памяти: список программ: " + ex.Message); }
+                try
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        runLoading = false; runAgain.Enabled = true;
+                        if (found == null) pickHead.SetSub("Не удалось прочитать список программ"); else { runLoaded = true; Batch(() => TakeRunning(found, icons)); }
+                        if (runMore) { runMore = false; LoadRunning(); }
+                    }));
+                }
+                catch { runLoading = false; }
+            });
+        }
+
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.Drawing.Image> iconCache = new System.Collections.Concurrent.ConcurrentDictionary<string, System.Drawing.Image>(StringComparer.OrdinalIgnoreCase);
+        static System.Drawing.Image IconOf(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            return iconCache.GetOrAdd(path, p => { try { using (var ic = System.Drawing.Icon.ExtractAssociatedIcon(p)) return ic.ToBitmap(); } catch { return null; } });
+        }
+
+        // the rows of programs still there are kept (a switch being pressed, the place on the page), the others come and go
+        void TakeRunning(List<CleanSlate.App> found, Dictionary<string, System.Drawing.Image> icons)
+        {
+            var now = new HashSet<string>(found.Select(a => a.Key), StringComparer.OrdinalIgnoreCase);
+            foreach (var k in runRows.Keys.Where(k => !now.Contains(k)).ToList()) { groups[3].Remove(runRows[k].Row); Remove(runRows[k].Row); runRows.Remove(k); }
+            foreach (var a in found)
+            {
+                RunRow r;
+                if (!runRows.TryGetValue(a.Key, out r))
+                {
+                    r = new RunRow { On = new Toggle(), Size = new Pill() };
+                    r.On.Set(!leave.Contains(a.Key));
+                    System.Drawing.Image icon; icons.TryGetValue(a.Key, out icon);
+                    r.Row = Row(a.Title, " ", r.Size, r.On); r.Row.Lead = 32; r.Row.Icon = icon;
+                    groups[3].Add(r.Row);
+                    var key = a.Key; var on = r.On;
+                    on.CheckedChanged += (o, e) => { if (on.Checked) leave.Remove(key); else leave.Add(key); runSaid = null; RunTotal(); };
+                    runRows[a.Key] = r;
+                }
+                r.App = a;
+                r.Size.Visible = a.Service == null;
+                if (a.Service == null) r.Size.Set(Junk.Size(a.Bytes), PillKind.Muted);
+                r.Row.SetSub(a.Service != null ? "Служба · остановится до перезагрузки"
+                    : a.Exe + (a.Procs.Count > 1 ? " · " + a.Procs.Count + " " + Plural(a.Procs.Count, "процесс", "процесса", "процессов") : ""));
+            }
+            PlaceRunning();
+        }
+
+        bool Matches(RunRow r)
+        {
+            var q = runSearch.Box.Text.Trim();
+            return q.Length == 0 || r.App.Title.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 || r.App.Exe.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        void PlaceRunning()
+        {
+            var sorted = runRows.Values.OrderBy(r => r.App.Service != null ? 1 : 0); // the services last
+            sorted = runSort.Index == 1 ? sorted.ThenBy(r => r.App.Title, StringComparer.CurrentCultureIgnoreCase) : sorted.ThenByDescending(r => r.App.Bytes);
+            var list = sorted.ToList();
+            Reorder(list.Select(r => (Control)r.Row).ToList());
+            Batch(() =>
+            {
+                foreach (var r in list) r.Row.Visible = picking && Matches(r);
+                runEmpty.Visible = picking && runLoaded && list.Count == 0;
+            });
+            RunTotal();
+        }
+
+        bool AnyOn() { return runRows.Values.Any(r => Matches(r) && r.On.Checked); }
+
+        void RunTotal()
+        {
+            var on = runRows.Values.Where(r => r.On.Checked).ToList();
+            runAll.Text = AnyOn() || runRows.Count == 0 ? "Выключить все" : "Включить все";
+            runGo.Enabled = !runBusy && on.Count > 0;
+            pickHead.SetSub(runSaid ?? (!runLoaded || runRows.Count == 0 ? PickSub : PickSub + ": " + on.Count + " из " + runRows.Count + " · " + Junk.Size(on.Sum(r => r.App.Bytes))));
+        }
+
         // 16.11: the run itself, apart from the page, so the mini panel at the tray icon starts the very same one.
         // owner: the control whose window the questions belong to; say: the line of status (null: the row's own text
         // again); busy: the button off while it works
-        public static void RunClean(Control owner, Action<string> say, Action<bool> busy)
+        // 29.12: want: which of the programs go (null: all of them); choose: «Выборочная очистка» in the question, for a place that
+        // has no list of its own (null: no such button)
+        public static void RunClean(Control owner, Action<string> say, Action<bool> busy, Func<CleanSlate.App, bool> want = null, Action choose = null)
         {
             busy(true); say("Ищу лишнее…");
             Task.Run(() =>
@@ -387,12 +543,24 @@ namespace RedTune
                 var svcs = new System.Collections.Generic.List<CleanSlate.Svc>();
                 try { list = CleanSlate.Find(); } catch (Exception ex) { err = ex.Message; }
                 try { svcs = CleanSlate.Services(Comp.S); } catch (Exception ex) { Store.Log("как после загрузки: службы: " + ex.Message); }
+                bool nothingPicked = false;
+                if (err == null && want != null && list.Count + svcs.Count > 0)
+                    try
+                    {
+                        var picked = CleanSlate.Programs(list, svcs).Where(want).ToList();
+                        var pids = new HashSet<int>(picked.SelectMany(a => a.Procs).Select(p => p.Pid));
+                        list = list.Where(p => pids.Contains(p.Pid)).ToList();
+                        svcs = picked.Where(a => a.Service != null).Select(a => a.Service).ToList();
+                        nothingPicked = picked.Count == 0;
+                    }
+                    catch (Exception ex) { err = ex.Message; } // the choice could not be kept to: nothing is closed
                 try
                 {
                     owner.BeginInvoke((Action)(() =>
                     {
                         busy(false);
                         if (err != null) { say("Не удалось: " + err); return; }
+                        if (nothingPicked) { say("В списке ничего не включено"); return; }
                         if (list.Count == 0 && svcs.Count == 0) { say("Лишнего нет — всё как после загрузки"); return; }
                         var names = list.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count();
                         var svcText = svcs.Count > 0 ? "Остановить до перезагрузки " + Plural(svcs.Count, "службу", "службы", "служб") + ": " + string.Join(", ", svcs.Select(x => x.Display)) : "";
@@ -400,7 +568,8 @@ namespace RedTune
                             ? "Закрыть " + names + " " + Plural(names, "программу", "программы", "программ") + " (" + list.Count + " " + Plural(list.Count, "процесс", "процесса", "процессов") + ")?\n\n" +
                               CleanSlate.Summary(list) + (svcs.Count > 0 ? "\n\n" + svcText : "") + "\n\nНесохранённое в них может пропасть: программы с окнами сначала попросят закрыться сами."
                             : svcText + "?";
-                        if (!ConfirmDialog.Ask(owner.FindForm(), "Очистка памяти", text, list.Count > 0 ? "Закрыть" : "Остановить", "Отмена")) { say(null); return; }
+                        var answer = ConfirmDialog.Ask3(owner.FindForm(), "Очистка памяти", text, list.Count > 0 ? "Закрыть" : "Остановить", "Отмена", choose != null ? "Выборочная очистка" : null);
+                        if (answer != DialogResult.OK) { say(null); if (answer == DialogResult.Retry && choose != null) choose(); return; }
                         busy(true); say("Закрываю…");
                         ulong before = FreeMemory();
                         Task.Run(() =>

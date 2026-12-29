@@ -571,7 +571,15 @@ namespace RedTune
         // 17.11: the panel as separate blocks with Windows' own blur (MiniBlocks). The one before it, with glass of its
         // own making (MiniPanel: round blocks, frost and bending, but a frame or two behind the screen), was removed
         // from the source on 20.11 (it is in the git history)
-        MiniBlocks Mini { get { return mini ?? (mini = new MiniBlocks(settings, power, curve, SetModeFromMini, n => ApplyCurveNamed(n, "мини-панель"), OnGpuWanted, () => gpuApplying, () => curveApplying)); } }
+        MiniBlocks Mini { get { return mini ?? (mini = new MiniBlocks(settings, power, curve, SetModeFromMini, n => ApplyCurveNamed(n, "мини-панель"), OnGpuWanted, () => gpuApplying, () => curveApplying, ChooseClean)); } }
+
+        // 29.12: «Выборочная очистка» in the mini panel's question of the memory clean-up: the full window on the list of programs
+        void ChooseClean()
+        {
+            ShowPage("clean");
+            var p = pages["clean"] as CleanPage; if (p != null) p.ShowPick();
+            ShowFromTray();
+        }
 
         // a mode picked in the mini panel: as the buttons of «Главная» do it (the firmware sends no event for a mode set
         // by a program, so the mode's plan, curve and graphics card preset are applied through Notify)

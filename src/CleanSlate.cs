@@ -23,6 +23,7 @@ namespace RedTune
         public class Proc
         {
             public int Pid, Parent;
+            public int Host; // 29.12: the program of the found list that started it, also through a console of Windows; 0: none
             public string Name, Path;
             public DateTime Start;
             public override string ToString() { return Name + " (" + Pid + ")"; }
@@ -269,8 +270,111 @@ namespace RedTune
                 return false;
             };
 
-            return mine.Where(p => !isWindows(p) && !under(p, protect) && !keepNames.Match(p) && (closeNames.Match(p) || !under(p, keepTree)))
+            var found = mine.Where(p => !isWindows(p) && !under(p, protect) && !keepNames.Match(p) && (closeNames.Match(p) || !under(p, keepTree)))
                 .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            var foundPids = new HashSet<int>(found.Select(p => p.Pid));
+            foreach (var p in found)
+            {
+                var cur = p;
+                for (int depth = 0; depth < 64; depth++)
+                {
+                    Proc parent;
+                    if (!byPid.TryGetValue(cur.Parent, out parent) || parent.Start > cur.Start || parent.Name.Equals("explorer.exe", StringComparison.OrdinalIgnoreCase)) break; // Explorer starts what the user opens
+                    if (foundPids.Contains(parent.Pid)) { p.Host = parent.Pid; break; }
+                    cur = parent;
+                }
+            }
+            return found;
+        }
+
+        // ---------- 29.12: the same list by program, for the choice of what to close ----------
+
+        // one line of the choice: a program with the helper processes it started, or a service
+        public class App
+        {
+            public string Key, Title, Exe, Path; // Key: the same program at the next look too
+            public List<Proc> Procs = new List<Proc>();
+            public Svc Service; // not null: a service, no processes
+            public long Bytes;  // memory its processes hold for themselves
+        }
+
+        // What Find() gave, put together by program. A helper belongs to the program that started it, whatever its own name
+        // is (a browser part inside another program: closing it alone would break the program that was left open). Its own
+        // line gets a process that has a window and lives somewhere else than the one that started it (a game started by
+        // its launcher).
+        public static List<App> Programs(List<Proc> list, List<Svc> services)
+        {
+            var byPid = list.ToDictionary(p => p.Pid);
+            var windows = Windowed();
+            var apps = new Dictionary<string, App>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in list)
+            {
+                var top = p;
+                for (int depth = 0; depth < 64; depth++)
+                {
+                    Proc parent;
+                    if (top.Host == 0 || !byPid.TryGetValue(top.Host, out parent)) break;
+                    if (windows.Contains(top.Pid) && !SameHome(top.Path, parent.Path)) break;
+                    top = parent;
+                }
+                var key = top.Path ?? top.Name;
+                App a;
+                if (!apps.TryGetValue(key, out a)) apps[key] = a = new App { Key = key, Exe = top.Name, Path = top.Path, Title = TitleOf(top) };
+                a.Procs.Add(p); a.Bytes += OwnMemory(p.Pid);
+            }
+            return apps.Values.Concat(services.Select(x => new App { Key = "service|" + x.Name, Title = x.Display, Exe = x.Name, Path = x.Exe, Service = x })).ToList();
+        }
+
+        static bool SameHome(string a, string b)
+        {
+            if (a == null || b == null) return true;
+            try
+            {
+                string da = Path.GetDirectoryName(Norm(a)), db = Path.GetDirectoryName(Norm(b));
+                const string games = "\\steamapps\\common\\"; // Steam keeps the games in its own folder
+                if (da.IndexOf(games, StringComparison.OrdinalIgnoreCase) >= 0 && db.IndexOf(games, StringComparison.OrdinalIgnoreCase) < 0) return false;
+                return Under(da, db) || Under(db, da);
+            }
+            catch { return true; }
+        }
+
+        // «Google Chrome» for chrome.exe: the name the program gives itself, else its file name
+        static string TitleOf(Proc p)
+        {
+            try { var d = FileVersionInfo.GetVersionInfo(p.Path).FileDescription; if (!string.IsNullOrWhiteSpace(d) && !d.Trim().EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return d.Trim(); } catch { }
+            return Path.GetFileNameWithoutExtension(p.Name);
+        }
+
+        delegate bool EnumProc(IntPtr hwnd, IntPtr l);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr h);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+        [System.Runtime.InteropServices.DllImport("psapi.dll")] static extern bool GetProcessMemoryInfo(IntPtr process, [System.Runtime.InteropServices.Out] ulong[] counters, int size);
+
+        static HashSet<int> Windowed()
+        {
+            var r = new HashSet<int>();
+            EnumWindows((h, l) => { uint pid; if (IsWindowVisible(h) && GetWindowTextLength(h) > 0) { GetWindowThreadProcessId(h, out pid); r.Add((int)pid); } return true; }, IntPtr.Zero);
+            return r;
+        }
+
+        // The memory a process holds for itself, the number of Windows' task manager (PROCESS_MEMORY_COUNTERS_EX2, Windows
+        // 10 22H2 and later): [0] size and faults, [2] the working set with what is shared, [10] the private part of it.
+        // An older Windows: the working set.
+        static long OwnMemory(int pid)
+        {
+            IntPtr h = OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
+            if (h == IntPtr.Zero) return 0;
+            try
+            {
+                var c = new ulong[12];
+                if (GetProcessMemoryInfo(h, c, 96)) return (long)c[10];
+                return GetProcessMemoryInfo(h, c, 72) ? (long)c[2] : 0;
+            }
+            finally { CloseHandle(h); }
         }
 
         public class Svc

@@ -685,7 +685,9 @@ namespace RedTune
                 if (i + 2 < args.Length) cs.CleanClose = args[i + 2];
                 var found = CleanSlate.Find(cs);
                 System.IO.File.WriteAllLines(args[i + 1], found.Select(p => p.Start.ToString("HH:mm:ss") + "  " + p.Pid + "  " + p.Name + "  " + p.Path)
-                    .Concat(CleanSlate.Services(cs).Select(x => "service  " + x.Name + "  " + x.Display + "  " + x.Exe)));
+                    .Concat(CleanSlate.Services(cs).Select(x => "service  " + x.Name + "  " + x.Display + "  " + x.Exe))
+                    .Concat(new[] { "", "by program:" }) // 29.12: as «Выборочная очистка» shows them
+                    .Concat(CleanSlate.Programs(found, CleanSlate.Services(cs)).OrderByDescending(a => a.Bytes).Select(a => (a.Bytes >> 20) + " MB  " + a.Title + "  " + a.Key + "  [" + string.Join(", ", a.Procs.Select(p => p.Name + " " + p.Pid)) + "]")));
                 return 0;
             }
 

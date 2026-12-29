@@ -41,7 +41,10 @@ namespace RedTune
         public static bool Whole(Control c, ref Message m)
         {
             if (m.Msg != 0x000F || m.WParam != IntPtr.Zero) return false; // WM_PAINT, not a print into somebody's DC
-            var host = c as IBackdrop ?? Of(c);
+            // 29.12: the window is asked for its picture also when it has none yet. It used to be made only when the window
+            // itself was asked to paint, and a row covers its window whole: Windows may never ask (seen on a copy started
+            // with Windows). Every row then found no picture, drew itself as a plain card, and the glass never came.
+            var host = c as IBackdrop ?? Above(c);
             if (host == null || !host.Whole || host.Solid.HasValue) return false;
             try { host.Fresh(); } catch { }
             IntPtr src = host.BackdropDc;
@@ -55,10 +58,17 @@ namespace RedTune
             return true;
         }
 
+        // the window with a picture that c stands in, whether the picture is made yet or not
+        static IBackdrop Above(Control c)
+        {
+            for (Control p = c.Parent; p != null; p = p.Parent) { var b = p as IBackdrop; if (b != null) return b; }
+            return null;
+        }
+
         public static IBackdrop Of(Control c)
         {
-            for (Control p = c.Parent; p != null; p = p.Parent) { var b = p as IBackdrop; if (b != null) return b.Backdrop != null ? b : null; }
-            return null;
+            var b = Above(c);
+            return b != null && b.Backdrop != null ? b : null;
         }
 
         // the piece of the picture c stands on, over all of c; false: no picture, the caller paints its own colour

@@ -162,8 +162,9 @@ namespace RedTune
 
         // 29.11: started with Windows, the blocks sometimes came up as plain grey cards with no blur and nothing in the
         // log: the picture was not made, and every paint then fell back to ordinary drawing (a block with no picture
-        // of its own is solid). Seen: the colour on the screen was exactly Theme.Card, without the sheen of Build. Now
+        // of its own is solid). Seen: the colour on the screen was exactly Theme.Card, without the sheen of Build. So
         // the first failure of a run is written down with Windows' reason, and the picture is tried a second way.
+        // 29.12: that was not it: the picture had never been asked for (Backdrops.Whole).
         static bool loggedFrame;
         void FrameFailed(string what)
         {
@@ -373,7 +374,7 @@ namespace RedTune
             return b;
         }
 
-        public MiniBlocks(Settings s, PowerService power, CurveService curve, Action<int> setMode, Action<string> applyCurve, Action<string> applyGpu, Func<string> gpuBusy, Func<string> curveBusy)
+        public MiniBlocks(Settings s, PowerService power, CurveService curve, Action<int> setMode, Action<string> applyCurve, Action<string> applyGpu, Func<string> gpuBusy, Func<string> curveBusy, Action chooseClean)
         {
             this.s = s; this.power = power; this.curve = curve; this.setMode = setMode; this.applyCurve = applyCurve; this.applyGpu = applyGpu;
             this.gpuBusy = gpuBusy; this.curveBusy = curveBusy;
@@ -418,7 +419,7 @@ namespace RedTune
             };
             overlay.CheckedChanged += (o, e) => { if (filling) return; s.OverlayOn = overlay.Checked; Store.SaveSettings(s); Overlay.Apply(); };
             Hotkeys.OverlaySwitched += () => { try { if (up) overlayB.BeginInvoke((Action)Fill); } catch { } }; // 18.12: switched by its hot key with the panel open
-            cleanBtn.Click += (o, e) => CleanPage.RunClean(cleanB, t => cleanB.Row.SetSub(t ?? CleanSub), busy => cleanBtn.Enabled = !busy);
+            cleanBtn.Click += (o, e) => CleanPage.RunClean(cleanB, t => cleanB.Row.SetSub(t ?? CleanSub), busy => cleanBtn.Enabled = !busy, null, chooseClean);
             // the panel is put away first, and the screens go dark a moment later: by then the hand is off the mouse
             // (any move of it wakes them at once), and the panel is not there when they come back
             screensBtn.Click += (o, e) =>

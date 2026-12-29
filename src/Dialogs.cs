@@ -56,10 +56,10 @@ namespace RedTune
     // a yes/no question in the app's look; true = the first (primary) button
     class ConfirmDialog : DarkForm
     {
-        ConfirmDialog(string title, string text, string yes, string no)
+        ConfirmDialog(string title, string text, string yes, string no, string other = null)
         {
             Text = L.T(title); FormBorderStyle = FormBorderStyle.FixedDialog;
-            int w = Theme.S(440);
+            int w = Theme.S(other == null ? 440 : 560); // three buttons need the room
             var l = new Label { Text = L.T(text), ForeColor = Theme.Text, AutoSize = true, MaximumSize = new Size(w - Theme.S(40), 0), Location = new Point(Theme.S(20), Theme.S(20)) };
             Controls.Add(l);
             int textH = l.PreferredHeight;
@@ -73,6 +73,18 @@ namespace RedTune
             KeyPreview = true;
             KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) Close(); };
             Controls.AddRange(new Control[] { ok, cancel });
+            if (other == null) return;
+            // 29.12: a third button, on the left, apart from the two answers
+            var third = new FlatButton(other) { BackColor = Theme.Window };
+            third.Location = new Point(Theme.S(20), ok.Top);
+            third.Click += (s, e) => { DialogResult = DialogResult.Retry; Close(); };
+            Controls.Add(third);
+        }
+
+        // OK: yes; Retry: the third button; anything else: no
+        public static DialogResult Ask3(IWin32Window owner, string title, string text, string yes, string no, string other)
+        {
+            using (var d = new ConfirmDialog(title, text, yes, no, other)) return d.ShowDialog(owner);
         }
 
         public static bool Ask(IWin32Window owner, string title, string text, string yes, string no)

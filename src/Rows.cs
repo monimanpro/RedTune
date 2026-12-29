@@ -59,6 +59,8 @@ namespace RedTune
         // itself (not on its controls) asks to fold or unfold: FoldClick.
         public bool? Fold;
         public int Lead;
+        // 29.12: a small picture in that room (a program's icon), level with the text; Lead has to leave the place for it
+        public Image Icon;
         public event EventHandler FoldClick;
         bool foldHot;
         protected override void OnMouseMove(MouseEventArgs e)
@@ -234,6 +236,12 @@ namespace RedTune
                     if (Fold.Value) g.DrawLines(pen, new[] { new PointF(cx - a / 2, cy - a), new PointF(cx + a / 2, cy), new PointF(cx - a / 2, cy + a) });
                     else g.DrawLines(pen, new[] { new PointF(cx - a, cy - a / 2), new PointF(cx, cy + a / 2), new PointF(cx + a, cy - a / 2) });
                 }
+            }
+            if (Icon != null)
+            {
+                int k = Theme.S(22);
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(Icon, new Rectangle(Theme.S(16) + Inset, (BaseHeight - k) / 2, k, k));
             }
             // a row that does nothing right now (Enabled = false): grey text
             Color title = !Enabled ? Theme.Muted : WarnStyle ? Theme.Warning : Theme.Text, sub = !Enabled ? Theme.Muted : Theme.Text2;

@@ -648,6 +648,12 @@ namespace RedTune
                 else if (what == "settings") { Osd.Init(s); page = new SettingsPage(s, () => { }, v => { }); } // the language list and the rest, nothing is changed
                 else if (what == "comp") page = new ComponentsPage(s);
                 else if (what == "about") page = new AboutPage(s);
+                else if (what == "clean") // 29.12: reads what is running, closes nothing
+                {
+                    Comp.S = s; var cp = new CleanPage(s); page = cp;
+                    late = () => { if (Environment.GetEnvironmentVariable("RT_TAB") == "3") cp.ShowPick(); var w = DateTime.Now.AddMilliseconds(3000); // RT_TAB=3: the screen of «Выборочная очистка»
+                        while (DateTime.Now < w) { Application.DoEvents(); System.Threading.Thread.Sleep(10); } };
+                }
                 else if (what == "startup") page = new StartupPage(); // 20.11: reads the list when it shows, changes nothing
                 else if (what == "display")
                 {
