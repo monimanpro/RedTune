@@ -1,0 +1,110 @@
+{
+ "wbde7d6ea": {
+  "es": "Limpieza selectiva",
+  "pt": "Limpeza seletiva",
+  "zh": "选择性清理",
+  "ko": "선택 정리",
+  "th": "ล้างแบบเลือกเอง",
+  "vi": "Dọn dẹp có chọn lọc",
+  "id": "Pembersihan selektif"
+ },
+ "wfcf2bb6c": {
+  "es": "Limpiar lo elegido",
+  "pt": "Limpar o selecionado",
+  "zh": "清理所选",
+  "ko": "선택 항목 정리",
+  "th": "ล้างที่เลือก",
+  "vi": "Dọn mục đã chọn",
+  "id": "Bersihkan yang dipilih"
+ },
+ "wd3d2927c": {
+  "es": "Desactivar todo",
+  "pt": "Desligar todos",
+  "zh": "全部关闭",
+  "ko": "모두 끄기",
+  "th": "ปิดทั้งหมด",
+  "vi": "Tắt tất cả",
+  "id": "Matikan semua"
+ },
+ "wb2f3d8bd": {
+  "es": "Activar todo",
+  "pt": "Ligar todos",
+  "zh": "全部开启",
+  "ko": "모두 켜기",
+  "th": "เปิดทั้งหมด",
+  "vi": "Bật tất cả",
+  "id": "Nyalakan semua"
+ },
+ "w13acaed6": {
+  "es": "Más pesados primeiro",
+  "pt": "Mais pesados primeiro",
+  "zh": "占用最多优先",
+  "ko": "큰 순",
+  "th": "ใช้มากสุดก่อน",
+  "vi": "Nặng nhất trước",
+  "id": "Terbesar dulu"
+ },
+ "wb1e3ce09": {
+  "es": "Atrás",
+  "pt": "Voltar",
+  "zh": "返回",
+  "ko": "뒤로",
+  "th": "กลับ",
+  "vi": "Quay lại",
+  "id": "Kembali"
+ },
+ "wf6c9f715": {
+  "es": "no encontrado",
+  "pt": "não encontrado",
+  "zh": "未找到",
+  "ko": "찾을 수 없음",
+  "th": "ไม่พบ",
+  "vi": "không tìm thấy",
+  "id": "tidak ditemukan"
+ },
+ "w250f7229": {
+  "es": "Servicio · se detiene hasta reiniciar",
+  "pt": "Serviço · para até reiniciar",
+  "zh": "服务 · 停止至重启",
+  "ko": "서비스 · 다시 시작할 때까지 중지",
+  "th": "บริการ · หยุดจนกว่าจะรีสตาร์ต",
+  "vi": "Dịch vụ · dừng đến khi khởi động lại",
+  "id": "Layanan · berhenti sampai dimulai ulang"
+ },
+ "w0db5f098": {
+  "es": "Se cierran los programas activados en la lista",
+  "pt": "Fecha os programas ligados na lista",
+  "zh": "将关闭列表中已开启的程序",
+  "ko": "목록에서 켜 둔 프로그램을 닫습니다",
+  "th": "ปิดโปรแกรมที่เปิดสวิตช์ไว้ในรายการ",
+  "vi": "Đóng các chương trình đang bật",
+  "id": "Menutup program yang dinyalakan di daftar"
+ },
+ "wd6afb12b": {
+  "es": "No se pudo leer la lista de programas",
+  "pt": "Não foi possível ler a lista de programas",
+  "zh": "无法读取程序列表",
+  "ko": "프로그램 목록을 읽지 못했습니다",
+  "th": "อ่านรายการโปรแกรมไม่ได้",
+  "vi": "Không đọc được danh sách chương trình",
+  "id": "Daftar program tidak dapat dibaca"
+ },
+ "w65db9583": {
+  "es": "No hay nada activado en la lista",
+  "pt": "Nada está ligado na lista",
+  "zh": "列表中没有开启任何项",
+  "ko": "목록에서 켜진 항목이 없습니다",
+  "th": "ไม่มีรายการใดเปิดอยู่",
+  "vi": "Không có mục nào được bật trong danh sách",
+  "id": "Tidak ada yang dinyalakan di daftar"
+ },
+ "f619118d2": {
+  "es": "Se cierran los programas activados en la lista: ",
+  "pt": "Fecha os programas ligados na lista: ",
+  "zh": "将关闭列表中已开启的程序: ",
+  "ko": "목록에서 켜 둔 프로그램을 닫습니다: ",
+  "th": "ปิดโปรแกรมที่เปิดสวิตช์ไว้ในรายการ: ",
+  "vi": "Đóng các chương trình đang bật: ",
+  "id": "Menutup program yang dinyalakan di daftar: "
+ }
+}

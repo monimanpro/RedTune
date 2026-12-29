@@ -387,6 +387,18 @@ namespace RedTune
             { "Дампы падений", "Crash dumps" }, { "Minidump и MEMORY.DMP — по ним разбирают синие экраны. Удаляйте, если разбирать нечего", "Minidump and MEMORY.DMP are used to analyse blue screens. Delete them if there is nothing to analyse" },
             { "Прошлая версия Windows", "Previous Windows version" }, { "Папка Windows.old после большого обновления. Удаляется штатной «Очисткой диска»", "The Windows.old folder after a big update. Remove it with Windows Disk Cleanup" },
             // home: clean start
+            // 29.12: the clean-up with a choice, the lists' mark of a removed program
+            { "Выборочная очистка", "Selective clean-up" },
+            { "Очистить выбранное", "Clean up selected" },
+            { "Выключить все", "Turn all off" },
+            { "Включить все", "Turn all on" },
+            { "Сначала тяжёлые", "Largest first" },
+            { "Назад", "Back" },
+            { "не найдена", "not found" },
+            { "Служба · остановится до перезагрузки", "Service · stops until restart" },
+            { "Закроются программы, включённые в списке", "Closes the programs switched on in the list" },
+            { "Не удалось прочитать список программ", "Could not read the list of programs" },
+            { "В списке ничего не включено", "Nothing is switched on in the list" },
             { "Как после загрузки", "Clean start" }, { "Очистка памяти", "Free up memory" }, { "Очистить", "Clean up" },
             { "Закрыть всё, что открыто после входа в Windows", "Close everything opened after sign-in" },
             { "Ищу лишнее…", "Looking for extras…" }, { "Лишнего нет — всё как после загрузки", "Nothing extra: it's as after a boot" }, { "Закрываю…", "Closing…" },
@@ -976,6 +988,7 @@ namespace RedTune
 
         static readonly Dictionary<string, string> MoreFragments = new Dictionary<string, string>
         {
+            { "Закроются программы, включённые в списке: ", "Closes the programs switched on in the list: " }, // 29.12
             // 23.11: the clean-up's age of temporary files in a sub (JunkRules.Age follows)
             { "Ваша папка Temp — файлы старше ", "Your Temp folder — files older than " },
             { " — файлы старше ", " — files older than " },

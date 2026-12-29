@@ -831,6 +831,17 @@ w	483a2391	Volcados de memoria
 w	bfab38b9	Minidump y MEMORY.DMP sirven para analizar pantallas azules. Elimínalos si no hay nada que analizar
 w	20d9d7da	Versión anterior de Windows
 w	461fe4ce	La carpeta Windows.old tras una actualización grande. Elimínala con el Liberador de espacio en disco de Windows
+w	bde7d6ea	Limpieza selectiva
+w	fcf2bb6c	Limpiar lo elegido
+w	d3d2927c	Desactivar todo
+w	b2f3d8bd	Activar todo
+w	13acaed6	Más pesados primeiro
+w	b1e3ce09	Atrás
+w	f6c9f715	no encontrado
+w	250f7229	Servicio · se detiene hasta reiniciar
+w	0db5f098	Se cierran los programas activados en la lista
+w	d6afb12b	No se pudo leer la lista de programas
+w	65db9583	No hay nada activado en la lista
 w	e7430b61	Inicio limpio
 w	901a431d	Liberar memoria
 w	52ecee71	Limpiar
@@ -1685,6 +1696,7 @@ w	0871e6ab	Lo mismo que el interruptor “Indicadores en la barra de tareas”
 w	b4683c27	Indicadores de la barra de tareas activados
 w	aa7b8aa8	Indicadores de la barra de tareas desactivados
 w	5d3f3718	Funcionan en cualquier programa mientras Red Tune está en ejecución. El botón de la derecha: pulsa una combinación; Backspace la quita
+f	619118d2	Se cierran los programas activados en la lista: 
 f	7cb355d8	Tu carpeta Temp: archivos de más de 
 f	c911db3c	 : archivos de más de 
 f	4f398e09	NVAPI: no existe la función 

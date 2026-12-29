@@ -831,6 +831,17 @@ w	483a2391	Tệp dump khi sập máy
 w	bfab38b9	Minidump và MEMORY.DMP dùng để phân tích màn hình xanh. Hãy xóa nếu không có gì cần phân tích
 w	20d9d7da	Phiên bản Windows trước
 w	461fe4ce	Thư mục Windows.old sau một bản cập nhật lớn. Hãy xóa bằng Disk Cleanup của Windows
+w	bde7d6ea	Dọn dẹp có chọn lọc
+w	fcf2bb6c	Dọn mục đã chọn
+w	d3d2927c	Tắt tất cả
+w	b2f3d8bd	Bật tất cả
+w	13acaed6	Nặng nhất trước
+w	b1e3ce09	Quay lại
+w	f6c9f715	không tìm thấy
+w	250f7229	Dịch vụ · dừng đến khi khởi động lại
+w	0db5f098	Đóng các chương trình đang bật
+w	d6afb12b	Không đọc được danh sách chương trình
+w	65db9583	Không có mục nào được bật trong danh sách
 w	e7430b61	Khởi đầu sạch
 w	901a431d	Giải phóng bộ nhớ
 w	52ecee71	Dọn dẹp
@@ -1685,6 +1696,7 @@ w	0871e6ab	Giống như công tắc “Chỉ số trên thanh tác vụ”
 w	b4683c27	Đã bật chỉ số trên thanh tác vụ
 w	aa7b8aa8	Đã tắt chỉ số trên thanh tác vụ
 w	5d3f3718	Hoạt động trong mọi chương trình khi Red Tune đang chạy. Nút bên phải: nhấn một tổ hợp phím; Backspace để xóa
+f	619118d2	Đóng các chương trình đang bật: 
 f	7cb355d8	Thư mục Temp của bạn — tệp cũ hơn 
 f	c911db3c	 — tệp cũ hơn 
 f	4f398e09	NVAPI: không có hàm 

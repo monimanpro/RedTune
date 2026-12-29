@@ -678,6 +678,7 @@ namespace RedTune
 
         static string Plural(int n, string one, string few, string many)
         {
+            if (L.En) return n == 1 ? one : many; // 29.12: «21 процесс» is one only in Russian (it came out as "21 process")
             int a = n % 100, b = n % 10;
             return a >= 11 && a <= 14 ? many : b == 1 ? one : b >= 2 && b <= 4 ? few : many;
         }

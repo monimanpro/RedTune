@@ -831,6 +831,17 @@ w	483a2391	Dump crash
 w	bfab38b9	Minidump dan MEMORY.DMP dipakai untuk menganalisis layar biru. Hapus jika tidak ada yang perlu dianalisis
 w	20d9d7da	Versi Windows sebelumnya
 w	461fe4ce	Folder Windows.old setelah pembaruan besar. Hapus dengan Disk Cleanup Windows
+w	bde7d6ea	Pembersihan selektif
+w	fcf2bb6c	Bersihkan yang dipilih
+w	d3d2927c	Matikan semua
+w	b2f3d8bd	Nyalakan semua
+w	13acaed6	Terbesar dulu
+w	b1e3ce09	Kembali
+w	f6c9f715	tidak ditemukan
+w	250f7229	Layanan · berhenti sampai dimulai ulang
+w	0db5f098	Menutup program yang dinyalakan di daftar
+w	d6afb12b	Daftar program tidak dapat dibaca
+w	65db9583	Tidak ada yang dinyalakan di daftar
 w	e7430b61	Awal yang bersih
 w	901a431d	Bebaskan memori
 w	52ecee71	Bersihkan
@@ -1685,6 +1696,7 @@ w	0871e6ab	Sama dengan sakelar “Indikator di bilah tugas”
 w	b4683c27	Indikator bilah tugas menyala
 w	aa7b8aa8	Indikator bilah tugas mati
 w	5d3f3718	Berfungsi di program apa pun selama Red Tune berjalan. Tombol di kanan: tekan kombinasi; Backspace menghapusnya
+f	619118d2	Menutup program yang dinyalakan di daftar: 
 f	7cb355d8	Folder Temp Anda — file lebih tua dari 
 f	c911db3c	 — file lebih tua dari 
 f	4f398e09	NVAPI: tidak ada fungsi 

@@ -831,6 +831,17 @@ w	483a2391	崩溃转储
 w	bfab38b9	Minidump 和 MEMORY.DMP 用于分析蓝屏。如果没有需要分析的内容，可以删除
 w	20d9d7da	以前的 Windows 版本
 w	461fe4ce	大版本更新后留下的 Windows.old 文件夹。请用 Windows 磁盘清理删除
+w	bde7d6ea	选择性清理
+w	fcf2bb6c	清理所选
+w	d3d2927c	全部关闭
+w	b2f3d8bd	全部开启
+w	13acaed6	占用最多优先
+w	b1e3ce09	返回
+w	f6c9f715	未找到
+w	250f7229	服务 · 停止至重启
+w	0db5f098	将关闭列表中已开启的程序
+w	d6afb12b	无法读取程序列表
+w	65db9583	列表中没有开启任何项
 w	e7430b61	干净启动
 w	901a431d	释放内存
 w	52ecee71	清理
@@ -1685,6 +1696,7 @@ w	0871e6ab	与开关“任务栏上的指标”相同
 w	b4683c27	任务栏指标已打开
 w	aa7b8aa8	任务栏指标已关闭
 w	5d3f3718	只要 Red Tune 在运行，它们在任何程序中都有效。右侧按钮：按下组合键；Backspace 可清除
+f	619118d2	将关闭列表中已开启的程序: 
 f	7cb355d8	你的 Temp 文件夹 — 早于 
 f	c911db3c	 — 早于 
 f	4f398e09	NVAPI：没有函数 

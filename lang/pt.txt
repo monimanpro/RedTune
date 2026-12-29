@@ -831,6 +831,17 @@ w	483a2391	Despejos de memória
 w	bfab38b9	Minidump e MEMORY.DMP servem para analisar telas azuis. Exclua-os se não houver nada a analisar
 w	20d9d7da	Versão anterior do Windows
 w	461fe4ce	A pasta Windows.old após uma grande atualização. Remova-a com a Limpeza de Disco do Windows
+w	bde7d6ea	Limpeza seletiva
+w	fcf2bb6c	Limpar o selecionado
+w	d3d2927c	Desligar todos
+w	b2f3d8bd	Ligar todos
+w	13acaed6	Mais pesados primeiro
+w	b1e3ce09	Voltar
+w	f6c9f715	não encontrado
+w	250f7229	Serviço · para até reiniciar
+w	0db5f098	Fecha os programas ligados na lista
+w	d6afb12b	Não foi possível ler a lista de programas
+w	65db9583	Nada está ligado na lista
 w	e7430b61	Início limpo
 w	901a431d	Liberar memória
 w	52ecee71	Limpar
@@ -1685,6 +1696,7 @@ w	0871e6ab	O mesmo que a chave “Indicadores na barra de tarefas”
 w	b4683c27	Indicadores da barra de tarefas ligados
 w	aa7b8aa8	Indicadores da barra de tarefas desligados
 w	5d3f3718	Funcionam em qualquer programa enquanto o Red Tune está em execução. O botão à direita: pressione uma combinação; Backspace a remove
+f	619118d2	Fecha os programas ligados na lista: 
 f	7cb355d8	Sua pasta Temp: arquivos com mais de 
 f	c911db3c	 : arquivos com mais de 
 f	4f398e09	NVAPI: função inexistente 
