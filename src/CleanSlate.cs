@@ -104,6 +104,31 @@ namespace RedTune
             return null;
         }
 
+        // 29.12: the program of a folder entry is not on this computer any more. Only when that is certain: an exe entry has
+        // no place to look at, and a disk that is not connected now says nothing about what is on it
+        public static bool Gone(string entry)
+        {
+            if (!IsFolder(entry)) return false;
+            try
+            {
+                var e = entry.TrimEnd('\\');
+                var root = Path.GetPathRoot(e.Replace("*", "_"));
+                if (string.IsNullOrEmpty(root) || root.StartsWith("\\\\") || !Directory.Exists(root)) return false;
+                if (e.IndexOf('*') < 0) return !Directory.Exists(e);
+                string parent = Path.GetDirectoryName(e), leaf = Path.GetFileName(e);
+                bool asked = false;
+                try { if (!Directory.Exists(parent)) return true; if (Directory.GetDirectories(parent, leaf).Length > 0) return false; asked = true; } catch { } // WindowsApps may not be ours to list
+                // Windows' own list of this user's Store apps
+                using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages"))
+                {
+                    if (k == null) return asked;
+                    var match = new Entries(entry);
+                    return !k.GetSubKeyNames().Any(n => match.InFolder(Path.Combine(parent, n)));
+                }
+            }
+            catch { return false; }
+        }
+
         // «Claude» for "…\WindowsApps\Claude_*__pzs8sxrjxfjjc", the folder name otherwise
         public static string FolderTitle(string entry)
         {

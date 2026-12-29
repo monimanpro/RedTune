@@ -125,6 +125,7 @@ namespace RedTune
         // the slow parts start when their tab is first opened: the disk scan, the list of programs
         void Load(int i)
         {
+            if (i == 0) CheckLists(); // every time: a program may have been removed since
             if (picking) LoadRunning(); // every time: programs come and go
             if (i == 1 && !scanned && !scanning) ScanFiles();
             if (i == 2 && apps == null && !loadingApps) { loadingApps = true; LoadApps(); }
@@ -692,7 +693,7 @@ namespace RedTune
         // one tab: a note, a row per program with «Убрать», and «Добавить…» (running programs or an exe)
         void FillClean(int tab)
         {
-            clean.Clear(tab);
+            clean.Clear(tab); listRows[tab].Clear();
             Func<string, string> title = n => CleanSlate.IsFolder(n) ? CleanSlate.FolderTitle(n) : System.IO.Path.GetFileNameWithoutExtension(n);
             var names = CleanSlate.Names(CleanList(tab)).OrderBy(title, StringComparer.OrdinalIgnoreCase).ToList();
             clean.Add(tab, new Row(tab == 0 ? "Белый список: никогда не закрываются" : "Чёрный список: закрываются всегда, даже если запустились сами при загрузке",
@@ -713,13 +714,43 @@ namespace RedTune
                 var sub = CleanSlate.IsFolder(n) ? n + (n.IndexOf('*') >= 0 ? " · любая версия" : "") + (tab == 1 ? " · папка целиком, со службами" : " · папка целиком") : n;
                 var open = FolderButton();
                 open.Click += (o, e) => OpenEntry(name, open);
-                clean.Add(tab, new Row(title(n), sub, open, remove));
+                var gone = new Pill { Visible = false }; gone.Set("не найдена", PillKind.Warn);
+                clean.Add(tab, new Row(title(n), sub, gone, open, remove));
+                listRows[tab].Add(new ListRow { Entry = n, Gone = gone, Open = open });
             }
             if (names.Count == 0 && tab == 1) clean.Add(tab, new Row("Список пуст"));
             var add = new FlatButton("Добавить…");
             add.Click += (o, e) => AddClean(tab, add);
             clean.Add(tab, new Row("Добавить программу", "Из запущенных сейчас, exe-файлом или папкой", add));
             clean.Relist();
+            CheckLists();
+        }
+
+        // 29.12: the entries whose program is not on the computer any more get a mark, and no button for a folder that is not
+        // there. The entry itself stays: taking it out is the user's to decide (the program may be installed again)
+        class ListRow { public string Entry; public Pill Gone; public FlatButton Open; }
+        readonly List<ListRow>[] listRows = { new List<ListRow>(), new List<ListRow>() };
+        void CheckLists()
+        {
+            if (!IsHandleCreated) return; // checked when the page shows (Load)
+            var rows = listRows[0].Concat(listRows[1]).ToList();
+            Task.Run(() =>
+            {
+                var gone = rows.Select(r => CleanSlate.Gone(r.Entry)).ToList();
+                try
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        for (int i = 0; i < rows.Count; i++)
+                        {
+                            if (rows[i].Gone.IsDisposed) continue; // the list was made anew meanwhile
+                            rows[i].Gone.Visible = gone[i]; rows[i].Open.Visible = !gone[i];
+                            if (rows[i].Gone.Parent != null) rows[i].Gone.Parent.PerformLayout();
+                        }
+                    }));
+                }
+                catch { }
+            });
         }
 
         void AddClean(int tab, FlatButton anchor)
